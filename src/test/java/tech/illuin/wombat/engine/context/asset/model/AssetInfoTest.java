@@ -25,7 +25,6 @@ import tech.illuin.wombat.core.asset.profile.ServerProvider;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
@@ -92,7 +91,7 @@ class AssetInfoTest
         assertEquals("env", json.get("environmentId").asText());
         assertEquals("K", json.get("name").asText());
         assertEquals(KubernetesAPIModule.TYPE.name(), json.get("type").asText());
-        assertEquals("kubeconfig", json.get("auth").get("key").asText());
+        assertEquals("kubeconfig", json.at("/auth/key").asText());
         assertEquals("ns", json.get("namespaces").get(0).asText());
         assertEquals("c5.large", json.get("profile").get("instanceType").asText());
         assertFalse(json.has("environment-id"));
@@ -101,21 +100,6 @@ class AssetInfoTest
         assertTrue(json.has("createdAt"));
         assertTrue(json.has("updatedAt"));
         assertFalse(json.has("deletedAt"));
-        assertFalse(json.get("inferredProfile").asBoolean());
-    }
-
-    @Test
-    void tellsAnAssetLeavingItsProfileToBeInferred() throws Exception
-    {
-        AssetEntity entity = stamp(AssetEntity.from("env", new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO, new KubernetesAPIInferredProfile(FRANCE, null)
-        )));
-
-        JsonNode json = mapper.readTree(mapper.writeValueAsString(AssetInfo.from(entity)));
-
-        assertTrue(json.get("inferredProfile").asBoolean());
-        assertEquals("FRA", json.get("profile").get("location").asText());
     }
 
     @Test

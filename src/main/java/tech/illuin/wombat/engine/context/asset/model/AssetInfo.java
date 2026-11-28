@@ -1,8 +1,10 @@
 package tech.illuin.wombat.engine.context.asset.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 
 import java.time.Instant;
@@ -36,6 +38,15 @@ public record AssetInfo(
             null,
             deletedAt
         );
+    }
+
+    /**
+     * @return whether the asset leaves its profile to be inferred by its module, rather than declaring it
+     */
+    @JsonProperty("inferredProfile")
+    public boolean inferredProfile()
+    {
+        return this.properties.profile() instanceof InferableProfile;
     }
 
     public static AssetInfo from(AssetEntity entity)

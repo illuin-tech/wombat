@@ -2,7 +2,10 @@ package tech.illuin.wombat.engine.module.registry.schema;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.curiousoddman.rgxgen.RgxGen;
 import com.networknt.schema.Error;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
@@ -19,9 +22,9 @@ import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesS
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
+import java.util.Random;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -136,8 +139,9 @@ class DefaultSchemaRegistryTest
     }
 
     /**
-     * Each creatable module has a sample of its properties: the sample must satisfy the schema, be accepted by the
-     * asset class, and the asset must serialize back into properties that satisfy the schema.
+     * The sample of each creatable module's properties, derived from its schema, must satisfy the schema, be accepted
+     * by the asset class, and the asset must serialize back into properties that satisfy the schema. A sample rejected
+     * by the asset class tells a constraint of the class missing from its schema.
      */
     @TestFactory
     Stream<DynamicTest> getSchema_matchesPropertiesAcceptedByAssetClass()
@@ -145,8 +149,9 @@ class DefaultSchemaRegistryTest
         return moduleRegistry.listModules().stream()
             .filter(ModuleMetadata::creatable)
             .map(module -> DynamicTest.dynamicTest(module.type().localName(), () -> {
-                var schema = VALIDATORS.getSchema(schemaRegistry.getSchema(module.type()).orElseThrow());
-                ObjectNode properties = sample(module);
+                JsonNode definition = schemaRegistry.getSchema(module.type()).orElseThrow();
+                var schema = VALIDATORS.getSchema(definition);
+                ObjectNode properties = (ObjectNode) sample(definition, definition);
 
                 List<Error> errors = schema.validate(properties);
                 assertTrue(errors.isEmpty(), () -> "Sample rejected by the schema: " + errors);
@@ -182,13 +187,54 @@ class DefaultSchemaRegistryTest
             .orElseThrow();
     }
 
-    private ObjectNode sample(ModuleMetadata module) throws IOException
+    /**
+     * @return a value the schema allows: its first branch, its constant, its default or its first enum value, else, by
+     *         its type, an object of its required properties only, or a value honouring its bounds
+     */
+    private static JsonNode sample(JsonNode schema, JsonNode root)
     {
-        String path = "/asset-properties/" + module.type().localName() + ".json";
-        try (InputStream stream = getClass().getResourceAsStream(path))
+        if (schema.has("$ref"))
+            return sample(root.at(schema.get("$ref").asText().substring(1)), root);
+        /* A branch rather than the default: the default of a discriminated union only holds its discriminator */
+        if (schema.has("oneOf"))
+            return sample(schema.get("oneOf").get(0), root);
+        if (schema.has("const"))
+            return schema.get("const");
+        if (schema.has("default"))
+            return schema.get("default");
+        if (schema.has("enum"))
+            return schema.get("enum").get(0);
+
+        return switch (schema.path("type").asText("object"))
         {
-            assertNotNull(stream, "Missing sample properties " + path);
-            return (ObjectNode) objectMapper.readTree(stream);
-        }
+            case "object" -> {
+                ObjectNode object = JsonNodeFactory.instance.objectNode();
+                schema.path("required").forEach(name -> object.set(name.asText(), sample(schema.at("/properties/" + name.asText()), root)));
+                yield object;
+            }
+            case "array" -> {
+                ArrayNode array = JsonNodeFactory.instance.arrayNode();
+                for (int i = 0 ; i < schema.path("minItems").asInt(0) ; i++)
+                    array.add(sample(schema.path("items"), root));
+                yield array;
+            }
+            case "integer", "number" -> JsonNodeFactory.instance.numberNode(
+                schema.has("minimum") ? schema.get("minimum").asLong() : schema.path("exclusiveMinimum").asLong(0) + 1
+            );
+            case "boolean" -> JsonNodeFactory.instance.booleanNode(false);
+            default -> JsonNodeFactory.instance.textNode(sampleString(schema));
+        };
+    }
+
+    /* A string honouring the pattern, generated from it unless a readable one matches, e.g. a lifetime */
+    private static String sampleString(JsonNode schema)
+    {
+        if (!schema.has("pattern"))
+            return "sample";
+        String pattern = schema.get("pattern").asText();
+        return Stream.of("sample", "5y", "30s")
+            .filter(candidate -> Pattern.compile(pattern).matcher(candidate).find())
+            .findFirst()
+            .orElseGet(() -> RgxGen.parse(pattern).generate(new Random(0)));
     }
 }

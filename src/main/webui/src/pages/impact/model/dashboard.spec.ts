@@ -23,8 +23,8 @@ describe('dashboard helpers', () => {
             nodeCount: 0,
         })
         const impacts = [
-            {assetIdentity: {id: 'a', environmentId: 'env', type: 'Container'}, footprint: {gwp: null, pe: null, adp: null, energy: null}, serviceImpacts: [service('zeta'), service('alpha')], provider: 'BOAVIZTA', range: null, profileOrigin: 'DECLARED', warnings: []},
-            {assetIdentity: {id: 'b', environmentId: 'env', type: 'Container'}, footprint: {gwp: null, pe: null, adp: null, energy: null}, serviceImpacts: [service('alpha'), service('beta')], provider: 'BOAVIZTA', range: null, profileOrigin: 'DECLARED', warnings: []},
+            {assetIdentity: {id: 'a', environmentId: 'env', type: 'Container'}, footprint: {gwp: null, pe: null, adp: null, energy: null}, serviceImpacts: [service('zeta'), service('alpha')], provider: 'BOAVIZTA', range: null, profileOrigin: {name: 'DECLARED', label: 'Declared', description: 'Declared'}, warnings: []},
+            {assetIdentity: {id: 'b', environmentId: 'env', type: 'Container'}, footprint: {gwp: null, pe: null, adp: null, energy: null}, serviceImpacts: [service('alpha'), service('beta')], provider: 'BOAVIZTA', range: null, profileOrigin: {name: 'DECLARED', label: 'Declared', description: 'Declared'}, warnings: []},
         ] as AssetImpact[]
         expect(serviceOptions(impacts)).toEqual(['alpha', 'beta', 'zeta'])
     })

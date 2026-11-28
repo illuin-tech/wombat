@@ -13,24 +13,16 @@ import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluator;
+import tech.illuin.wombat.engine.module.extension.AppExtensionLoader;
+import tech.illuin.wombat.engine.module.extension.CoreExtensionLoader;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetEvaluator;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetMonitor;
-import tech.illuin.wombat.module.boavizta.BoaviztaModule;
-import tech.illuin.wombat.module.ecologits.EcologitsModule;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
-import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
-import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
-import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
-import tech.illuin.wombat.module.llm_metrics.LLMMetricsModule;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
-import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule;
-import tech.illuin.wombat.module.llm_static.LLMStaticModule;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -78,22 +70,16 @@ class WombatCoreConfigTest
         }
     }
 
+    /* By type rather than class: the test profile wires mocked subclasses of the connector modules */
     @Test
     void everyModuleIsWiredWhenNoToggleIsSet()
     {
-        assertEquals(12, this.modules.size());
-        assertTrue(this.modules.stream().anyMatch(KubernetesAPIModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(KubernetesSimulatedModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(KubernetesStaticModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMPrometheusModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMSimulatedModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMStaticModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMAnthropicModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMVertexAIModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(KubernetesMetricsModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(LLMMetricsModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(BoaviztaModule.class::isInstance));
-        assertTrue(this.modules.stream().anyMatch(EcologitsModule.class::isInstance));
+        Set<String> expected = Stream.concat(new CoreExtensionLoader().load().stream(), new AppExtensionLoader().load().stream())
+            .map(module -> module.type().name())
+            .collect(Collectors.toSet());
+
+        assertEquals(expected.size(), this.modules.size());
+        assertEquals(expected, this.modules.stream().map(module -> module.type().name()).collect(Collectors.toSet()));
     }
 
     @Test

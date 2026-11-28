@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
@@ -24,8 +25,9 @@ class CoreExtensionLoaderTest
     {
         List<WombatModule> modules = new CoreExtensionLoader().load();
 
-        assertEquals(10, modules.size());
+        assertEquals(11, modules.size());
         assertTrue(modules.stream().anyMatch(KubernetesAPIModule.class::isInstance));
+        assertTrue(modules.stream().anyMatch(KeplerModule.class::isInstance));
         assertTrue(modules.stream().anyMatch(LLMPrometheusModule.class::isInstance));
         assertTrue(modules.stream().anyMatch(LLMStaticModule.class::isInstance));
         assertTrue(modules.stream().anyMatch(KubernetesStaticModule.class::isInstance));

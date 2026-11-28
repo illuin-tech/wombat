@@ -1,0 +1,22 @@
+{
+  "prometheusUrl": "http://prometheus.monitoring:9090/",
+  "period": "5m",
+  "namespaces": ["my-namespace"],
+  "selector": "cluster=\"onprem-paris\"",
+  "zones": ["package", "dram"],
+  "powerMode": "with_idle_share",
+  "profile": {
+    "type": "server",
+    "location": "FRA",
+    "lifespan": "5y",
+    "cpu": {
+      "units": 2,
+      "coreUnits": 24,
+      "name": "Intel Xeon Gold 6342"
+    },
+    "ram": {
+      "units": 8,
+      "capacity": 32
+    }
+  }
+}

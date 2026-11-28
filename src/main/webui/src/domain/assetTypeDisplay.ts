@@ -45,6 +45,7 @@ const PROFILE_ORIGIN_LABELS: Record<KnownProfileOrigin, string> = {
   RESOURCE_QUOTAS: 'Inferred from resource quotas',
   CONTAINER_REQUESTS: 'Inferred from container requests',
   CONTAINER_LIMITS: 'Inferred from container limits',
+  KEPLER_CPU_INFO: 'Inferred from Kepler',
 }
 
 const PROFILE_ORIGIN_TITLES: Record<KnownProfileOrigin, string> = {
@@ -53,6 +54,7 @@ const PROFILE_ORIGIN_TITLES: Record<KnownProfileOrigin, string> = {
   RESOURCE_QUOTAS: 'The hardware is inferred from the resource quotas of the namespaces: a slice of the cluster',
   CONTAINER_REQUESTS: 'The hardware is inferred from the resources the containers request: a slice of the cluster',
   CONTAINER_LIMITS: 'The hardware is inferred from the resource limits of the containers: a slice of the cluster',
+  KEPLER_CPU_INFO: 'The hardware is inferred from the CPUs Kepler reads on the nodes, with their memory assumed',
 }
 
 function isKnownProfileOrigin(origin: ProfileOrigin): origin is KnownProfileOrigin {

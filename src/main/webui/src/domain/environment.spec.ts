@@ -74,6 +74,13 @@ describe('inferred profile', () => {
     expect(hasInferredProfile({id: 'cluster', type: kubernetesType, profile: {type: 'inferred'}})).toBe(true)
   })
 
+  it('is told by a kepler asset with no profile, or an inferred one', () => {
+    const kepler = 'tech.illuin.wombat-module.kepler'
+    expect(hasInferredProfile({id: 'cluster', type: kepler})).toBe(true)
+    expect(hasInferredProfile({id: 'cluster', type: kepler, profile: {type: 'inferred', location: 'FRA'}})).toBe(true)
+    expect(hasInferredProfile({id: 'cluster', type: kepler, profile: {type: 'server', cpu: {units: 1}}})).toBe(false)
+  })
+
   it('is not told by a declared profile', () => {
     expect(hasInferredProfile({id: 'cluster', type: kubernetes, profile: {provider: 'aws', instanceType: 'c5.large'}})).toBe(false)
     expect(hasInferredProfile({id: 'cluster', type: kubernetes, profile: {type: 'cloud', provider: 'aws', instanceType: 'c5.large'}})).toBe(false)

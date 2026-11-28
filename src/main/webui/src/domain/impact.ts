@@ -72,6 +72,15 @@ export interface KubernetesImpact extends BaseServiceImpact {
   serverSpecification: ServerSpecification | null
   loadPercent: number
   nodeCount: number
+  /** The service's share of the power measured for its asset, absent when the use phase was modelled from the load. */
+  power?: PowerPart[]
+}
+
+/** A part of a measured power: the hardware it covers, in watts averaged over the range. */
+export interface PowerPart {
+  covers: Array<'CPU' | 'MEMORY' | 'GPU' | 'PLATFORM'>
+  state: 'ACTIVE_ONLY' | 'IDLE_ONLY' | 'ALL'
+  watts: number
 }
 
 export interface LLMImpact extends BaseServiceImpact {
@@ -90,8 +99,8 @@ export interface TimeRangeJson {
   resolution?: string
 }
 
-/** The origins this UI knows how to describe: declared by the user, or inferred by the kubernetes-api module. */
-export type KnownProfileOrigin = 'DECLARED' | 'NODES' | 'RESOURCE_QUOTAS' | 'CONTAINER_REQUESTS' | 'CONTAINER_LIMITS'
+/** The origins this UI knows how to describe: declared by the user, or inferred by the kubernetes-api or kepler modules. */
+export type KnownProfileOrigin = 'DECLARED' | 'NODES' | 'RESOURCE_QUOTAS' | 'CONTAINER_REQUESTS' | 'CONTAINER_LIMITS' | 'KEPLER_CPU_INFO'
 
 /**
  * Where the profile an asset was evaluated with comes from. Each module defines the origins of the profiles it infers,

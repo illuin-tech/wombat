@@ -68,13 +68,13 @@ export function assetTypeName(asset: AssetInfo): string | null {
   return asset.type?.name ?? null
 }
 
-/** Local name of the module type whose assets may leave their server profile to infer from their cluster. */
-const KUBERNETES_API_TYPE = 'kubernetes-api'
+/** Local names of the module types whose assets may leave their server profile to infer: from their cluster, or from Prometheus. */
+const INFERRING_TYPES = ['kubernetes-api', 'kepler']
 
-/** Whether the asset's hardware is inferred from its cluster: a `kubernetes-api` asset whose profile is missing or of type `inferred`. */
+/** Whether the asset's hardware is inferred: a `kubernetes-api` or `kepler` asset whose profile is missing or of type `inferred`. */
 export function hasInferredProfile(asset: AssetInfo): boolean {
   const name = assetTypeName(asset)
-  if (!name || !(name === KUBERNETES_API_TYPE || name.endsWith(`.${KUBERNETES_API_TYPE}`)))
+  if (!name || !INFERRING_TYPES.some(type => name === type || name.endsWith(`.${type}`)))
     return false
   const profile = asset.profile
   if (profile === undefined || profile === null)

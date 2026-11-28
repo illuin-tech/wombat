@@ -10,6 +10,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.source.persistence.WombatPersistenceException;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.KubernetesMapper;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
@@ -20,6 +29,7 @@ import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,6 +81,40 @@ class WombatStepMeterRegistryTest
         MetricSample<KubernetesData> row = this.captureKubernetesRow();
         assertEquals(200.0, row.data().cpuNanocores(), 1e-9);
         assertEquals(2048.0, row.data().ramBytes(), 1e-9);
+    }
+
+    /* Through the core's persister, so that the tags it writes are the ones read back */
+    @Test
+    void publish_averagesThePowerPartsOfTheWindow() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "kepler", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
+        AssetIdentity identity = AssetIdentity.of("asset", "env", type);
+        persister.persist(identity, type, List.of(new KubernetesData("api", "asset", "shop", "pod", 100.0, 0.0, PowerDraw.of(
+            PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 10.0),
+            PowerDraw.Part.of(PowerComponent.CPU, PowerState.IDLE_ONLY, 4.0)
+        ))));
+        persister.persist(identity, type, List.of(new KubernetesData("api", "asset", "shop", "pod", 300.0, 0.0, PowerDraw.of(
+            PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 20.0),
+            PowerDraw.Part.of(PowerComponent.CPU, PowerState.IDLE_ONLY, 8.0)
+        ))));
+
+        this.closeWindow();
+
+        KubernetesData data = this.captureKubernetesRow().data();
+        assertEquals(200.0, data.cpuNanocores(), 1e-9);
+        assertEquals(Set.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 15.0), PowerDraw.Part.of(PowerComponent.CPU, PowerState.IDLE_ONLY, 6.0)), Set.copyOf(data.power().parts()));
+    }
+
+    @Test
+    void publish_writesNoPowerForContainersMeasuringNone()
+    {
+        this.recordCpu(100.0);
+        this.recordRam(2048.0);
+
+        this.closeWindow();
+
+        assertEquals(PowerDraw.NONE, this.captureKubernetesRow().data().power());
     }
 
     /** Each sample is the tokens produced since the previous one, so the window holds their total. */

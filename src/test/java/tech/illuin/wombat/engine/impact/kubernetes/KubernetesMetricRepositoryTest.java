@@ -1,5 +1,8 @@
 package tech.illuin.wombat.engine.impact.kubernetes;
 
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -17,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -372,6 +376,76 @@ class KubernetesMetricRepositoryTest
         assertEquals(2, shares.size());
         assertEquals(3_000_000.0 / 39_000_000.0, shares.get("short"), 1e-7);
         assertEquals(36_000_000.0 / 39_000_000.0, shares.get("long"), 1e-7);
+    }
+
+    /* As the CPU: the containers of an instant summed, then each instant weighed by its span, part by part */
+    @Test
+    void averagePowerPerBucket_sumsTheContainersThenWeighsEachWindow()
+    {
+        repository.save(withPower(row(0L, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(10.0)));
+        repository.save(withPower(row(0L, FIVE_MINUTES_MS, "c1", "worker", 1.0), PowerDraw.of(PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 2.0))));
+        repository.save(withPower(row(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(10.0)));
+        repository.save(withPower(row(HOUR_MS, HOUR_MS, "c1", "api", 1.0), cpu(100.0)));
+
+        PowerDraw average = repository.averagePowerPerBucket(range(0L, 2 * HOUR_MS, 2 * HOUR_MS), List.of("c1")).get(0L);
+
+        assertEquals(6_100.0 / 70.0, part(average, PowerComponent.CPU).watts(), 1e-6);
+        assertEquals(10.0 / 70.0, part(average, PowerComponent.MEMORY).watts(), 1e-6);
+    }
+
+    @Test
+    void averagePowerPerBucket_withoutMeasuredPower_isEmpty()
+    {
+        repository.save(row(0L, HOUR_MS, "c1", "api", 2.0));
+
+        assertTrue(repository.averagePowerPerBucket(range(0L, HOUR_MS, HOUR_MS), List.of("c1")).isEmpty());
+    }
+
+    /* A sample without power, e.g. before the source measured any, is left out rather than counted as 0 W */
+    @Test
+    void compactBucket_foldsThePowerOfTheSamplesThatMeasuredSome()
+    {
+        repository.save(withPower(sampled(0L, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(10.0)));
+        repository.save(withPower(sampled(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(20.0)));
+        repository.save(sampled(2 * FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0));
+
+        repository.compactBucket(0L, HOUR_MS);
+
+        KubernetesMetricEntity folded = repository.findByRange(0L, HOUR_MS).getFirst();
+        assertEquals(cpu(15.0), source(folded).power());
+        assertEquals(15.0, folded.powerWatts, 1e-6);
+    }
+
+    @Test
+    void compactBucket_dropsPowerWhosePartsCannotBeAddedUp()
+    {
+        repository.save(withPower(sampled(0L, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(10.0)));
+        repository.save(withPower(sampled(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 12.0))));
+
+        repository.compactBucket(0L, HOUR_MS);
+
+        KubernetesMetricEntity folded = repository.findByRange(0L, HOUR_MS).getFirst();
+        assertEquals(PowerDraw.NONE, source(folded).power());
+        assertNull(folded.powerWatts);
+        assertEquals(1.0, folded.cpuNanocores, 1e-6);
+    }
+
+    private static KubernetesMetricEntity withPower(KubernetesMetricEntity row, PowerDraw power)
+    {
+        KubernetesData data = source(row);
+        row.data = new KubernetesData(data.serviceId(), data.cluster(), data.namespace(), data.pod(), data.cpuNanocores(), data.ramBytes(), power);
+        row.powerWatts = power.totalWatts();
+        return row;
+    }
+
+    private static PowerDraw cpu(double watts)
+    {
+        return PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, watts));
+    }
+
+    private static PowerDraw.Part part(PowerDraw power, PowerComponent component)
+    {
+        return power.parts().stream().filter(part -> part.covers().contains(component)).findFirst().orElseThrow();
     }
 
     private static KubernetesData source(KubernetesMetricEntity row)

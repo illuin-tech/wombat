@@ -34,6 +34,10 @@ public class KubernetesMetricEntity extends MetricEntity
     @Column(name = "ram_bytes", nullable = false, columnDefinition = "REAL")
     public double ramBytes;
 
+    /** The total of {@code data}'s power, null when its source measures none: lets queries skip the rows without. */
+    @Column(name = "power_watts", columnDefinition = "REAL")
+    public Double powerWatts;
+
     @Convert(converter = BooleanFlagConverter.class)
     @Column(name = "compacted", nullable = false, columnDefinition = "INTEGER")
     public boolean compacted;

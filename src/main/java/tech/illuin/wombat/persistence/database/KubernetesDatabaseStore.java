@@ -32,6 +32,7 @@ public class KubernetesDatabaseStore implements MetricStore<KubernetesData>
         row.data = sample.data();
         row.cpuNanocores = sample.data().cpuNanocores();
         row.ramBytes = sample.data().ramBytes();
+        row.powerWatts = sample.data().power().isEmpty() ? null : sample.data().power().totalWatts();
         return row;
     }
 }

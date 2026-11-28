@@ -7,6 +7,9 @@ import io.micrometer.core.instrument.step.StepRegistryConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.source.data.KubernetesData;
@@ -19,6 +22,7 @@ import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
 
@@ -43,6 +47,10 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         TAG_K8S_POD,
         TAG_K8S_CONTAINER
     );
+
+    private static final Map<String, Aggregation> KUBERNETES_POWER_VALUES = Map.of(METRIC_K8S_POWER, Aggregation.MEAN);
+    /* A container's power parts are told apart by what they cover and their state */
+    private static final Set<String> KUBERNETES_POWER_TAGS = union(KUBERNETES_TAGS, Set.of(TAG_POWER_COVERS, TAG_POWER_STATE));
 
     private static final Map<String, Aggregation> LLM_VALUES = Map.of(
         METRIC_LLM_OUTPUT_TOKENS, Aggregation.SUM
@@ -90,7 +98,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         logger.info("publish() invoked at wallTime={} for window starting at {}", this.clock.wallTime(), bucketMs);
 
         List<Meter> meters = this.getMeters();
-        this.publishKubernetesData(bucketMs, gather(meters, KUBERNETES_TAGS, KUBERNETES_VALUES));
+        this.publishKubernetesData(bucketMs, gather(meters, KUBERNETES_TAGS, KUBERNETES_VALUES), power(gather(meters, KUBERNETES_POWER_TAGS, KUBERNETES_POWER_VALUES)));
         this.publishLLMData(bucketMs, gather(meters, LLM_TAGS, LLM_VALUES));
     }
 
@@ -113,7 +121,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         return groups.values();
     }
 
-    private void publishKubernetesData(long ms, Collection<MetricGroup> groups)
+    private void publishKubernetesData(long ms, Collection<MetricGroup> groups, Map<List<String>, PowerDraw> power)
     {
         List<MetricSample<KubernetesData>> samples = new ArrayList<>();
         for (MetricGroup group : groups)
@@ -132,7 +140,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
                 group.tag(TAG_K8S_NAMESPACE).orElseThrow(),
                 group.tag(TAG_K8S_POD).orElseThrow(),
                 cpu.get(),
-                ram.get()
+                ram.get(),
+                power.getOrDefault(containerOf(group), PowerDraw.NONE)
             );
             samples.add(MetricSample.of(identityOf(group), ms, this.stepMs, data));
         }
@@ -177,6 +186,42 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         }
         this.stores.save(samples);
         logger.info("Persisted {} llm-model sample(s) at {}", samples.size(), ms);
+    }
+
+    /**
+     * @return the power parts of each container, by {@link #containerOf}
+     */
+    private static Map<List<String>, PowerDraw> power(Collection<MetricGroup> groups)
+    {
+        Map<List<String>, PowerDraw> power = new HashMap<>();
+        for (MetricGroup group : groups)
+        {
+            Optional<Double> watts = group.value(METRIC_K8S_POWER);
+            if (watts.isEmpty())
+                continue;
+            Set<PowerComponent> covers = Arrays.stream(group.tag(TAG_POWER_COVERS).orElseThrow().split("\\+"))
+                .map(PowerComponent::valueOf)
+                .collect(Collectors.toSet());
+            PowerDraw.Part part = new PowerDraw.Part(covers, PowerState.valueOf(group.tag(TAG_POWER_STATE).orElseThrow()), watts.get());
+            power.merge(containerOf(group), PowerDraw.of(part), PowerDraw::plus);
+        }
+        return power;
+    }
+
+    /* The Kubernetes tags, which a container's CPU and power meters share */
+    private static List<String> containerOf(MetricGroup group)
+    {
+        return KUBERNETES_TAGS.stream()
+            .sorted()
+            .map(tag -> group.tag(tag).orElse(""))
+            .toList();
+    }
+
+    private static Set<String> union(Set<String> first, Set<String> second)
+    {
+        Set<String> union = new HashSet<>(first);
+        union.addAll(second);
+        return Set.copyOf(union);
     }
 
     private static AssetIdentity identityOf(MetricGroup group)

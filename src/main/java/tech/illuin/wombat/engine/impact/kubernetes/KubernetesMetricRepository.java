@@ -4,8 +4,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.compaction.BucketCompactor;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
@@ -27,6 +30,8 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
     private static final String SERVICE_ID = "serviceId";
 
     private final JsonPathDialect dialect;
+
+    private static final Logger logger = LoggerFactory.getLogger(KubernetesMetricRepository.class);
 
     public KubernetesMetricRepository()
     {
@@ -207,6 +212,52 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
         return locations;
     }
 
+    /*
+     * As averageCpuPerBucket: the containers' power summed per instant, then averaged over each bucket weighted by the
+     * instants' spans. The parts are in each row's data, so the rows are read rather than aggregated in SQL; power_watts
+     * leaves out those of the assets measuring no power.
+     */
+    @Override @Transactional
+    public Map<Long, PowerDraw> averagePowerPerBucket(TimeRange range, List<String> assetIds)
+    {
+        List<TimeRange> slots = range.split();
+        long startMs = toEpochMs(range.start());
+        long endMs = toEpochMs(slots.getLast().end());
+        long stepMs = range.resolution().toMillis();
+        StringBuilder sql = new StringBuilder(
+            "SELECT * FROM server_metrics WHERE compacted = 1 AND power_watts IS NOT NULL AND instant_ms >= :start AND instant_ms < :end");
+        appendAssetFilter(sql, assetIds);
+
+        Query query = bind(getEntityManager().createNativeQuery(sql.toString(), KubernetesMetricEntity.class), startMs, endMs, assetIds);
+        @SuppressWarnings("unchecked")
+        List<KubernetesMetricEntity> rows = query.getResultList();
+
+        Map<Long, PowerDraw> powerPerInstant = new TreeMap<>();
+        Map<Long, Long> spanPerInstant = new HashMap<>();
+        for (KubernetesMetricEntity row : rows)
+        {
+            powerPerInstant.merge(row.instantMs, row.data.power(), PowerDraw::plus);
+            spanPerInstant.merge(row.instantMs, row.windowMs, Math::max);
+        }
+
+        Map<Long, PowerDraw> weightedPerBucket = new LinkedHashMap<>();
+        Map<Long, Long> spanPerBucket = new HashMap<>();
+        powerPerInstant.forEach((instant, power) -> {
+            long bucket = startMs + ((instant - startMs) / stepMs) * stepMs;
+            long span = spanPerInstant.get(instant);
+            weightedPerBucket.merge(bucket, power.times(span), PowerDraw::plus);
+            spanPerBucket.merge(bucket, span, Long::sum);
+        });
+
+        Map<Long, PowerDraw> perBucket = new LinkedHashMap<>();
+        weightedPerBucket.forEach((bucket, weighted) -> {
+            long span = spanPerBucket.get(bucket);
+            if (span > 0)
+                perBucket.put(bucket, weighted.times(1.0 / span));
+        });
+        return perBucket;
+    }
+
     @Override @Transactional
     public List<Long> uncompactedBuckets(long stepMs, long beforeMs)
     {
@@ -244,8 +295,10 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
             row.windowMs = samples.stream().mapToLong(sample -> sample.windowMs).sum();
             row.cpuNanocores = weightedMean(samples, sample -> sample.cpuNanocores);
             row.ramBytes = weightedMean(samples, sample -> sample.ramBytes);
+            PowerDraw power = weightedPower(key, samples);
+            row.powerWatts = power.isEmpty() ? null : power.totalWatts();
             row.assign(key.asset());
-            row.data = key.toData(row.cpuNanocores, row.ramBytes);
+            row.data = key.toData(row.cpuNanocores, row.ramBytes, power);
             row.compacted = true;
             folded.add(row);
         });
@@ -274,6 +327,30 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
     }
 
 
+    /**
+     * @return the mean of the samples' power weighted by their windows, over the samples that measured some; none when
+     *         their parts cannot be added up, e.g. when the source's zones changed within the bucket
+     */
+    private static PowerDraw weightedPower(ContainerKey key, List<KubernetesMetricEntity> samples)
+    {
+        PowerDraw weighted = PowerDraw.NONE;
+        long span = 0;
+        try {
+            for (KubernetesMetricEntity sample : samples)
+            {
+                if (sample.data.power().isEmpty())
+                    continue;
+                weighted = weighted.plus(sample.data.power().times(sample.windowMs));
+                span += sample.windowMs;
+            }
+        }
+        catch (IllegalArgumentException e) {
+            logger.warn("Power samples of container {} in pod {} cannot be added up, compacting them without power: {}", key.serviceId(), key.pod(), e.getMessage());
+            return PowerDraw.NONE;
+        }
+        return span > 0 ? weighted.times(1.0 / span) : PowerDraw.NONE;
+    }
+
     private static void appendAssetFilter(StringBuilder sql, List<String> assetIds)
     {
         if (!assetIds.isEmpty()) sql.append(" AND asset_id IN (:assets)");
@@ -300,9 +377,9 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
             return new ContainerKey(row.identity(), data.serviceId(), data.cluster(), data.namespace(), data.pod());
         }
 
-        private KubernetesData toData(double cpuNanocores, double ramBytes)
+        private KubernetesData toData(double cpuNanocores, double ramBytes, PowerDraw power)
         {
-            return new KubernetesData(this.serviceId, this.cluster, this.namespace, this.pod, cpuNanocores, ramBytes);
+            return new KubernetesData(this.serviceId, this.cluster, this.namespace, this.pod, cpuNanocores, ramBytes, power);
         }
     }
 }

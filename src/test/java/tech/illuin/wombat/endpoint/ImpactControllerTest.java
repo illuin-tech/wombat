@@ -9,6 +9,9 @@ import org.mockito.Mockito;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.engine.connector.boavizta.BoaviztaTestData;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.engine.connector.ecologits.EcologitsTestData;
@@ -23,6 +26,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -88,6 +92,34 @@ class ImpactControllerTest
             .body("payload[0].profileOrigin", is("DECLARED"))
             .body("payload[0].warnings.size()", is(0))
             .body("status.metadata." + ImpactController.FAILURES_KEY + ".size()", is(0));
+    }
+
+    /*
+     * test-cluster runs on cloud instances, whose evaluation keeps the CPU-load model and says so. A range of its own,
+     * the other tests' activity being cached for theirs.
+     */
+    @Test
+    void getImpact_withMeasuredPowerOnCloudInstances_warnsThatItIsNotUsed()
+    {
+        KubernetesMetricEntity row = metricRow(1_000L, "podB", "api", 100.0);
+        row.data = new KubernetesData("api", "test-cluster", "test-ns", "podB", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.0)));
+        row.powerWatts = 12.0;
+        datapointRepository.save(row);
+        String body = """
+            {
+              "sourceTimeRange": { "start": "1970-01-01T00:00:00Z", "end": "1970-01-01T00:00:20Z" },
+              "environments": [ { "id": "test", "assets": [ { "id": "test-cluster" } ] } ]
+            }
+            """;
+
+        given()
+            .contentType("application/json").body(body)
+            .when().post("/api/impact")
+            .then()
+            .statusCode(200)
+            .body("payload[0].warnings.size()", is(1))
+            .body("payload[0].warnings[0]", startsWith("The measured power is not used"))
+            .body("payload[0].serviceImpacts[0].power", nullValue());
     }
 
     @Test

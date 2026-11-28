@@ -40,7 +40,9 @@ const THIRTY_DAYS: TimeRangeJson = { start: '2026-01-01T00:00:00Z', end: '2026-0
 
 const impacts = [
   asset('llm', [llm('mistral-large-latest', footprint(1.5, 3, 0.1, 0.2), 1500, 10), llm('mistral-small-latest', footprint(0.5, 1, 0.05, 0.2), 500, 20)], { range: THIRTY_DAYS }),
-  asset('cluster', [k8s('api', footprint(4, 8, 0.2, 1)), k8s('worker', footprint(2, 4, 0.1, 0.5))]),
+  asset('cluster', [k8s('api', footprint(4, 8, 0.2, 1)), k8s('worker', footprint(2, 4, 0.1, 0.5))], {
+    activity: { regime: 'MEASURED', serviceIds: [], range: THIRTY_DAYS, cpuUsage: { type: 'nanocores', nanocores: 2e9 }, containerShares: {}, containerLocations: {} },
+  }),
 ]
 const assets = [{ id: 'llm', name: 'LLM asset', type: LLM_TYPE.name }, { id: 'cluster', name: 'Cluster', type: K8S_TYPE.name }]
 

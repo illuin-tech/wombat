@@ -1,14 +1,16 @@
 import {
+  type ActivityData,
   type ClusterInfo,
   type KubernetesImpact,
-  type ServerSpecification,
   type ServiceImpact,
   type TimeRangeJson,
+  isKubernetesActivity,
   isKubernetesImpact,
   isLLMImpact,
 } from '@/domain/impact'
 
 const MS_PER_HOUR = 3_600_000
+const NANOCORES_PER_CORE = 1_000_000_000
 const HOURS_PER_DAY = 24
 
 /** What an LLM service did over the period. The means are null when they cannot be told. */
@@ -29,7 +31,7 @@ export interface KubernetesServiceActivity {
   kind: 'kubernetes'
   location: ClusterInfo | null
   cpuShare: number
-  /** Null when the asset's vCPU is unknown. */
+  /** Null when its asset's cores cannot be told, see `assetCpuUsageCores`. */
   cpuUsageCores: number | null
 }
 
@@ -40,21 +42,28 @@ export function rangeHours(range: TimeRangeJson | null): number {
   return range ? (Date.parse(range.end) - Date.parse(range.start)) / MS_PER_HOUR : 0
 }
 
-/** The load formula is `loadPercent = cores / vcpu * 100`, so the cores are recovered by inverting it. */
-export function cpuUsageCores(impact: KubernetesImpact, specification: ServerSpecification | null): number {
-  const vcpu = specification?.vcpu ?? 0
-  return vcpu > 0 ? impact.loadPercent / 100 * vcpu : 0
+/**
+ * The asset's mean CPU in cores, from the activity its impact was evaluated from: as measured, or its ratio of the
+ * capacity of each of its nodes. Null without an activity, or for a ratio of an unknown vCPU.
+ */
+export function assetCpuUsageCores(activity: ActivityData | null | undefined, impact: KubernetesImpact): number | null {
+  if (!activity || !isKubernetesActivity(activity))
+    return null
+  if (activity.cpuUsage.type === 'nanocores')
+    return activity.cpuUsage.nanocores / NANOCORES_PER_CORE
+  const vcpu = impact.serverSpecification?.vcpu ?? 0
+  return vcpu > 0 ? activity.cpuUsage.ratio * vcpu * impact.nodeCount : null
 }
 
-/** The activity of a service of an asset evaluated over `range`, null for a family without one. */
-export function serviceActivity(impact: ServiceImpact, range: TimeRangeJson | null): ServiceActivity | null {
+/** The activity of a service of an asset evaluated over `range` from `activity`, null for a family without one. */
+export function serviceActivity(impact: ServiceImpact, range: TimeRangeJson | null, activity?: ActivityData | null): ServiceActivity | null {
   if (isKubernetesImpact(impact)) {
-    const known = (impact.serverSpecification?.vcpu ?? 0) > 0
+    const assetCores = assetCpuUsageCores(activity, impact)
     return {
       kind: 'kubernetes',
       location: impact.location,
       cpuShare: impact.share,
-      cpuUsageCores: known ? impact.share * cpuUsageCores(impact, impact.serverSpecification) : null,
+      cpuUsageCores: assetCores === null ? null : impact.share * assetCores,
     }
   }
   if (isLLMImpact(impact)) {

@@ -122,6 +122,29 @@ class ImpactControllerTest
             .body("payload[0].serviceImpacts[0].power", nullValue());
     }
 
+    /* Next to the impact's own fields, which keep their paths: what the evaluation was made from */
+    @Test
+    void getImpact_servesTheActivityEachImpactWasEvaluatedFrom()
+    {
+        String body = """
+            {
+              "sourceTimeRange": { "start": "1970-01-01T00:00:00Z", "end": "1970-01-01T00:00:10Z" },
+              "environments": [ { "id": "test" } ]
+            }
+            """;
+
+        given()
+            .contentType("application/json").body(body)
+            .when().post("/api/impact")
+            .then()
+            .statusCode(200)
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.activity.cpuUsage.type", is("nanocores"))
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.activity.cpuUsage.nanocores", is(400.0f))
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.activity.containerShares.api", is(0.25f))
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.activity.range.start", is("1970-01-01T00:00:00Z"))
+            .body("payload.find { it.assetIdentity.id == 'test-llm' }.activity.services", notNullValue());
+    }
+
     @Test
     void getImpact_withoutAssetIds_defaultsToAllConfiguredAssets()
     {

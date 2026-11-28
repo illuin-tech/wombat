@@ -14,7 +14,7 @@ import {
   isLLMImpact,
 } from '@/domain/impact'
 import type { ActivityRegime, AssetInfo, AssetType, ServiceFamily } from '@/domain/environment'
-import { type ServiceActivity, cpuUsageCores, rangeHours, serviceActivity } from '@/pages/impact/model/serviceActivity'
+import { type ServiceActivity, assetCpuUsageCores, rangeHours, serviceActivity } from '@/pages/impact/model/serviceActivity'
 
 /** AmountUnit symbols. */
 export const UNIT = { mj: 'MJ', kwh: 'kWh', kgCo2eq: 'kgCO2eq', kgSbeq: 'kgSbeq' } as const
@@ -68,7 +68,8 @@ export interface KubernetesPanel extends PanelBase {
   warnings: string[]
   clusters: ClusterInfo[]
   specification: ServerSpecification | null
-  load: { cpuUsageCores: number; loadPercent: number; nodeCount: number }
+  /** `cpuUsageCores` is null when the asset's cores cannot be told, see `assetCpuUsageCores`. */
+  load: { cpuUsageCores: number | null; loadPercent: number; nodeCount: number }
 }
 
 export interface LLMPanel extends PanelBase {
@@ -202,7 +203,7 @@ export function aggregate(impacts: AssetImpact[], assets: AssetInfo[], requested
     const includedImpacts = assetImpact.serviceImpacts.filter(impact => included.has(impact.serviceId))
     if (includedImpacts.length === 0) continue
 
-    includedImpacts.forEach(impact => services.push(serviceImpact(name, impact, serviceActivity(impact, assetImpact.range))))
+    includedImpacts.forEach(impact => services.push(serviceImpact(name, impact, serviceActivity(impact, assetImpact.range, assetImpact.activity))))
     const assetFootprint = sumFootprints(includedImpacts.map(impact => impact.footprint))
 
     const kubernetesImpacts = includedImpacts.filter(isKubernetesImpact)
@@ -267,7 +268,7 @@ function summarize(services: ServiceImpact[], dockerFootprints: Footprint[], llm
   }
 }
 
-function kubernetesPanel(name: string, asset: Pick<AssetImpact, 'profileOrigin' | 'warnings'>, footprint: Footprint, impacts: KubernetesImpact[]): KubernetesPanel {
+function kubernetesPanel(name: string, asset: Pick<AssetImpact, 'profileOrigin' | 'warnings' | 'activity'>, footprint: Footprint, impacts: KubernetesImpact[]): KubernetesPanel {
   const first = impacts[0]
   const profile = first.profile ?? {}
   const specification = first.serverSpecification
@@ -297,7 +298,7 @@ function kubernetesPanel(name: string, asset: Pick<AssetImpact, 'profileOrigin' 
     warnings: asset.warnings ?? [],
     clusters,
     specification,
-    load: { cpuUsageCores: cpuUsageCores(first, specification), loadPercent: first.loadPercent, nodeCount: first.nodeCount },
+    load: { cpuUsageCores: assetCpuUsageCores(asset.activity, first), loadPercent: first.loadPercent, nodeCount: first.nodeCount },
   }
 }
 

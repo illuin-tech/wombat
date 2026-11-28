@@ -114,12 +114,12 @@ public class ImpactController
             schema = @Schema(
                 properties = {
                     @SchemaProperty(name = "status", implementation = Status.class),
-                    @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = AssetImpact.class)
+                    @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = AssetImpactResponse.class)
                 }
             )
         )
     )
-    public Response<List<AssetImpact>> getImpact(@Valid ImpactRequest request)
+    public Response<List<AssetImpactResponse>> getImpact(@Valid ImpactRequest request)
     {
         try {
             TimeRange timeRange = request.sourceTimeRange() == null ? currentMonthTimeRange() : request.sourceTimeRange();
@@ -130,7 +130,7 @@ public class ImpactController
 
             if (assetImpacts.isEmpty())
                 throw noData("No assets matched scope " + scope.environments(), null, report.failures());
-            return Response.success(assetImpacts).set(FAILURES_KEY, report.failures());
+            return Response.success(assetImpacts.stream().map(impact -> AssetImpactResponse.from(impact, report)).toList()).set(FAILURES_KEY, report.failures());
         }
         catch (WombatEvaluationException e) {
             throw new InternalServerErrorException(e);

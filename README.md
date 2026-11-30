@@ -121,14 +121,16 @@ flowchart LR
             SOURCE_ORCHESTRATOR[Source\nOrchestration]
 
             SOURCE_K8S_API[K8S API]
-            SOURCE_LLM_PROMETHEUS[Prometheus\nMetrics]
-            SOURCE_K8S_SCAPHANDRE[WIP: Scaphandre]
-            SOURCE_LLM_LITELLM[WIP: OpenRouter]
+            SOURCE_K8S_KEPLER[Kepler]
+            SOURCE_K8S_SCAPHANDRE[Scaphandre]
+            SOURCE_LLM_OPENROUTER[WIP: OpenRouter]
+            SOURCE_LLM_LITELLM[WIP: LiteLLM]
             SOURCE_OTHERS[Others..]
 
             SOURCE_ORCHESTRATOR-->SOURCE_K8S_API
-            SOURCE_ORCHESTRATOR-->SOURCE_LLM_PROMETHEUS
+            SOURCE_ORCHESTRATOR-->SOURCE_K8S_KEPLER
             SOURCE_ORCHESTRATOR-->SOURCE_K8S_SCAPHANDRE
+            SOURCE_ORCHESTRATOR-->SOURCE_LLM_OPENROUTER
             SOURCE_ORCHESTRATOR-->SOURCE_LLM_LITELLM
             SOURCE_ORCHESTRATOR-->SOURCE_OTHERS
         end

@@ -47,11 +47,11 @@ services:
 
   boavizta:
     container_name: boavizta
-    image: ghcr.io/boavizta/boaviztapi:2.4.1
+    image: ghcr.io/boavizta/boaviztapi:2.6.0
 
   ecologits:
     container_name: ecologits
-    image: ghcr.io/mlco2/ecologits-api:0.0.2
+    image: ghcr.io/mlco2/ecologits-api:0.0.3
 ```
 
 With the following `application.yaml` file:
@@ -68,7 +68,7 @@ wombat:
       tech.illuin.wombat-module.boavizta:
         uri: "http://boavizta:5000/v1/"
       tech.illuin.wombat-module.ecologits:
-        uri: "http://ecologits:80/"
+        uri: "http://ecologits:8000/"
 ```
 
 ### Provisioning environments (optional)

@@ -16,11 +16,11 @@ services:
 
   boavizta:
     container_name: boavizta
-    image: ghcr.io/boavizta/boaviztapi:2.4.1
+    image: ghcr.io/boavizta/boaviztapi:2.6.0
 
   ecologits:
     container_name: ecologits
-    image: ghcr.io/mlco2/ecologits-api:0.0.2
+    image: ghcr.io/mlco2/ecologits-api:0.0.3
 
 #  seaweedfs:
 #    image: chrislusf/seaweedfs

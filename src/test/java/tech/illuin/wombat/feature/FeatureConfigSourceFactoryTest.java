@@ -32,14 +32,14 @@ class FeatureConfigSourceFactoryTest
     }
 
     @Test
-    void workerEnvironmentsApiIsServedOnlyByAWorkerSetSo()
+    void environmentsApiIsServedWithTheReadApi_orByAWorkerSetSo()
     {
-        assertEquals("true", workerEnvironments("worker", "true"));
-        assertEquals("true", workerEnvironments("worker", " TRUE "));
-        assertEquals("false", workerEnvironments("worker", "false"));
-        assertEquals("false", workerEnvironments("worker", null));
-        assertEquals("false", workerEnvironments("standalone", "true"));
-        assertEquals("false", workerEnvironments("aggregator", "true"));
+        assertEquals("true", environmentsApi("standalone", null));
+        assertEquals("true", environmentsApi("aggregator", "false"));
+        assertEquals("true", environmentsApi("worker", "true"));
+        assertEquals("true", environmentsApi("worker", " TRUE "));
+        assertEquals("false", environmentsApi("worker", "false"));
+        assertEquals("false", environmentsApi("worker", null));
     }
 
     private static String adminSecrets(String nodeMode, String writeMode)
@@ -47,9 +47,9 @@ class FeatureConfigSourceFactoryTest
         return feature(Feature.Keys.ADMIN_SECRETS, nodeMode, writeMode, null);
     }
 
-    private static String workerEnvironments(String nodeMode, String api)
+    private static String environmentsApi(String nodeMode, String workerApi)
     {
-        return feature(Feature.Keys.WORKER_ENVIRONMENTS, nodeMode, null, api);
+        return feature(Feature.Keys.API_ENVIRONMENTS, nodeMode, null, workerApi);
     }
 
     /** Every setting the factory reads is set, possibly to null as when it is missing. */

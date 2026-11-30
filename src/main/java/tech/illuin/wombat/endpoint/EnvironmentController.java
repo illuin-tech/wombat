@@ -40,7 +40,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  * and read-only here; the others are managed through this API. Soft-deleted environments are unknown.
  */
 @Path("api/environments")
-@EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
+@EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
 @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_READ)
 public class EnvironmentController
 {

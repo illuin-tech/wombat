@@ -37,7 +37,7 @@ public class FeatureConfigSourceFactory implements ConfigSourceFactory
         properties.put(Feature.Keys.ADMIN_SECRETS, String.valueOf(Feature.ADMIN.enabledIn(mode) && secretsWritable));
 
         boolean environmentsApi = Boolean.parseBoolean(Objects.toString(context.getValue(WORKER_ENVIRONMENTS_API).getValue(), "false").strip());
-        properties.put(Feature.Keys.WORKER_ENVIRONMENTS, String.valueOf(mode == NodeMode.worker && environmentsApi));
+        properties.put(Feature.Keys.API_ENVIRONMENTS, String.valueOf(Feature.API_READ.enabledIn(mode) || mode == NodeMode.worker && environmentsApi));
 
         return List.of(new PropertiesConfigSource(
             properties,

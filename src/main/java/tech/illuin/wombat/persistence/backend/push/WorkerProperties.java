@@ -15,8 +15,8 @@ public interface WorkerProperties
     interface EnvironmentsProperties
     {
         /**
-         * Whether {@code PUT /api/worker/environments} also declares environments, on top of the
-         * {@code wombat.monitor.environments-file}: e.g. a sidecar listing the namespaces of its cluster.
+         * Whether environments and assets are also managed through {@code api/environments} and {@code api/assets}, on
+         * top of the {@code wombat.monitor.environments-file}: e.g. by a sidecar listing the namespaces of its cluster.
          */
         @WithDefault("false")
         boolean api();

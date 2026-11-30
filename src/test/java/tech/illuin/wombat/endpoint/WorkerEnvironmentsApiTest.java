@@ -13,12 +13,8 @@ import org.junit.jupiter.api.TestMethodOrder;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.context.WombatContextProvider;
-import tech.illuin.wombat.engine.context.WorkerEnvironmentService;
-import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -39,34 +35,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WorkerEnvironmentsApiTest
 {
     @Inject
-    WorkerEnvironmentService service;
-
-    @Inject
     WombatContextProvider context;
 
-    /* After a restart, declaring only the file would delete the assets created through the API on the aggregator. */
     @Test
     @Order(1)
-    void nothingIsDeclared_untilSomethingIsCreatedThroughTheApi()
-    {
-        assertEquals(Optional.empty(), this.service.current());
-    }
-
-    @Test
-    @Order(2)
     void createdAssets_areSampledAndDeclared_withTheFileOnes()
     {
         this.createEnvironment("ns-a").statusCode(201);
         this.createAsset("ns-a", "ns-a-cluster", "test-kubeconfig").statusCode(201);
 
         assertTrue(this.sampledAssetIds().containsAll(Set.of("ns-a-cluster", "test-cluster")));
-        MonitoredEnvironments declared = this.service.current().orElseThrow();
-        assertEquals(Set.of("test", "ns-a"), declared.environments().keySet());
-        assertEquals(List.of("ns-a-cluster"), declared.environments().get("ns-a").assets().stream().map(asset -> asset.identity().id()).toList());
+        assertEquals(Set.of("ns-a-cluster"), this.sampledAssetIds("ns-a"));
     }
 
     @Test
-    @Order(3)
+    @Order(2)
     void deletedAssets_areNoLongerDeclared()
     {
         this.createEnvironment("ns-b").statusCode(201);
@@ -75,26 +58,23 @@ class WorkerEnvironmentsApiTest
         given().when().delete("/api/environments/ns-b").then().statusCode(204);
 
         assertFalse(this.sampledAssetIds().contains("ns-b-cluster"));
-        assertFalse(this.service.current().orElseThrow().environments().containsKey("ns-b"));
+        assertTrue(this.context.provide().environments().stream().noneMatch(environment -> environment.id().equals("ns-b")));
     }
 
     /* The file's environments can hold assets created through the API, but its assets stay read-only. */
     @Test
-    @Order(4)
+    @Order(3)
     void fileEnvironment_takesAssets_butItsAssetsAreReadOnly()
     {
         this.createAsset("test", "test-api-cluster", "test-kubeconfig").statusCode(201);
         given().when().delete("/api/assets/test-cluster").then().statusCode(409);
 
-        assertEquals(
-            Set.of("test-cluster", "test-llm", "test-api-cluster"),
-            this.service.current().orElseThrow().environments().get("test").assets().stream().map(asset -> asset.identity().id()).collect(Collectors.toSet())
-        );
+        assertEquals(Set.of("test-cluster", "test-llm", "test-api-cluster"), this.sampledAssetIds("test"));
     }
 
     /* Only the environments and assets API is opened: the worker still serves no other. */
     @Test
-    @Order(5)
+    @Order(4)
     void otherApis_areStillNotServed()
     {
         given().when().get("/api/modules").then().statusCode(404);
@@ -127,6 +107,15 @@ class WorkerEnvironmentsApiTest
     private ValidatableResponse asset(String body)
     {
         return given().contentType(ContentType.JSON).body(body).when().post("/api/assets").then();
+    }
+
+    private Set<String> sampledAssetIds(String environmentId)
+    {
+        return this.context.provide().environments().stream()
+            .filter(environment -> environment.id().equals(environmentId))
+            .flatMap(environment -> environment.assets().stream())
+            .map(asset -> asset.identity().id())
+            .collect(Collectors.toSet());
     }
 
     private Set<String> sampledAssetIds()

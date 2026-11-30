@@ -152,10 +152,10 @@ WOMBAT_WORKER_ENVIRONMENTS_API=true   # default: false
 * Only create assets the worker samples (a monitorable type, with its secrets in a secret source of the worker): the
   aggregator rejects a declaration holding an asset that is not monitorable, so the worker's declarations fail until it
   is deleted.
-* The worker's database is in memory: after a restart, the worker samples its file but declares nothing to the
-  aggregator until something is created through the API again, so that the aggregator keeps the assets it was declared
-  before. Have the managing process create its environments and assets as soon as the worker is ready. Keep the asset
-  ids stable (e.g. derived from the namespace): an asset declared again keeps its history on the aggregator.
+* The worker's database is in memory: after a restart, it only holds the file's environments until the managing process
+  creates its own again, and a declaration made meanwhile deletes them on the aggregator. The next declaration
+  restores them with their history and metrics, provided their ids are stable (e.g. derived from the namespace), so
+  have the managing process create them as soon as the worker is ready.
 * The endpoints require `api.environment.*` and `api.asset.*` permissions when authentication is on. API keys live in
   the worker's in-memory database, which a worker cannot administer: run the worker without authentication, and
   restrict who reaches its port (e.g. with a NetworkPolicy) when the process runs in the same pod.

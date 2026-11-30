@@ -23,12 +23,14 @@ export interface AssetRecord {
   updatedAt?: string | null
   disabledAt?: string | null
   deletedAt?: string | null
+  /** Whether the asset leaves its profile to be inferred by its module, rather than declaring it. */
+  inferredProfile?: boolean
 }
 
 /* A record, so that a field added to AssetRecord must be listed here */
 const RECORD_FIELDS: Record<keyof AssetRecord, true> = {
   id: true, name: true, environmentId: true, owner: true, type: true, uuid: true, description: true,
-  provisioned: true, createdAt: true, updatedAt: true, disabledAt: true, deletedAt: true,
+  provisioned: true, createdAt: true, updatedAt: true, disabledAt: true, deletedAt: true, inferredProfile: true,
 }
 export const ASSET_RECORD_FIELDS: ReadonlySet<string> = new Set(Object.keys(RECORD_FIELDS))
 
@@ -66,20 +68,6 @@ export function assetTypeName(asset: AssetInfo): string | null {
   if (typeof asset.type === 'string')
     return asset.type
   return asset.type?.name ?? null
-}
-
-/** Local name of the module type whose assets may leave their server profile to infer from their cluster. */
-const KUBERNETES_API_TYPE = 'kubernetes-api'
-
-/** Whether the asset's hardware is inferred from its cluster: a `kubernetes-api` asset whose profile is missing or of type `inferred`. */
-export function hasInferredProfile(asset: AssetInfo): boolean {
-  const name = assetTypeName(asset)
-  if (!name || !(name === KUBERNETES_API_TYPE || name.endsWith(`.${KUBERNETES_API_TYPE}`)))
-    return false
-  const profile = asset.profile
-  if (profile === undefined || profile === null)
-    return true
-  return typeof profile === 'object' && (profile as Record<string, unknown>).type === 'inferred'
 }
 
 /** The asset's family, from its type when served in full, otherwise from the type registry (`typesByName`). */

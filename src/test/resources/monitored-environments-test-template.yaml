@@ -7,7 +7,9 @@ environments:
         environment-id: preprod
         namespaces:
           - my-namespace
-        kubeconfig-key: kubeconfig-my-cluster
+        auth:
+          type: kubeconfig
+          key: kubeconfig-my-cluster
         heartbeat-skip: 1
         profile:
           provider: aws

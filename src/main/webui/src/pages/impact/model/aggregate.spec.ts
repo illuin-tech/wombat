@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { aggregate, lifetimeHours, totalValue } from '@/pages/impact/model/aggregate'
 import type { AssetType } from '@/domain/environment'
-import type { AssetImpact, Footprint, KubernetesImpact, LLMImpact, TimeRangeJson } from '@/domain/impact'
+import type { AssetImpact, Footprint, KubernetesImpact, LLMImpact, ProfileOrigin, TimeRangeJson } from '@/domain/impact'
 
 const K8S_TYPE: AssetType = { namespace: 'tech.illuin.wombat-module', localName: 'kubernetes-api', name: 'tech.illuin.wombat-module.kubernetes-api', regime: 'MEASURED', family: 'KUBERNETES_CONTAINER' }
 const LLM_TYPE: AssetType = { namespace: 'tech.illuin.wombat-module', localName: 'llm-static', name: 'tech.illuin.wombat-module.llm-static', regime: 'MODELED', family: 'LLM' }
+const DECLARED: ProfileOrigin = { name: 'DECLARED', label: 'Declared', description: 'The server profile is the one declared on the asset' }
+const RESOURCE_QUOTAS: ProfileOrigin = { name: 'RESOURCE_QUOTAS', label: 'Inferred from resource quotas', description: 'The hardware is inferred from the resource quotas of the namespaces' }
 
 function footprint(gwp: number, pe: number, adp: number, energy = 0): Footprint {
   const impact = (unit: string, value: number) => ({ unit, description: '', embedded: { value: 0 }, use: { value } })
@@ -31,7 +33,7 @@ function k8s(serviceId: string, fp: Footprint): KubernetesImpact {
 function asset(id: string, serviceImpacts: AssetImpact['serviceImpacts'], evaluation: Partial<AssetImpact> = {}): AssetImpact {
   return {
     assetIdentity: { id, environmentId: 'test', type: serviceImpacts[0]?.assetType.name ?? K8S_TYPE.name }, footprint: footprint(0, 0, 0), serviceImpacts,
-    provider: 'BOAVIZTA', range: null, profileOrigin: 'DECLARED', warnings: [], ...evaluation,
+    provider: 'BOAVIZTA', range: null, profileOrigin: DECLARED, warnings: [], ...evaluation,
   }
 }
 
@@ -103,7 +105,7 @@ describe('aggregate (EnvironmentImpact)', () => {
     expect(panel.clusters).toEqual([{ id: 'test-cluster', namespace: 'test-ns' }])
     expect(panel.load).toEqual({ cpuUsageCores: 2, loadPercent: 25, nodeCount: 1 })
     expect(panel.energyTotal).toEqual({ value: expect.closeTo(1.5, 6), unit: 'kWh' })
-    expect(panel.profileOrigin).toBe('DECLARED')
+    expect(panel.profileOrigin).toEqual(DECLARED)
     expect(panel.warnings).toEqual([])
   })
 
@@ -112,23 +114,15 @@ describe('aggregate (EnvironmentImpact)', () => {
     const impact = asset('cluster', [{
       ...k8s('api', footprint(1, 1, 1)),
       profile: { location: 'WOR', lifespan: '5y', cpu: { units: 1, coreUnits: 4 }, ram: { units: 1, capacity: 16 } },
-    }], { profileOrigin: 'RESOURCE_QUOTAS', warnings })
+    }], { profileOrigin: RESOURCE_QUOTAS, warnings })
 
     const panel = aggregate([impact], assets).kubernetesPanels[0]
-    expect(panel.profileOrigin).toBe('RESOURCE_QUOTAS')
+    expect(panel.profileOrigin).toEqual(RESOURCE_QUOTAS)
     expect(panel.warnings).toEqual(warnings)
     // A bare server profile has neither provider nor instance type
     expect(panel.provider).toBeNull()
     expect(panel.instanceType).toBeNull()
     expect(panel.location).toBe('WOR')
-  })
-
-  it('takes a profile without origin as declared', () => {
-    const { profileOrigin: _origin, warnings: _warnings, ...legacy } = asset('cluster', [k8s('api', footprint(1, 1, 1))])
-
-    const panel = aggregate([legacy as AssetImpact], assets).kubernetesPanels[0]
-    expect(panel.profileOrigin).toBe('DECLARED')
-    expect(panel.warnings).toEqual([])
   })
 
   it('does not read a kebab-case instance type from a server profile', () => {

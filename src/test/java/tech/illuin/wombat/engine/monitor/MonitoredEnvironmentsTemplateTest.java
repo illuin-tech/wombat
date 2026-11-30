@@ -88,7 +88,9 @@ class MonitoredEnvironmentsTemplateTest
                     id: "valid-cluster"
                     environment-id: "valid-env"
                     name: "Valid Cluster"
-                    kubeconfig-key: "kubeconfig"
+                    auth:
+                      type: kubeconfig
+                      key: "kubeconfig"
             """;
         YAMLMapper yamlMapper = mapper();
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();

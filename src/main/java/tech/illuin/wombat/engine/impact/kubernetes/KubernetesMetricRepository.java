@@ -4,8 +4,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.compaction.BucketCompactor;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
@@ -30,8 +28,6 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
     private static final String SERVICE_ID = "serviceId";
 
     private final JsonPathDialect dialect;
-
-    private static final Logger logger = LoggerFactory.getLogger(KubernetesMetricRepository.class);
 
     public KubernetesMetricRepository()
     {
@@ -295,7 +291,7 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
             row.windowMs = samples.stream().mapToLong(sample -> sample.windowMs).sum();
             row.cpuNanocores = weightedMean(samples, sample -> sample.cpuNanocores);
             row.ramBytes = weightedMean(samples, sample -> sample.ramBytes);
-            PowerDraw power = weightedPower(key, samples);
+            PowerDraw power = weightedPower(samples);
             row.powerWatts = power.isEmpty() ? null : power.totalWatts();
             row.assign(key.asset());
             row.data = key.toData(row.cpuNanocores, row.ramBytes, power);
@@ -328,25 +324,20 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
 
 
     /**
-     * @return the mean of the samples' power weighted by their windows, over the samples that measured some; none when
-     *         their parts cannot be added up, e.g. when the source's zones changed within the bucket
+     * @return the mean of the samples' power weighted by their windows, over the samples that measured some. Readings
+     *         covering other components, e.g. when the source's zones changed within the bucket, are kept apart, each
+     *         holding its share of the mean: what the samples tell is kept, and left to the evaluation to use
      */
-    private static PowerDraw weightedPower(ContainerKey key, List<KubernetesMetricEntity> samples)
+    private static PowerDraw weightedPower(List<KubernetesMetricEntity> samples)
     {
         PowerDraw weighted = PowerDraw.NONE;
         long span = 0;
-        try {
-            for (KubernetesMetricEntity sample : samples)
-            {
-                if (sample.data.power().isEmpty())
-                    continue;
-                weighted = weighted.plus(sample.data.power().times(sample.windowMs));
-                span += sample.windowMs;
-            }
-        }
-        catch (IllegalArgumentException e) {
-            logger.warn("Power samples of container {} in pod {} cannot be added up, compacting them without power: {}", key.serviceId(), key.pod(), e.getMessage());
-            return PowerDraw.NONE;
+        for (KubernetesMetricEntity sample : samples)
+        {
+            if (sample.data.power().isEmpty())
+                continue;
+            weighted = weighted.plus(sample.data.power().times(sample.windowMs));
+            span += sample.windowMs;
         }
         return span > 0 ? weighted.times(1.0 / span) : PowerDraw.NONE;
     }

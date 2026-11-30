@@ -34,7 +34,7 @@ const impact = (services: (KubernetesImpact | LLMImpact)[]): AssetEvaluation => 
   serviceImpacts: services,
   provider: services[0].assetType.family === 'LLM' ? 'ECOLOGITS' : 'BOAVIZTA',
   range: null,
-  profileOrigin: 'DECLARED',
+  profileOrigin: { name: 'DECLARED', label: 'Declared', description: 'The server profile is the one declared on the asset' },
   warnings: [],
 })
 /* As the server scales them: each service's footprint, and the asset's cost in euros, per day, times the period's days */

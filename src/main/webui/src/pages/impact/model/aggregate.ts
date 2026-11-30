@@ -293,8 +293,7 @@ function kubernetesPanel(name: string, asset: Pick<AssetImpact, 'profileOrigin' 
     instanceType: profile.instanceType ?? null,
     location: (profile.location as string | undefined) ?? null,
     lifespan: lifetimeHours(profile.lifespan),
-    // Impacts served before profiles could be inferred have neither
-    profileOrigin: asset.profileOrigin ?? 'DECLARED',
+    profileOrigin: asset.profileOrigin,
     warnings: asset.warnings ?? [],
     clusters,
     specification,

@@ -20,7 +20,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -416,17 +415,19 @@ class KubernetesMetricRepositoryTest
         assertEquals(15.0, folded.powerWatts, 1e-6);
     }
 
+    /* The source's zones changed within the bucket: each reading holds its share of the bucket's mean */
     @Test
-    void compactBucket_dropsPowerWhosePartsCannotBeAddedUp()
+    void compactBucket_keepsEachKindOfReadingApart()
     {
+        PowerDraw.Part cpuAndMemory = new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 12.0);
         repository.save(withPower(sampled(0L, FIVE_MINUTES_MS, "c1", "api", 1.0), cpu(10.0)));
-        repository.save(withPower(sampled(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 12.0))));
+        repository.save(withPower(sampled(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), PowerDraw.of(cpuAndMemory)));
 
         repository.compactBucket(0L, HOUR_MS);
 
         KubernetesMetricEntity folded = repository.findByRange(0L, HOUR_MS).getFirst();
-        assertEquals(PowerDraw.NONE, source(folded).power());
-        assertNull(folded.powerWatts);
+        assertEquals(cpu(5.0).plus(PowerDraw.of(cpuAndMemory).times(0.5)), source(folded).power());
+        assertEquals(11.0, folded.powerWatts, 1e-6);
         assertEquals(1.0, folded.cpuNanocores, 1e-6);
     }
 

@@ -4,7 +4,8 @@ import { FAMILY_HINTS } from '@/domain/assetTypeDisplay'
 import type { FeaturePrecedence, ModuleInfo, ModulePrecedence } from '@/domain/module'
 import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import PillHint from '@/components/PillHint.vue'
-import { FEATURE_HINTS, FEATURE_LABELS } from '@/pages/modules/model/moduleList'
+import FeaturePill from '@/pages/modules/components/FeaturePill.vue'
+import { FEATURE_HINTS } from '@/pages/modules/model/moduleList'
 
 /**
  * Which family module serves first, for each family and component: as deployed, and after the redeploy if it changes.
@@ -50,7 +51,7 @@ function providers(feature: FeaturePrecedence, side: Side): string[] {
                 :class="{ changed: precedence.changed && feature.changed }"
               >
                 <PillHint :hint="FEATURE_HINTS[feature.feature]">
-                  <span class="module-feature" :class="feature.feature">{{ FEATURE_LABELS[feature.feature] }}</span>
+                  <FeaturePill :feature="feature.feature" />
                 </PillHint>
                 <span v-if="providers(feature, side).length > 0">
                   <PillHint :width="480">

@@ -16,8 +16,9 @@ import RegimePill from '@/components/RegimePill.vue'
 import SourcePill from '@/components/SourcePill.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
+import FeaturePill from '@/pages/modules/components/FeaturePill.vue'
 import SchemaOutline from '@/pages/modules/components/SchemaOutline.vue'
-import { FEATURE_HINTS, FEATURE_LABELS, moduleStates, SOURCE_HINTS, STATE_LABELS } from '@/pages/modules/model/moduleList'
+import { FEATURE_HINTS, moduleStates, SOURCE_HINTS, STATE_LABELS } from '@/pages/modules/model/moduleList'
 import { schemaOutline } from '@/pages/modules/model/schemaOutline'
 
 const route = useRoute()
@@ -152,7 +153,7 @@ onMounted(load)
             <dd>
               <span v-if="module.provides.length > 0" class="module-states module-provides">
                 <PillHint v-for="feature in module.provides" :key="feature" :hint="FEATURE_HINTS[feature]">
-                  <span class="module-feature" :class="feature">{{ FEATURE_LABELS[feature] }}</span>
+                  <FeaturePill :feature="feature" />
                 </PillHint>
               </span>
               <template v-else-if="module.source">—</template>

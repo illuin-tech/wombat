@@ -18,9 +18,10 @@ import SourcePill from '@/components/SourcePill.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import PageHead from '@/layout/PageHead.vue'
 import CoreStatus from '@/pages/modules/components/CoreStatus.vue'
+import FeaturePill from '@/pages/modules/components/FeaturePill.vue'
 import PrecedenceSummary from '@/pages/modules/components/PrecedenceSummary.vue'
 import RedeployDialog from '@/pages/modules/components/RedeployDialog.vue'
-import { FAMILY_MODULE_HINT, filterModules, moduleStates, moveModule, SOURCE_HINTS, STATE_LABELS, type ModuleState } from '@/pages/modules/model/moduleList'
+import { FAMILY_MODULE_HINT, FEATURE_HINTS, filterModules, moduleStates, moveModule, SOURCE_HINTS, STATE_LABELS, type ModuleState } from '@/pages/modules/model/moduleList'
 
 interface ModulesListing {
   modules: ModuleInfo[]
@@ -132,11 +133,11 @@ onMounted(() => listing.run())
         <DropdownPicker v-model="states" label="State" :options="stateOptions" :summary="stateSummary" picker-id="moduleStatePicker" />
       </template>
       <table class="record-table">
-        <thead><tr><th>Module</th><th>Family</th><th>Source</th><th>State</th><th>Assets</th><th></th></tr></thead>
+        <thead><tr><th>Module</th><th>Family</th><th>Provides</th><th>Source</th><th>State</th><th>Assets</th><th></th></tr></thead>
         <tbody>
           <template v-if="listing.loading.value && !listing.data.value">
             <tr v-for="row in skeletonRows" :key="row">
-              <td v-for="cell in 6" :key="cell"><SkeletonBlock :width="cell === 1 ? '160px' : '64px'" height="12px" /></td>
+              <td v-for="cell in 7" :key="cell"><SkeletonBlock :width="cell === 1 ? '160px' : '64px'" height="12px" /></td>
             </tr>
           </template>
           <template v-else-if="listing.data.value">
@@ -170,6 +171,12 @@ onMounted(() => listing.run())
                     </span>
                   </PillHint>
                 </span>
+              </td>
+              <td>
+                <span v-if="module.provides.length > 0" class="module-states module-provides">
+                  <PillHint v-for="feature in module.provides" :key="feature" :hint="FEATURE_HINTS[feature]"><FeaturePill :feature="feature" compact /></PillHint>
+                </span>
+                <template v-else>—</template>
               </td>
               <td class="module-source">
                 <PillHint v-if="module.source" :hint="SOURCE_HINTS[module.source]"><SourcePill :source="module.source" /></PillHint>

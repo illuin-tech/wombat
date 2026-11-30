@@ -89,6 +89,20 @@ describe('ModulesPage', () => {
     expect(rows[0].find('.module-state').text()).toBe('Missing')
   })
 
+  it('shows what each module provides by its pictograms, explained on hover', async () => {
+    await render(READER)
+
+    const rows = wrapper.findAll('.module-row')
+    const features = rows[2].findAll('.module-provides .module-feature')
+    expect(features.map(feature => feature.classes())).toEqual([['module-feature', 'source', 'compact'], ['module-feature', 'activity', 'compact']])
+    expect(features.map(feature => feature.find('svg').exists())).toEqual([true, true])
+    expect(features.map(feature => feature.find('.visually-hidden').text())).toEqual(['Source', 'Activity'])
+    expect(rows[0].find('.module-provides').exists()).toBe(false)
+
+    await rows[2].findAll('.module-provides .pill-hint')[1].trigger('mouseenter')
+    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what the assets did over a time range')
+  })
+
 
   it('tells a family module apart, as it has no regime', async () => {
     const boavizta: ModuleInfo = {

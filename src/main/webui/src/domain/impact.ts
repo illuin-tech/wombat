@@ -108,6 +108,33 @@ export interface AssetImpact {
   profileOrigin: ProfileOrigin
   /** What the evaluation had to assume, e.g. to infer the asset's profile; empty when nothing. */
   warnings: string[]
+  /** The activity the impact was evaluated from, as the core resolved it; absent from simulations' results. */
+  activity?: ActivityData | null
+}
+
+/** An asset's CPU usage over the range: absolute, or a ratio of the capacity of each of its nodes. */
+export type CPUUsage = { type: 'nanocores'; nanocores: number } | { type: 'relative'; ratio: number }
+
+export interface KubernetesActivityData {
+  regime: ActivityRegime
+  serviceIds: string[]
+  range: TimeRangeJson
+  cpuUsage: CPUUsage
+  containerShares: Record<string, number>
+  containerLocations: Record<string, ClusterInfo>
+}
+
+export interface LLMActivityData {
+  regime: ActivityRegime
+  serviceIds: string[]
+  range: TimeRangeJson
+  services: Record<string, { provider: string; model: string; location: string; outputTokenCount: number; requestCount: number }>
+}
+
+export type ActivityData = KubernetesActivityData | LLMActivityData
+
+export function isKubernetesActivity(activity: ActivityData): activity is KubernetesActivityData {
+  return 'cpuUsage' in activity
 }
 
 /** `status.metadata.failures` of the impact responses: an asset left out of them because its evaluation failed. */

@@ -38,7 +38,7 @@ defineProps<{panel: KubernetesPanel}>()
   <div class="card-section asset-load">
     <div class="card-section-label">Asset load over period</div>
     <div class="asset-load-row">
-      <div class="param-item"><span class="param-key">CPU used</span><span class="param-val">{{ asDecimal(panel.load.cpuUsageCores) }} cores</span></div>
+      <div class="param-item"><span class="param-key">CPU used</span><span class="param-val">{{ panel.load.cpuUsageCores === null ? '—' : `${asDecimal(panel.load.cpuUsageCores)} cores` }}</span></div>
       <div class="param-item"><span class="param-key">Load factor</span><span class="param-val">{{ asDecimal(panel.load.loadPercent) }} %</span></div>
       <div class="param-item"><span class="param-key">Nodes used</span><span class="param-val">{{ panel.load.nodeCount }}</span></div>
     </div>

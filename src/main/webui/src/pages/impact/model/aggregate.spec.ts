@@ -40,7 +40,9 @@ const THIRTY_DAYS: TimeRangeJson = { start: '2026-01-01T00:00:00Z', end: '2026-0
 
 const impacts = [
   asset('llm', [llm('mistral-large-latest', footprint(1.5, 3, 0.1, 0.2), 1500, 10), llm('mistral-small-latest', footprint(0.5, 1, 0.05, 0.2), 500, 20)], { range: THIRTY_DAYS }),
-  asset('cluster', [k8s('api', footprint(4, 8, 0.2, 1)), k8s('worker', footprint(2, 4, 0.1, 0.5))]),
+  asset('cluster', [k8s('api', footprint(4, 8, 0.2, 1)), k8s('worker', footprint(2, 4, 0.1, 0.5))], {
+    activity: { regime: 'MEASURED', serviceIds: [], range: THIRTY_DAYS, cpuUsage: { type: 'nanocores', nanocores: 2e9 }, containerShares: {}, containerLocations: {} },
+  }),
 ]
 const assets = [{ id: 'llm', name: 'LLM asset', type: LLM_TYPE.name }, { id: 'cluster', name: 'Cluster', type: K8S_TYPE.name }]
 
@@ -66,6 +68,14 @@ describe('aggregate (EnvironmentImpact)', () => {
     const withoutRange = aggregate([asset('llm', impacts[0].serviceImpacts)], assets).llmPanels[0]
     expect(withoutRange.requestCount).toBe(30)
     expect(withoutRange.requestPerYear).toBe(0)
+  })
+
+  it('gives each service its activity over its asset period', () => {
+    const model = aggregate(impacts, assets)
+    const activity = (label: string) => model.serviceImpacts.find(service => service.label === label)?.activity
+    expect(activity('LLM asset / mistral-large-latest')).toMatchObject({ kind: 'llm', outputTokenCount: 1500, outputTokensPerDay: 50, requestsPerDay: expect.closeTo(1 / 3, 6) })
+    /* A share of 0.5 of 25 % of 8 vCPU */
+    expect(activity('Cluster / api')).toMatchObject({ kind: 'kubernetes', cpuShare: 0.5, cpuUsageCores: 1 })
   })
 
   it('splits Docker and LLM totals, sorts services by GWP and computes shares', () => {

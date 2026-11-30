@@ -40,7 +40,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  * managed through this API. Soft-deleted assets are unknown.
  */
 @Path("api/assets")
-@EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
+@EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
 @PermissionsAllowed(Permission.Names.API_ASSET_READ)
 public class AssetController
 {

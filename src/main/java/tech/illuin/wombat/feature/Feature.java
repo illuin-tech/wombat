@@ -51,6 +51,11 @@ public enum Feature
         public static final String ADMIN = PREFIX + "admin";
         /** The {@link #ADMIN} feature with a secret write mode: {@code @EndpointDisabled} only takes a single key. */
         public static final String ADMIN_SECRETS = PREFIX + "admin-secrets";
+        /**
+         * The environments and assets API: with {@link #API_READ}, and on a worker whose environments are also managed
+         * through it ({@code wombat.worker.environments.api=true}). {@code @EndpointDisabled} only takes a single key.
+         */
+        public static final String API_ENVIRONMENTS = PREFIX + "api-environments";
 
         private Keys() {}
     }

@@ -14,9 +14,10 @@ import jakarta.inject.Singleton;
 import tech.illuin.wombat.commons.NodeMode;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.persistence.backend.api.Action;
-import tech.illuin.wombat.persistence.backend.api.HookSupplier;
 import tech.illuin.wombat.persistence.backend.api.PersistenceBackend;
 import tech.illuin.wombat.persistence.backend.api.ProcessSupplier;
 import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
@@ -26,11 +27,11 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import static tech.illuin.wombat.persistence.backend.api.HookPhase.BACKEND_SETUP;
 
 /**
  * Backend of the {@link NodeMode#WORKER} mode: sampled metrics are pushed to an aggregator instead of the local
@@ -50,7 +51,7 @@ public class PushBackendConfig
         WombatProperties wombat,
         Instance<ObjectMapper> mapper,
         Instance<JsonMapper> assetMapper,
-        Instance<MonitoredEnvironments> environments
+        Instance<WombatContextProvider> context
     ) {
         if (wombat.mode() != NodeMode.worker)
             return PersistenceBackend.disabled(BACKEND_PUSH);
@@ -62,14 +63,27 @@ public class PushBackendConfig
             throw new IllegalArgumentException("wombat.worker.id must match " + WORKER_ID_PATTERN + ", got: " + worker);
 
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
-            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, environments.get()
+            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, declaration(context.get())
         );
         return PersistenceBackend.of(
             BACKEND_PUSH,
-            List.of(new HookSupplier("environment-declaration", BACKEND_SETUP, declaration)),
+            /* Not declared at the backend setup: the database is only filled from the file afterwards */
+            List.of(),
             List.of(new ProcessSupplier("environment-declaration", DECLARATION_CRON, declaration)),
             stores(aggregator, worker, mapper.get())
         );
+    }
+
+    /**
+     * What the worker samples, read again at every run: the environments of its file and those created through its API.
+     * One made before the assets are created again after a restart (the database being in memory) is fixed by the next.
+     */
+    private static MonitoredEnvironments declaration(WombatContextProvider context)
+    {
+        Map<String, Environment> environments = new LinkedHashMap<>();
+        for (Environment environment : context.provide().environments())
+            environments.put(environment.id(), environment);
+        return new MonitoredEnvironments(environments);
     }
 
     public static MetricStoreContainer stores(AggregatorProperties properties, String worker, ObjectMapper mapper)

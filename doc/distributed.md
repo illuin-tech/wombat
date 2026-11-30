@@ -39,6 +39,9 @@ The mode also sets which functionalities an instance serves:
 | `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments` |              | ✓            |          |
 | `admin`     | `/api/users`, `/api/keys`, `/api/secrets`                                      | ✓            | ✓            |          |
 
+A worker whose environments are also [managed through its API](#environments-managed-through-the-api) serves
+`/api/environments` and `/api/assets`, and nothing else.
+
 `api-write` only covers what workers push, so only an aggregator serves it. The endpoints managing an instance (users,
 API keys, secrets) write too, but fall under `admin`, so that a standalone instance can still be administered.
 
@@ -113,8 +116,9 @@ WOMBAT_WORKER_AGGREGATOR_PROXY_URL=http://proxy.example.com:3128  # optional, HT
 
 The aggregator cannot tell two workers sharing an id apart: each declaration replaces the other's assets, and their metrics are mixed. Give every worker its own id.
 
-A worker serves no page nor API, so its `wombat.monitor.environments-file` is what it samples.
-It declares that whole file at startup, then again every minute: declaring unchanged environments changes nothing, and an aggregator started after its workers, or restored from a backup, catches up within a minute.
+A worker serves no page nor API, so its `wombat.monitor.environments-file` is what it samples, along with the
+environments [managed through its API](#environments-managed-through-the-api) if enabled.
+It declares them all within a minute of its startup, then again every minute: declaring unchanged environments changes nothing, and an aggregator started after its workers, or restored from a backup, catches up within a minute.
 A declaration that fails is logged, and the next one tries again. Removing an asset from the worker's file removes it from the aggregator at the worker's next startup.
 
 No metric is written to the worker's database, so a worker always runs on an in-memory SQLite database, whatever its `persistence.backend.mode` setting.
@@ -122,6 +126,39 @@ No metric is written to the worker's database, so a worker always runs on an in-
 A worker enables every module it detects and currently cannot turn them off: it will only declare to the aggregator the assets it samples. The worker deploys its own core at startup, and does not take part in the [core deployments](modules.md#replicas) of the aggregator.
 
 Each window is sent in at most one request per metric family. A push that fails (aggregator unreachable, rejected key) is retried a few times on network errors, then logged and dropped: the worker does not buffer windows it could not send.
+
+### Environments managed through the API
+
+When some environments of a worker are only known at runtime, e.g. one per namespace of its cluster, a process next to
+it (a sidecar listing the namespaces) can manage them through the worker's `/api/environments` and `/api/assets`, on
+top of those of the environments file:
+
+```sh
+WOMBAT_WORKER_ENVIRONMENTS_API=true   # default: false
+```
+
+* These are the same endpoints as on a standalone instance or an aggregator: e.g. `POST /api/environments`
+  (`{"id": "payments", "name": "payments"}`), then `POST /api/assets`:
+  ```json
+  {"id": "payments-cluster", "environmentId": "payments", "name": "payments", "type": "tech.illuin.wombat-module.kubernetes-api",
+   "properties": {"auth": {"type": "kubeconfig", "key": "kubeconfig"}, "namespaces": ["payments"],
+                  "profile": {"provider": "aws", "instanceType": "c5.xlarge", "location": "FRA", "lifespan": 43800}}}
+  ```
+  The worker samples a created asset from its next heartbeat, an updated or deleted one once its change is applied
+  (within a minute), and declares its environments to the aggregator within a minute.
+* The file's environments and assets are provisioned, so read-only through the API (`409`), but a file's environment
+  can hold assets created through the API. The assets created through the API are those with `provisioned: false` in
+  `GET /api/assets`.
+* Only create assets the worker samples (a monitorable type, with its secrets in a secret source of the worker): the
+  aggregator rejects a declaration holding an asset that is not monitorable, so the worker's declarations fail until it
+  is deleted.
+* The worker's database is in memory: after a restart, it only holds the file's environments until the managing process
+  creates its own again, and a declaration made meanwhile deletes them on the aggregator. The next declaration
+  restores them with their history and metrics, provided their ids are stable (e.g. derived from the namespace), so
+  have the managing process create them as soon as the worker is ready.
+* The endpoints require `api.environment.*` and `api.asset.*` permissions when authentication is on. API keys live in
+  the worker's in-memory database, which a worker cannot administer: run the worker without authentication, and
+  restrict who reaches its port (e.g. with a NetworkPolicy) when the process runs in the same pod.
 
 ## Replicas
 

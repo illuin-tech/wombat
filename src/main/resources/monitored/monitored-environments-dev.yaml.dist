@@ -71,7 +71,9 @@ environments:
 #        name: My cluster live (preprod)
 #        namespaces:
 #          - my-namespace
-#        kubeconfig-key: my-kubeconfig
+#        auth:
+#          type: kubeconfig
+#          key: my-kubeconfig
 #        period: 2s
 #        resolvers:
 #          cost: random

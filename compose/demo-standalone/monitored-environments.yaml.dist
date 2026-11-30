@@ -71,7 +71,9 @@ environments:
       #   environment-id: demo
       #   namespaces: # the namespaces you deployed your applications to, all of them when omitted
       #     - my-project-namespace
-      #   kubeconfig-key: my-kube # the secret holding your kubeconfig, e.g. the file secrets/my-kube mounted in compose.yaml
+      #   auth:
+      #     type: kubeconfig
+      #     key: my-kube # the secret holding your kubeconfig, e.g. the file secrets/my-kube mounted in compose.yaml
       #   # Omit the profile to infer the hardware from the cluster, provided the kubeconfig can read its nodes, or else the
       #   # namespace's quotas or pods
       #   profile:

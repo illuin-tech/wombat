@@ -91,7 +91,7 @@ class AssetInfoTest
         assertEquals("env", json.get("environmentId").asText());
         assertEquals("K", json.get("name").asText());
         assertEquals(KubernetesAPIModule.TYPE.name(), json.get("type").asText());
-        assertEquals("kubeconfig", json.get("kubeconfigKey").asText());
+        assertEquals("kubeconfig", json.get("auth").get("key").asText());
         assertEquals("ns", json.get("namespaces").get(0).asText());
         assertEquals("c5.large", json.get("profile").get("instanceType").asText());
         assertFalse(json.has("environment-id"));
@@ -153,7 +153,7 @@ class AssetInfoTest
         assertEquals(LLMStaticModule.TYPE.name(), json.get("type").asText());
         assertFalse(json.has("prometheusUrl"));
         assertFalse(json.has("namespace"));
-        assertFalse(json.has("kubeconfigKey"));
+        assertFalse(json.has("auth"));
     }
 
     @Test

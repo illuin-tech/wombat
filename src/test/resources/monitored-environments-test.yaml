@@ -8,7 +8,9 @@ environments:
         environment-id: test
         namespaces:
           - test-ns
-        kubeconfig-key: test-kubeconfig
+        auth:
+          type: kubeconfig
+          key: test-kubeconfig
         profile:
           provider: aws
           instance-type: c5.large

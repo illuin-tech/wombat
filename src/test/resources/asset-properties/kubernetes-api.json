@@ -1,5 +1,5 @@
 {
-  "kubeconfigKey": "kubeconfig-my-cluster",
+  "auth": {"type": "kubeconfig", "key": "kubeconfig-my-cluster"},
   "namespaces": ["my-namespace"],
   "readTimeout": "PT30S",
   "period": "2s",

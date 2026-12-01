@@ -30,6 +30,7 @@ public class LLMDatabaseStore implements MetricStore<LLMData>
         row.assign(sample.asset());
         row.data = sample.data();
         row.outputTokens = sample.data().outputTokens();
+        row.requestCount = sample.data().requests();
         return row;
     }
 }

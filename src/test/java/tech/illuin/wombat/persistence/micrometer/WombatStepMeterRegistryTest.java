@@ -129,6 +129,20 @@ class WombatStepMeterRegistryTest
         assertEquals(200L, this.captureLLMRow().data().outputTokens());
     }
 
+    /** Each sample carries the requests it covers, so the window holds their total. */
+    @Test
+    void publish_sumsTheRequestsOfTheWindow()
+    {
+        this.recordTokens(120.0);
+        this.recordRequests(1.0);
+        this.recordTokens(80.0);
+        this.recordRequests(3.0);
+
+        this.closeWindow();
+
+        assertEquals(4L, this.captureLLMRow().data().requests());
+    }
+
     /**
      * The identity columns are filled from tags, which is the only path it has through the aggregation window: the
      * samples themselves are gone by publish time, only their grouped tags remain.
@@ -251,6 +265,11 @@ class WombatStepMeterRegistryTest
     private void recordTokens(double tokens)
     {
         this.summary(METRIC_LLM_OUTPUT_TOKENS, llmTags()).record(tokens);
+    }
+
+    private void recordRequests(double requests)
+    {
+        this.summary(METRIC_LLM_REQUEST_COUNT, llmTags()).record(requests);
     }
 
     private DistributionSummary summary(String name, List<Tag> tags)

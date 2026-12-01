@@ -15,6 +15,8 @@ interface ModuleState {
   enabled: boolean
   /** Simulated types only exist within simulation requests. A simulation holds the same types, and relies on it. */
   creatable: boolean
+  /** What the module is for, in Markdown. Null when it has none, or the serving instance does not detect it. */
+  description: string | null
 }
 
 /** GET /api/modules: a module the server knows, which defines an asset type or serves a whole family. */

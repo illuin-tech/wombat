@@ -6,7 +6,7 @@ import { copyCandidates } from './copyCandidates'
 const module = (localName: string, extra: Partial<Omit<ModuleMetadata, 'kind' | 'type'>> = {}): ModuleMetadata => ({
   kind: 'asset',
   type: { namespace: 'n', localName, name: `n.${localName}`, regime: 'MODELED', family: 'LLM' },
-  assetClass: 'Asset', enabled: true, creatable: true, ...extra,
+  assetClass: 'Asset', enabled: true, creatable: true, description: null, ...extra,
 })
 const modules = [module('llm-static'), module('llm-vertexai', { enabled: false }), module('llm-simulated', { creatable: false })]
 const asset = (id: string, localName: string, extra: Partial<AssetInfo> = {}): AssetInfo => ({ id, name: id, type: `n.${localName}`, ...extra })

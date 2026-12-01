@@ -16,14 +16,15 @@ import java.util.Set;
 /**
  * A registered module, as the registry knows it.
  *
- * @param type       for a module not detected here, as it advertised it when last detected
- * @param assetClass null when this instance does not detect the module, and for a family module which defines no asset
- * @param enabled    the registry state, shared by every instance
- * @param missing    whether no live instance detects the module any more, e.g. its extension jar was removed
- * @param source     whether it comes from the extension folder; null when this instance does not detect the module
- * @param ordering   the place of the module in the order of the modules, from 1, which the next core deployed follows:
- *                   the family modules of a family are tried in that order; null for a module not placed yet
- * @param provides   empty when this instance does not detect the module
+ * @param type        for a module not detected here, as it advertised it when last detected
+ * @param assetClass  null when this instance does not detect the module, and for a family module which defines no asset
+ * @param enabled     the registry state, shared by every instance
+ * @param missing     whether no live instance detects the module any more, e.g. its extension jar was removed
+ * @param source      whether it comes from the extension folder; null when this instance does not detect the module
+ * @param ordering    the place of the module in the order of the modules, from 1, which the next core deployed follows:
+ *                    the family modules of a family are tried in that order; null for a module not placed yet
+ * @param provides    empty when this instance does not detect the module
+ * @param description what the module is for, in Markdown; null when it has none, or this instance does not detect it
  */
 public record ModuleMetadata(
     ModuleType type,
@@ -32,7 +33,8 @@ public record ModuleMetadata(
     boolean missing,
     Source source,
     Integer ordering,
-    Set<Feature> provides
+    Set<Feature> provides,
+    String description
 ) {
     /**
      * The order of the modules: by ordering, those with none last, then by name.
@@ -45,7 +47,7 @@ public record ModuleMetadata(
      */
     public static ModuleMetadata core(WombatModule module, boolean enabled, Integer ordering)
     {
-        return new ModuleMetadata(module.type(), module.assetClass().orElse(null), enabled, false, Source.core, ordering, Feature.of(module));
+        return new ModuleMetadata(module.type(), module.assetClass().orElse(null), enabled, false, Source.core, ordering, Feature.of(module), module.description().orElse(null));
     }
 
     /**

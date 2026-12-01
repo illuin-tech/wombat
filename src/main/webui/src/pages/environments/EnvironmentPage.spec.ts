@@ -48,17 +48,17 @@ const READER = ['ui.environments.read']
 const anthropic: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMAnthropicAsset', enabled: true, creatable: true,
+  assetClass: 'LLMAnthropicAsset', enabled: true, creatable: true, description: null,
 }
 const disabled: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-vertexai', name: 'tech.illuin.wombat-module.llm-vertexai', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMVertexAIAsset', enabled: false, creatable: true,
+  assetClass: 'LLMVertexAIAsset', enabled: false, creatable: true, description: null,
 }
 const simulated: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-simulated', name: 'tech.illuin.wombat-module.llm-simulated', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMSimulatedAsset', enabled: true, creatable: false,
+  assetClass: 'LLMSimulatedAsset', enabled: true, creatable: false, description: null,
 }
 const anthropicAsset = {
   id: 'claude', name: 'Claude usage', type: anthropic.type.name, environmentId: 'lab', provisioned: false,
@@ -219,6 +219,30 @@ describe('EnvironmentPage', () => {
     expect(body).toMatchObject({ id: 'claude', environmentId: 'empty', type: anthropic.type.name, name: 'Claude', disabled: false })
     expect(body.properties).toMatchObject({ adminKey: 'ANTHROPIC_ADMIN_KEY', apiUrl: 'https://api.anthropic.com', profile: { location: 'USA', outputTokensPerRequest: 500 } })
     expect(wrapper.findAll('.asset-card:not(.asset-card-add)')).toHaveLength(1)
+  })
+
+  it('shows what the asset type is for, before the fields, while creating an asset', async () => {
+    vi.mocked(fetchModules).mockResolvedValue([{ ...anthropic, description: 'Reads **Claude** usage.' }, disabled, simulated])
+    await render('/environments/empty', ADMIN)
+
+    await wrapper.find('.asset-card-add').trigger('click')
+    expect(document.querySelector('.module-description')).toBeNull()
+    document.querySelector<HTMLButtonElement>('.asset-type-option')!.click()
+    await flushPromises()
+
+    await vi.waitFor(() => expect(document.querySelector('.module-description strong')?.textContent).toBe('Claude'))
+    const fields = document.querySelector('.asset-editor-fields')!
+    expect(document.querySelector('.module-description')!.compareDocumentPosition(fields) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows what the asset type is for on an existing asset', async () => {
+    vi.mocked(fetchModules).mockResolvedValue([{ ...anthropic, description: 'Reads **Claude** usage.' }, disabled, simulated])
+    await render('/environments/lab', READER)
+
+    await wrapper.find('.asset-card').trigger('click')
+    await flushPromises()
+
+    await vi.waitFor(() => expect(document.querySelector('.asset-editor .module-description strong')?.textContent).toBe('Claude'))
   })
 
   it('shows a blurred form while the asset type loads', async () => {

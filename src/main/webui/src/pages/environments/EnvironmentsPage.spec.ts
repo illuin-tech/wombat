@@ -23,7 +23,7 @@ vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn() }))
 const llm: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'n', localName: 'llm-static', name: 'n.llm-static', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMStaticAsset', enabled: true, creatable: true,
+  assetClass: 'LLMStaticAsset', enabled: true, creatable: true, description: null,
 }
 const environments: EnvironmentInfo[] = [
   { id: 'preprod', name: 'Pre-production', provisioned: true, assets: [{ id: 'my-llm', type: 'n.llm-static' }, { id: 'other', type: 'n.llm-static' }] },

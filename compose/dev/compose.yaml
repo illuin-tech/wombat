@@ -11,14 +11,14 @@ services:
       - postgres-data:/var/lib/postgresql
 
   boavizta:
-    image: ghcr.io/boavizta/boaviztapi:2.4.1
+    image: ghcr.io/boavizta/boaviztapi:2.6.0
     ports:
       - "5001:5000"
 
   ecologits:
-    image: ghcr.io/mlco2/ecologits-api:0.0.2
+    image: ghcr.io/mlco2/ecologits-api:0.0.3
     ports:
-      - "5002:80"
+      - "5002:8000"
 
   seaweedfs:
     image: chrislusf/seaweedfs

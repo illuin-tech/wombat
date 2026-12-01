@@ -9,6 +9,7 @@ import tech.illuin.wombat.persistence.compaction.BucketCompactor;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -24,6 +25,9 @@ import java.util.List;
 import java.util.Map;
 
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 @ApplicationScoped
 public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> implements LLMMetricResolver, BucketCompactor
@@ -126,10 +130,11 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
         byModel.forEach((key, samples) -> {
             LLMMetricEntity row = new LLMMetricEntity();
             row.instantMs = bucketStartMs;
-            row.outputTokens = samples.stream().mapToLong(sample -> sample.outputTokens).sum();
+            TokenUsage tokens = samples.stream().map(sample -> sample.data.tokens()).reduce(TokenUsage.NONE, TokenUsage::plus);
+            row.assignTokens(tokens);
             row.requestCount = samples.stream().mapToLong(sample -> sample.requestCount).sum();
             row.assign(key.asset());
-            row.data = key.toData(row.outputTokens, row.requestCount);
+            row.data = key.toData(tokens, row.requestCount);
             row.compacted = true;
             folded.add(row);
         });
@@ -160,8 +165,10 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
 
         String sql = """
             SELECT %5$s AS bucket, %1$s AS serviceId, %2$s AS provider, %3$s AS model, %4$s AS location,
-               SUM(output_tokens) AS tokens,
-               SUM(request_count) AS requests
+               SUM(request_count) AS requests,
+               SUM(input_tokens) AS inputTokens,
+               SUM(cached_input_tokens) AS cachedInputTokens,
+               SUM(output_tokens) AS outputTokens
             FROM model_metrics
             WHERE compacted = 1
               AND instant_ms >= :start
@@ -189,20 +196,33 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
             String model = (String) row[3];
             String location = (String) row[4];
             Country locationCountry = Country.ofCode(location).orElseThrow(() -> new IllegalArgumentException("Cannot determine country from location: " + location));
-            long tokens = row[5] != null ? ((Number) row[5]).longValue() : 0L;
-            double requests = row[6] != null ? ((Number) row[6]).doubleValue() : 1.0;
+            double requests = row[5] != null ? ((Number) row[5]).doubleValue() : 1.0;
+            TokenUsage tokens = tokens(row[6], row[7], row[8]);
 
             perBucket.computeIfAbsent(bucketStart, b -> new LinkedHashMap<>()).merge(serviceId, new LLMServiceActivity(provider, model, locationCountry, tokens, requests),
                 (oldVal, newVal) -> new LLMServiceActivity(
                     newVal.provider() != null ? newVal.provider() : oldVal.provider(),
                     newVal.model() != null ? newVal.model() : oldVal.model(),
                     newVal.location() != null ? newVal.location() : oldVal.location(),
-                    oldVal.outputTokenCount() + newVal.outputTokenCount(),
+                    oldVal.tokens().plus(newVal.tokens()),
                     oldVal.requestCount() + newVal.requestCount()
                 )
             );
         }
         return perBucket;
+    }
+
+    /* SUM is null when no row of the group measures the kind, which leaves the kind out */
+    private static TokenUsage tokens(Object input, Object cachedInput, Object output)
+    {
+        TokenUsage tokens = TokenUsage.NONE;
+        if (input != null)
+            tokens = tokens.with(INPUT, ((Number) input).longValue());
+        if (cachedInput != null)
+            tokens = tokens.with(CACHED_INPUT, ((Number) cachedInput).longValue());
+        if (output != null)
+            tokens = tokens.with(OUTPUT, ((Number) output).longValue());
+        return tokens;
     }
 
     private record ModelKey(
@@ -218,9 +238,9 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
             return new ModelKey(row.identity(), data.serviceId(), data.provider(), data.model(), data.location());
         }
 
-        private LLMData toData(long outputTokens, long requests)
+        private LLMData toData(TokenUsage tokens, long requests)
         {
-            return new LLMData(this.serviceId, this.provider, this.model, this.location, outputTokens, requests);
+            return new LLMData(this.serviceId, this.provider, this.model, this.location, tokens, requests);
         }
     }
 }

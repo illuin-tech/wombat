@@ -74,11 +74,16 @@ export interface KubernetesImpact extends BaseServiceImpact {
   nodeCount: number
 }
 
+export type TokenKind = 'INPUT' | 'CACHED_INPUT' | 'OUTPUT'
+
+/** Token counts by kind, `CACHED_INPUT` being part of `INPUT`. A kind left out was not measured, which differs from 0. */
+export type TokenUsage = Partial<Record<TokenKind, number>>
+
 export interface LLMImpact extends BaseServiceImpact {
   provider: string | null
   model: string | null
   location: string | null
-  outputTokenCount: number
+  tokens: TokenUsage
   requestCount: number
 }
 
@@ -129,7 +134,7 @@ export interface LLMActivityData {
   regime: ActivityRegime
   serviceIds: string[]
   range: TimeRangeJson
-  services: Record<string, { provider: string; model: string; location: string; outputTokenCount: number; requestCount: number }>
+  services: Record<string, { provider: string; model: string; location: string; tokens: TokenUsage; requestCount: number }>
 }
 
 export type ActivityData = KubernetesActivityData | LLMActivityData

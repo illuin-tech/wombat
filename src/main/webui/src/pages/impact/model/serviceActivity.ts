@@ -13,13 +13,15 @@ const MS_PER_HOUR = 3_600_000
 const NANOCORES_PER_CORE = 1_000_000_000
 const HOURS_PER_DAY = 24
 
-/** What an LLM service did over the period. The means are null when they cannot be told. */
+/** What an LLM service did over the period. A count is null when its source does not measure it, a mean when it cannot be told. */
 export interface LlmServiceActivity {
   kind: 'llm'
   provider: string | null
   model: string | null
   location: string | null
-  outputTokenCount: number
+  inputTokenCount: number | null
+  cachedInputTokenCount: number | null
+  outputTokenCount: number | null
   outputTokensPerDay: number | null
   requestCount: number
   requestsPerDay: number | null
@@ -68,17 +70,20 @@ export function serviceActivity(impact: ServiceImpact, range: TimeRangeJson | nu
   }
   if (isLLMImpact(impact)) {
     const days = rangeHours(range) / HOURS_PER_DAY
-    const perDay = (count: number) => days > 0 ? count / days : null
+    const perDay = (count: number | null) => count !== null && days > 0 ? count / days : null
+    const outputTokenCount = impact.tokens.OUTPUT ?? null
     return {
       kind: 'llm',
       provider: impact.provider,
       model: impact.model,
       location: impact.location,
-      outputTokenCount: impact.outputTokenCount,
-      outputTokensPerDay: perDay(impact.outputTokenCount),
+      inputTokenCount: impact.tokens.INPUT ?? null,
+      cachedInputTokenCount: impact.tokens.CACHED_INPUT ?? null,
+      outputTokenCount,
+      outputTokensPerDay: perDay(outputTokenCount),
       requestCount: impact.requestCount,
       requestsPerDay: perDay(impact.requestCount),
-      outputTokensPerRequest: impact.requestCount > 0 ? impact.outputTokenCount / impact.requestCount : null,
+      outputTokensPerRequest: outputTokenCount !== null && impact.requestCount > 0 ? outputTokenCount / impact.requestCount : null,
     }
   }
   return null

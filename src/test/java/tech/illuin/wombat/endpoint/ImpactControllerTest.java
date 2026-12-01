@@ -210,7 +210,7 @@ class ImpactControllerTest
             .body("payload.find { it.assetIdentity.id == 'test-llm' }.serviceImpacts[0].footprint.energy.use.value", notNullValue())
             .body("payload.find { it.assetIdentity.id == 'test-llm' }.serviceImpacts[0]", not(hasKey("estimation")))
             .body("payload.find { it.assetIdentity.id == 'test-llm' }.serviceImpacts[0].requestCount", notNullValue())
-            .body("payload.find { it.assetIdentity.id == 'test-llm' }.serviceImpacts[0].outputTokenCount", notNullValue());
+            .body("payload.find { it.assetIdentity.id == 'test-llm' }.serviceImpacts[0].tokens.OUTPUT", notNullValue());
     }
 
     @Test

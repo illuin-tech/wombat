@@ -21,6 +21,7 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
@@ -69,6 +70,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
  * An aggregator (this application, with authentication on) and two workers sampling separate environments.
@@ -362,7 +364,7 @@ class DistributedSetupTest
 
     private static LLMData tokens(long outputTokens)
     {
-        return new LLMData("chat", LLMProvider.mistralai, "mistral-large-latest", FRANCE, outputTokens, 1L);
+        return new LLMData("chat", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.of(OUTPUT, outputTokens), 1L);
     }
 
     /** What a worker-mode instance wires around its sources. */

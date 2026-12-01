@@ -11,7 +11,7 @@ const TEN_DAYS: TimeRangeJson = { start: '2026-01-01T00:00:00Z', end: '2026-01-1
 function llm(outputTokenCount: number, requestCount: number): LLMImpact {
   return {
     serviceId: 'chat', assetType: LLM_TYPE, profile: {}, provider: 'mistralai', model: 'mistral-large-latest', location: 'FRA', footprint: FOOTPRINT,
-    outputTokenCount, requestCount,
+    tokens: { OUTPUT: outputTokenCount }, requestCount,
   }
 }
 
@@ -32,8 +32,18 @@ describe('serviceActivity', () => {
   it('averages the output tokens and requests of an LLM service per day and per request', () => {
     expect(serviceActivity(llm(5000, 20), TEN_DAYS)).toEqual({
       kind: 'llm', provider: 'mistralai', model: 'mistral-large-latest', location: 'FRA',
-      outputTokenCount: 5000, outputTokensPerDay: 500, requestCount: 20, requestsPerDay: 2, outputTokensPerRequest: 250,
+      inputTokenCount: null, cachedInputTokenCount: null, outputTokenCount: 5000, outputTokensPerDay: 500, requestCount: 20, requestsPerDay: 2, outputTokensPerRequest: 250,
     })
+  })
+
+  it('counts the input tokens of an LLM service whose source measures them', () => {
+    const impact = { ...llm(5000, 20), tokens: { INPUT: 80000, CACHED_INPUT: 60000, OUTPUT: 5000 } }
+    expect(serviceActivity(impact, TEN_DAYS)).toMatchObject({ inputTokenCount: 80000, cachedInputTokenCount: 60000, outputTokenCount: 5000 })
+  })
+
+  it('leaves out the output tokens and their means of an LLM service whose source measures none', () => {
+    const impact = { ...llm(5000, 20), tokens: { INPUT: 80000 } }
+    expect(serviceActivity(impact, TEN_DAYS)).toMatchObject({ outputTokenCount: null, outputTokensPerDay: null, outputTokensPerRequest: null })
   })
 
   it('leaves out the means per day when the period is unknown, empty or malformed', () => {

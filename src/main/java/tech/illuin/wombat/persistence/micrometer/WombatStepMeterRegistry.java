@@ -53,7 +53,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
     private static final Set<String> KUBERNETES_POWER_TAGS = union(KUBERNETES_TAGS, Set.of(TAG_POWER_COVERS, TAG_POWER_STATE));
 
     private static final Map<String, Aggregation> LLM_VALUES = Map.of(
-        METRIC_LLM_OUTPUT_TOKENS, Aggregation.SUM
+        METRIC_LLM_OUTPUT_TOKENS, Aggregation.SUM,
+        METRIC_LLM_REQUEST_COUNT, Aggregation.SUM
     );
     private static final Set<String> LLM_TAGS = Set.of(
         TAG_ENVIRONMENT,
@@ -173,7 +174,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
                 group.tag(TAG_LLM_MODEL).orElseThrow(),
                 group.tag(TAG_LLM_LOCATION).flatMap(Country::ofCode).orElseThrow(),
                 outputTokens.map(Double::longValue).get(),
-                1L
+                group.value(METRIC_LLM_REQUEST_COUNT).map(Double::longValue).orElse(0L)
             );
 
             samples.add(MetricSample.of(identityOf(group), ms, this.stepMs, data));

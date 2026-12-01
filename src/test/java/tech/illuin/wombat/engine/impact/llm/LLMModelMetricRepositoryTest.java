@@ -10,6 +10,8 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.source.data.LLMData;
+import tech.illuin.wombat.persistence.backend.api.store.MetricSample;
+import tech.illuin.wombat.persistence.database.LLMDatabaseStore;
 import tech.illuin.wombat.persistence.model.LLMMetricEntity;
 
 import java.time.Duration;
@@ -229,6 +231,23 @@ class LLMModelMetricRepositoryTest
         assertEquals(0, repository.compactBucket(0L, HOUR_MS));
         assertEquals(10L, servedTokens("p-llm"));
         assertEquals(1, repository.listAll().size());
+    }
+
+    /** Collection writes through the store, so the requests it saves must survive the fold and reach the evaluation. */
+    @Test
+    void compactBucket_keepsTheRequestsSavedThroughTheStore()
+    {
+        AssetIdentity asset = new AssetIdentity("p-llm", "env", "tech.illuin.wombat-module.llm-prometheus");
+        new LLMDatabaseStore(repository).save(List.of(
+            MetricSample.of(asset, 0L, 60_000L, new LLMData("m", LLMProvider.mistralai, "m", FRANCE, 500L, 3L)),
+            MetricSample.of(asset, 60_000L, 60_000L, new LLMData("m", LLMProvider.mistralai, "m", FRANCE, 700L, 4L))
+        ));
+
+        repository.compactBucket(0L, HOUR_MS);
+
+        LLMServiceActivity activity = repository.serviceActivitiesPerBucket(range(0L, HOUR_MS, HOUR_MS), "p-llm").get(0L).get("m");
+        assertEquals(1200L, activity.outputTokenCount());
+        assertEquals(7.0, activity.requestCount());
     }
 
     @Test

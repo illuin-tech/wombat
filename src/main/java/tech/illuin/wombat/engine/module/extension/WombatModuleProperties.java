@@ -15,6 +15,9 @@ public interface WombatModuleProperties
     @WithName("deployment")
     DeploymentProperties deployment();
 
+    @WithName("referential")
+    ReferentialProperties referential();
+
     /**
      * The settings of the modules, by module name then property path, read by
      * {@link tech.illuin.wombat.engine.module.settings.ModuleSettingsReader}. An environment variable overrides a key
@@ -36,6 +39,17 @@ public interface WombatModuleProperties
         @WithName("auto-deploy")
         @WithDefault("true")
         boolean autoDeploy();
+    }
+
+    interface ReferentialProperties
+    {
+        /**
+         * How often the terms the modules know are listed again, from startup, e.g. from the Ecologits and Boavizta
+         * APIs; {@code off} never lists them.
+         */
+        @WithName("refresh-every")
+        @WithDefault("24h")
+        String refreshEvery();
     }
 
     interface DeploymentProperties

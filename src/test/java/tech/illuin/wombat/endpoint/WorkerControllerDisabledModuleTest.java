@@ -12,8 +12,9 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
@@ -84,7 +85,7 @@ class WorkerControllerDisabledModuleTest
         return new KubernetesAPIAsset(
             AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE),
             new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, Lifetime.ofYears(5))
+            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
         );
     }
 }

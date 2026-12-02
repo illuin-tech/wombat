@@ -11,6 +11,7 @@ import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Feature;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Kind;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.term.TermCatalog;
 import tech.illuin.wombat.engine.module.registry.UnknownModuleException;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentService;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentService.Redeploy;
@@ -40,13 +41,15 @@ public class ModuleService
     private final AssetRepository assets;
     private final CoreRuntime runtime;
     private final CoreDeploymentService deployments;
+    private final TermCatalog terms;
 
-    public ModuleService(ModuleRegistry registry, AssetRepository assets, CoreRuntime runtime, CoreDeploymentService deployments)
+    public ModuleService(ModuleRegistry registry, AssetRepository assets, CoreRuntime runtime, CoreDeploymentService deployments, TermCatalog terms)
     {
         this.registry = registry;
         this.assets = assets;
         this.runtime = runtime;
         this.deployments = deployments;
+        this.terms = terms;
     }
 
     /**
@@ -62,7 +65,7 @@ public class ModuleService
         Set<String> moved = moved(modules, latest);
         return modules.stream()
             .sorted(ModuleMetadata.ORDERING)
-            .map(module -> info(module, deployed, latest, moved, counts))
+            .map(module -> this.info(module, deployed, latest, moved, counts))
             .toList();
     }
 
@@ -76,7 +79,7 @@ public class ModuleService
         /* Whether it moved depends on the places of the others */
         Set<String> moved = moved(this.registry.listModules(), latest);
         return this.registry.getModule(name)
-            .map(module -> info(module, this.runtime.current().types(), latest, moved, this.assets.countVisibleByType()))
+            .map(module -> this.info(module, this.runtime.current().types(), latest, moved, this.assets.countVisibleByType()))
             .orElseThrow(() -> new UnknownModuleException(name));
     }
 
@@ -264,6 +267,8 @@ public class ModuleService
                 continue;
             for (Feature feature : module.provides())
             {
+                if (!feature.ordered())
+                    continue;
                 providers.computeIfAbsent(module.type().family(), family -> new EnumMap<>(Feature.class))
                     .computeIfAbsent(feature, provided -> new ArrayList<>())
                     .add(module.type().name());
@@ -290,7 +295,7 @@ public class ModuleService
         return new ModulePrecedence.FamilyPrecedence(family, precedence);
     }
 
-    private static ModuleInfo info(ModuleMetadata module, Set<ModuleType> deployedTypes, List<String> latest, Set<String> moved, Map<String, Long> counts)
+    private ModuleInfo info(ModuleMetadata module, Set<ModuleType> deployedTypes, List<String> latest, Set<String> moved, Map<String, Long> counts)
     {
         return new ModuleInfo(
             module.type(),
@@ -304,6 +309,7 @@ public class ModuleService
             module.source(),
             module.ordering(),
             module.provides(),
+            this.terms.vocabulary(module.type().name()).orElse(null),
             counts.getOrDefault(module.type().name(), 0L),
             module.description()
         );

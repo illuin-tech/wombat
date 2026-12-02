@@ -18,6 +18,7 @@ import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.term.TermFormat;
 
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -120,6 +121,9 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
                 .put("title", country.displayName())
             );
         }
+        else if (TermFormat.of(type).isPresent())
+            /* Any term is accepted: the form suggests the known ones, from api/terms */
+            node.put("format", TermFormat.of(type).get().format()).put("minLength", 1);
         else if (!ZoneId.class.isAssignableFrom(type))
             return null;
 

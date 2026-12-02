@@ -32,6 +32,15 @@ const SHOWN_VALUES = 8
         </details>
       </div>
 
+      <div v-if="property.suggestions.length > 0" class="schema-values">
+        <span class="schema-variants-label">For example:</span>
+        <code v-for="value in property.suggestions.slice(0, SHOWN_VALUES)" :key="value.value" class="tech-name">{{ value.value }}</code>
+        <details v-if="property.suggestions.length > SHOWN_VALUES" class="schema-more">
+          <summary>and {{ property.suggestions.length - SHOWN_VALUES }} more</summary>
+          <code v-for="value in property.suggestions.slice(SHOWN_VALUES)" :key="value.value" class="tech-name">{{ value.value }}</code>
+        </details>
+      </div>
+
       <details v-if="property.properties.length > 0" class="schema-nested" open>
         <summary>{{ property.properties.length }} propert{{ property.properties.length === 1 ? 'y' : 'ies' }}</summary>
         <SchemaOutline :properties="property.properties" />

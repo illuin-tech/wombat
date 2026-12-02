@@ -11,7 +11,8 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.persistence.dialect.JsonPathDialect;
 import tech.illuin.wombat.core.source.data.LLMData;
@@ -191,9 +192,8 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
         {
             long bucketStart = ((Number) row[0]).longValue();
             String serviceId = (String) row[1];
-            String providerStr = (String) row[2];
-            LLMProvider provider = (providerStr != null && !providerStr.isBlank()) ? LLMProvider.valueOf(providerStr) : null;
-            String model = (String) row[3];
+            ModelProviderId provider = ModelProviderId.of((String) row[2]);
+            ModelId model = ModelId.of((String) row[3]);
             String location = (String) row[4];
             Country locationCountry = Country.ofCode(location).orElseThrow(() -> new IllegalArgumentException("Cannot determine country from location: " + location));
             double requests = row[5] != null ? ((Number) row[5]).doubleValue() : 1.0;
@@ -228,8 +228,8 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
     private record ModelKey(
         AssetIdentity asset,
         String serviceId,
-        LLMProvider provider,
-        String model,
+        ModelProviderId provider,
+        ModelId model,
         Country location
     ) {
         private static ModelKey of(LLMMetricEntity row)

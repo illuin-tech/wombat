@@ -21,6 +21,7 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.term.TermFormat;
 
 import java.util.List;
 import java.util.Random;
@@ -136,6 +137,21 @@ class DefaultSchemaRegistryTest
             "Expected operational lifespan of the hardware — duration as an amount and a unit suffix: h (hours), d (days), m (months), y (years), e.g. 5y; a bare amount is in hours",
             lifespan.path("description").asText()
         );
+    }
+
+    /** Any term is accepted: the form finds the known ones through api/terms, by the property's format */
+    @Test
+    void getSchema_describesTermsByTheirFormat()
+    {
+        JsonNode profile = schemaRegistry.getSchema(module("llm-prometheus").type()).orElseThrow().at("/properties/profile/properties");
+        assertEquals(TermFormat.MODEL_PROVIDER_ID.format(), profile.at("/provider/format").asText());
+        assertEquals(TermFormat.MODEL_ID.format(), profile.at("/model/format").asText());
+        assertFalse(profile.path("provider").has("enum"));
+        assertFalse(profile.path("provider").has("examples"));
+
+        JsonNode cloud = schemaRegistry.getSchema(module("kubernetes-static").type()).orElseThrow().at("/properties/profile/properties");
+        assertEquals(TermFormat.SERVER_PROVIDER_ID.format(), cloud.at("/provider/format").asText());
+        assertEquals(TermFormat.CLOUD_INSTANCE_ID.format(), cloud.at("/instanceType/format").asText());
     }
 
     /**

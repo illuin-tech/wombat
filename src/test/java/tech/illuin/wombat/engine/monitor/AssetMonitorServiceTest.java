@@ -1,11 +1,13 @@
 package tech.illuin.wombat.engine.monitor;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
@@ -39,6 +41,7 @@ class AssetMonitorServiceTest
     private static final WombatServices SERVICES = new WombatServices(
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
         List.of()
     );
 
@@ -192,7 +195,7 @@ class AssetMonitorServiceTest
         return new LLMPrometheusAsset(
             AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE),
             "http://prometheus", null, null, null, period,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 

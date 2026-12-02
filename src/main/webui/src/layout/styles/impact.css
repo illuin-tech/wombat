@@ -13,6 +13,8 @@
   --accent-orange-soft: #ffedd5;
   --accent-purple: #7c3aed;
   --accent-purple-soft: #ede9fe;
+  --accent-indigo: #4338ca;
+  --accent-indigo-soft: #e0e7ff;
   --text: #132418;
   --text-muted: #4d7060;
   --text-dim: #9ab4a6;
@@ -38,6 +40,8 @@
   --accent-orange-soft: rgba(251, 146, 60, 0.16);
   --accent-purple: #a78bfa;
   --accent-purple-soft: rgba(167, 139, 250, 0.16);
+  --accent-indigo: #818cf8;
+  --accent-indigo-soft: rgba(129, 140, 248, 0.16);
   --text: #e8efec;
   --text-muted: #a3bbb0;
   --text-dim: #6b8478;

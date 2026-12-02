@@ -15,15 +15,17 @@ export const FEATURE_LABELS: Record<ModuleFeature, string> = {
   profile: 'Profile',
   impact: 'Impact',
   cost: 'Cost',
+  referential: 'Referential',
 }
 
 /** What each kind of component does, as its pill explains it on hover. */
 export const FEATURE_HINTS: Record<ModuleFeature, string> = {
-  source: 'Samples the assets: polls the system they run on for their metrics, which are stored and read back when evaluating them.',
-  activity: 'Resolves what the assets did over a time range, e.g. the CPU and memory they used, or their requests and tokens: read back from the sampled metrics, queried from a provider, or modeled from a declared profile.',
-  profile: 'Infers the profile the assets are evaluated with, e.g. the hardware of the servers they run on, when their declared profile asks for it.',
-  impact: 'Estimates the environmental impacts of that activity, e.g. greenhouse gas emissions, primary energy and the depletion of resources.',
-  cost: 'Estimates the cost of that activity.',
+  source: 'Samples data for an asset: polls the system they run on for their metrics, which are then stored and read back at evaluation time.',
+  activity: 'Resolves what an asset did over a time range, e.g. the CPU and memory they used, or their requests and tokens: read back from the sampled metrics, queried from a provider, or modeled from a declared profile.',
+  profile: 'Infers the profile an asset is evaluated with, e.g. the hardware of the servers they run on, when their declared profile asks for it.',
+  impact: 'Estimates the environmental impacts of an activity, e.g. greenhouse gas emissions, primary energy and the depletion of resources.',
+  cost: 'Estimates the cost of an activity.',
+  referential: 'Declares a vocabulary of terms, e.g. the model ids of an API, server instance ids ; this is then used for auto-complete and compatibility purposes.',
 }
 
 export const SOURCE_HINTS: Record<ModuleSource, string> = {

@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.persistence.backend.api.store.MetricSample;
 import tech.illuin.wombat.persistence.database.LLMDatabaseStore;
@@ -52,7 +53,7 @@ class LLMModelMetricRepositoryTest
         repository.save(row(1000L, "p-llm", "mistral-large-latest", 42L));
 
         LLMMetricEntity persisted = repository.listAll().get(0);
-        assertEquals(new LLMData("mistral-large-latest", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.of(OUTPUT, 42L), 1L), persisted.data);
+        assertEquals(new LLMData("mistral-large-latest", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 42L), 1L), persisted.data);
         assertEquals(42L, persisted.outputTokens);
         assertEquals(1L, persisted.requestCount);
     }
@@ -71,8 +72,8 @@ class LLMModelMetricRepositoryTest
         LLMServiceActivity mistral = activities.get("mistral-large");
         assertEquals(300L, mistral.tokens().by(OUTPUT).orElseThrow());
         assertEquals(2.0, mistral.requestCount());
-        assertEquals(LLMProvider.mistralai, mistral.provider());
-        assertEquals("mistral-large", mistral.model());
+        assertEquals(ModelProviderId.of("mistralai"), mistral.provider());
+        assertEquals(ModelId.of("mistral-large"), mistral.model());
 
         LLMServiceActivity gpt = activities.get("gpt-4o");
         assertEquals(500L, gpt.tokens().by(OUTPUT).orElseThrow());
@@ -172,13 +173,13 @@ class LLMModelMetricRepositoryTest
         List<LLMMetricEntity> all = repository.listAll();
         assertEquals(2, all.size());
 
-        LLMMetricEntity mistral = all.stream().filter(r -> "mistral".equals(r.data.model())).findFirst().orElseThrow();
+        LLMMetricEntity mistral = all.stream().filter(r -> ModelId.of("mistral").equals(r.data.model())).findFirst().orElseThrow();
         assertEquals(15L, mistral.outputTokens);
         assertEquals(3L, mistral.requestCount);
         assertEquals(15L, mistral.data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(3L, mistral.data.requests());
 
-        LLMMetricEntity gpt = all.stream().filter(r -> "gpt".equals(r.data.model())).findFirst().orElseThrow();
+        LLMMetricEntity gpt = all.stream().filter(r -> ModelId.of("gpt").equals(r.data.model())).findFirst().orElseThrow();
         assertEquals(20L, gpt.outputTokens);
         assertEquals(4L, gpt.requestCount);
         assertEquals(20L, gpt.data.tokens().by(OUTPUT).orElseThrow());
@@ -244,8 +245,8 @@ class LLMModelMetricRepositoryTest
     {
         AssetIdentity asset = new AssetIdentity("p-llm", "env", "tech.illuin.wombat-module.llm-prometheus");
         new LLMDatabaseStore(repository).save(List.of(
-            MetricSample.of(asset, 0L, 60_000L, new LLMData("m", LLMProvider.mistralai, "m", FRANCE, TokenUsage.of(OUTPUT, 500L), 3L)),
-            MetricSample.of(asset, 60_000L, 60_000L, new LLMData("m", LLMProvider.mistralai, "m", FRANCE, TokenUsage.of(OUTPUT, 700L), 4L))
+            MetricSample.of(asset, 0L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 500L), 3L)),
+            MetricSample.of(asset, 60_000L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 700L), 4L))
         ));
 
         repository.compactBucket(0L, HOUR_MS);
@@ -332,7 +333,7 @@ class LLMModelMetricRepositoryTest
         LLMMetricEntity row = new LLMMetricEntity();
         row.instantMs = instantMs;
         row.assign(new AssetIdentity(assetId, "env", "tech.illuin.wombat-module.llm-prometheus"));
-        row.data = new LLMData(model, LLMProvider.mistralai, model, FRANCE, tokens, requestCount);
+        row.data = new LLMData(model, ModelProviderId.of("mistralai"), ModelId.of(model), FRANCE, tokens, requestCount);
         row.assignTokens(tokens);
         row.requestCount = requestCount;
         return row;

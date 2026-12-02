@@ -14,6 +14,7 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
@@ -27,8 +28,9 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -269,7 +271,7 @@ class DistributedSetupTest
         return new KubernetesAPIAsset(
             AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE),
             new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, Lifetime.ofYears(5))
+            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
         );
     }
 
@@ -287,7 +289,7 @@ class DistributedSetupTest
         return new LLMPrometheusAsset(
             AssetIdentity.of(id, environment, LLMPrometheusModule.TYPE),
             "http://prometheus", null, "user", SecretKey.of(passwordKey), Period.ZERO,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "mistral-large-latest", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 
@@ -364,7 +366,7 @@ class DistributedSetupTest
 
     private static LLMData tokens(long outputTokens)
     {
-        return new LLMData("chat", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.of(OUTPUT, outputTokens), 1L);
+        return new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, outputTokens), 1L);
     }
 
     /** What a worker-mode instance wires around its sources. */

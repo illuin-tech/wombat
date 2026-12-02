@@ -28,6 +28,8 @@ export interface OutlineProperty {
   constraints: string[]
   /** The values an enum, or a `oneOf` of constants, allows */
   values: OutlineValue[]
+  /** The values suggested as `examples`, any other being accepted */
+  suggestions: OutlineValue[]
   /** The properties of an object, or of the items of a list */
   properties: OutlineProperty[]
   /** The alternatives of a union, or of the items of a list */
@@ -35,6 +37,13 @@ export interface OutlineProperty {
 }
 
 const SECRET_KEY_FORMAT = 'secret-key'
+/** The terms, named after what they name */
+const TERM_TYPES: Record<string, string> = {
+  'model-provider-id': 'model provider',
+  'model-id': 'model',
+  'server-provider-id': 'infrastructure provider',
+  'cloud-instance-id': 'instance type',
+}
 
 /** The properties of an asset type's schema, described for reading rather than for a form. */
 export function schemaOutline(schema: JsonSchema): OutlineProperty[] {
@@ -65,6 +74,7 @@ function describe(name: string, node: Schema, required: boolean): OutlinePropert
     defaultValue: defaultLabel(node.default),
     constraints: [...constraints(node), ...(items ? constraints(items) : [])],
     values: values(shape),
+    suggestions: Array.isArray(shape.examples) ? shape.examples.map(value => ({ value: String(value) })) : [],
     properties: properties(shape),
     variants: variants(shape),
   }
@@ -74,6 +84,7 @@ function typeLabel(node: Schema, items: Schema | null): string {
   if (items)
     return `list of ${plural(typeLabel(items, isSchema(items.items) ? items.items : null))}`
   if (node.format === SECRET_KEY_FORMAT) return 'secret reference'
+  if (typeof node.format === 'string' && node.format in TERM_TYPES) return TERM_TYPES[node.format]
   if (variants(node).length > 0) return 'one of'
   const types = (Array.isArray(node.type) ? node.type : [node.type]).filter(type => typeof type === 'string' && type !== 'null') as string[]
   const type = types.join(' or ') || 'any'

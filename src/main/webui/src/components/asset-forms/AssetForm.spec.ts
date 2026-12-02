@@ -3,6 +3,8 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import AssetForm from './AssetForm.vue'
 import { SECRET_CHECKER_KEY, type SecretChecker } from './secretChecker'
+import { TERM_SUGGESTER_KEY, type TermSuggester } from './termSuggester'
+import type { TermEntry } from '@/domain/term'
 import type { AssetFormValidity } from './validity'
 
 /* Shaped as GET /api/modules/{id}/schema serves it; the server tests that every module's schema has this shape */
@@ -95,7 +97,7 @@ const anthropicProperties = {
 
 let wrapper: VueWrapper | null = null
 
-function render(schema: Record<string, unknown>, data: Record<string, unknown>, options: { checker?: SecretChecker; readonly?: boolean; showErrors?: boolean } = {}) {
+function render(schema: Record<string, unknown>, data: Record<string, unknown>, options: { checker?: SecretChecker; suggester?: TermSuggester; readonly?: boolean; showErrors?: boolean } = {}) {
   const model = ref(data)
   const validity = ref<AssetFormValidity | null>(null)
   const Host = defineComponent({
@@ -112,7 +114,12 @@ function render(schema: Record<string, unknown>, data: Record<string, unknown>, 
   })
   wrapper = mount(Host, {
     attachTo: document.body,
-    global: { provide: options.checker ? { [SECRET_CHECKER_KEY as symbol]: options.checker } : {} },
+    global: {
+      provide: {
+        ...(options.checker ? { [SECRET_CHECKER_KEY as symbol]: options.checker } : {}),
+        ...(options.suggester ? { [TERM_SUGGESTER_KEY as symbol]: options.suggester } : {}),
+      },
+    },
   })
   return { wrapper, model, validity }
 }
@@ -430,5 +437,125 @@ describe('secret key control', () => {
     await flushPromises()
     expect(wrapper.find('.af-secret input').exists()).toBe(true)
     expect(wrapper.find('.af-secret-status').exists()).toBe(false)
+  })
+})
+
+describe('term control', () => {
+  const llmStatic = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: {
+      provider: { type: 'string', format: 'model-provider-id', minLength: 1 },
+      instanceType: { type: 'string', format: 'cloud-instance-id', minLength: 1 },
+    },
+    required: ['provider'],
+  }
+  /* As GET /api/terms serves it */
+  const entry = (vocabulary: string, key: string): TermEntry => ({ term: `${vocabulary}:${key}`, vocabulary, key })
+
+  it('suggests the known terms of its format as the user types, and accepts any other', async () => {
+    vi.useFakeTimers()
+    const suggester = vi.fn<TermSuggester>(async (format, query) => format === 'model-provider-id' ? [entry('ecologits', `${query}ic`), entry('ecologits', 'openai')] : [])
+    const { wrapper, model, validity } = render(llmStatic, { provider: 'anthropic' }, { suggester })
+    await flushPromises()
+
+    const provider = wrapper.findAll('input')[0]
+    await provider.trigger('focus')
+    await provider.setValue('anthrop')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    expect(suggester).toHaveBeenLastCalledWith('model-provider-id', 'anthrop')
+    const suggestions = wrapper.find(`[id="${provider.attributes('aria-controls')}"]`)
+    expect(suggestions.isVisible()).toBe(true)
+    expect(provider.attributes('aria-expanded')).toBe('true')
+    /* As the server ranks them, whether or not they start with the input: by key, then vocabulary */
+    expect(suggestions.findAll('[role="option"]').map(option => [option.find('.af-term-key').text(), option.find('.af-term-vocabulary').text()]))
+      .toEqual([['anthropic', 'ecologits'], ['openai', 'ecologits']])
+
+    await provider.setValue('openrouter:meta-llama')
+    await flushPromises()
+    expect(model.value.provider).toBe('openrouter:meta-llama')
+    expect(validity.value?.valid).toBe(true)
+  })
+
+  it('asks for the terms of the focused field, by its format', async () => {
+    vi.useFakeTimers()
+    const suggester = vi.fn<TermSuggester>(async () => [entry('boavizta', 'm5.large')])
+    const { wrapper } = render(llmStatic, { provider: 'aws', instanceType: 'm5' }, { suggester })
+    await flushPromises()
+
+    await wrapper.findAll('input')[1].trigger('focus')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    expect(suggester).toHaveBeenLastCalledWith('cloud-instance-id', 'm5')
+    expect(wrapper.findAll('[role="option"]').filter(option => option.isVisible()).map(option => option.find('.af-term-key').text())).toEqual(['m5.large'])
+  })
+
+  it('picks a suggestion with the keyboard or the mouse, and closes the list on Escape or blur', async () => {
+    vi.useFakeTimers()
+    const suggester = vi.fn<TermSuggester>(async () => [entry('ecologits', 'anthropic'), entry('ecologits', 'llama3:8b')])
+    const { wrapper, model } = render(llmStatic, { provider: 'a' }, { suggester })
+    await flushPromises()
+
+    const provider = wrapper.findAll('input')[0]
+    const list = () => wrapper.find(`[id="${provider.attributes('aria-controls')}"]`)
+    await provider.trigger('focus')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+
+    await provider.trigger('keydown', { key: 'ArrowDown' })
+    await provider.trigger('keydown', { key: 'ArrowDown' })
+    expect(provider.attributes('aria-activedescendant')).toBe(list().findAll('[role="option"]')[1].attributes('id'))
+    await provider.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(model.value.provider).toBe('ecologits:llama3:8b')
+    expect(list().isVisible()).toBe(false)
+    /* The key in the field, the vocabulary as a tag */
+    expect((provider.element as HTMLInputElement).value).toBe('llama3:8b')
+    expect(wrapper.find('.af-term-tag').text()).toBe('ecologits')
+
+    await provider.trigger('keydown', { key: 'ArrowDown' })
+    expect(list().isVisible()).toBe(true)
+    await provider.trigger('keydown', { key: 'Escape' })
+    expect(list().isVisible()).toBe(false)
+
+    await provider.trigger('keydown', { key: 'ArrowDown' })
+    await list().findAll('[role="option"]')[0].trigger('mousedown')
+    await flushPromises()
+    expect(model.value.provider).toBe('ecologits:anthropic')
+
+    await provider.trigger('keydown', { key: 'ArrowDown' })
+    await provider.trigger('blur')
+    expect(list().isVisible()).toBe(false)
+  })
+
+  it('shows a term\'s key and its vocabulary as a tag, which typing drops', async () => {
+    const { wrapper, model } = render(llmStatic, { provider: 'ecologits:anthropic', instanceType: 'm5.large' })
+    await flushPromises()
+
+    const [provider, instanceType] = wrapper.findAll('input')
+    expect((provider.element as HTMLInputElement).value).toBe('anthropic')
+    expect(wrapper.find(`[id="${provider.attributes('aria-describedby')}"]`).text()).toBe('ecologits')
+    expect((instanceType.element as HTMLInputElement).value).toBe('m5.large')
+    expect(instanceType.attributes('aria-describedby')).toBeUndefined()
+
+    await provider.setValue('anthropic-2')
+    await flushPromises()
+    expect(model.value.provider).toBe('anthropic-2')
+    expect(wrapper.findAll('.af-term-tag')).toHaveLength(0)
+  })
+
+  it('offers no suggestions without a suggester', async () => {
+    const { wrapper } = render(llmStatic, { provider: 'anthropic', instanceType: 'm5.large' })
+    await flushPromises()
+
+    const provider = wrapper.findAll('input')[0]
+    await provider.trigger('focus')
+    await provider.setValue('anthrop')
+    await flushPromises()
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+    expect(provider.attributes('aria-expanded')).toBe('false')
   })
 })

@@ -51,6 +51,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -118,6 +119,22 @@ class ModuleControllerTest
             .body("status.message", is("Success"))
             .body("payload.type.name", hasItem(MODULE_ID))
             .body("payload.find { it.type.name == '" + MODULE_ID + "' }.enabled", is(true));
+    }
+
+    @Test
+    @TestSecurity(user = "module-reader", roles = "wombat-users", augmentors = PermissionAugmentor.class)
+    void list_servesTheVocabularyAModuleDeclares()
+    {
+        String ecologits = "payload.find { it.type.name == 'tech.illuin.wombat-module.ecologits' }";
+        String metrics = "payload.find { it.type.name == 'tech.illuin.wombat-module.llm-metrics' }";
+        given()
+            .when().get("/api/modules")
+            .then()
+            .statusCode(200)
+            .body(ecologits + ".provides", hasItem("referential"))
+            .body(ecologits + ".vocabulary", is("ecologits"))
+            .body(metrics + ".provides", not(hasItem("referential")))
+            .body(metrics + ".vocabulary", nullValue());
     }
 
     @Test
@@ -280,7 +297,7 @@ class ModuleControllerTest
             .when().get("/api/modules")
             .then()
             .statusCode(200)
-            .body("payload.find { it.type.name == '" + BOAVIZTA_ID + "' }.provides", contains("impact"))
+            .body("payload.find { it.type.name == '" + BOAVIZTA_ID + "' }.provides", contains("impact", "referential"))
             .extract().jsonPath().getList("payload.ordering", Integer.class);
 
         assertEquals(orderings.stream().sorted().toList(), orderings);

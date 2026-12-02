@@ -173,6 +173,7 @@ class MonitoredEnvironmentsTemplateTest
                         };
                     }
                     @Override public WombatModuleProperties.DeploymentProperties deployment() { return null; }
+                    @Override public WombatModuleProperties.ReferentialProperties referential() { return null; }
                     @Override public Map<String, Map<String, String>> settings() { return Map.of(); }
                 };
             }

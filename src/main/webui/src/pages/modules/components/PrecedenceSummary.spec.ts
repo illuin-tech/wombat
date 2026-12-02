@@ -12,7 +12,7 @@ function module(name: string, localName: string): ModuleInfo {
     kind: 'family',
     type: { namespace: name.slice(0, name.lastIndexOf('.')), localName, name, family: 'KUBERNETES_CONTAINER' },
     assetClass: null, enabled: true, creatable: false, description: null, deployed: true, pending: false, missing: false, source: 'core',
-    ordering: null, provides: [], assetCount: 0,
+    ordering: null, provides: [], vocabulary: null, assetCount: 0,
   }
 }
 

@@ -160,6 +160,9 @@ onMounted(load)
               <template v-else-if="module.source">—</template>
               <template v-else>Unknown</template>
             </dd>
+            <template v-if="module.vocabulary">
+              <dt>Vocabulary</dt><dd><span class="vocabulary-tag">{{ module.vocabulary }}</span></dd>
+            </template>
             <dt>Source</dt>
             <dd>
               <PillHint v-if="module.source" :hint="SOURCE_HINTS[module.source]"><SourcePill :source="module.source" /></PillHint>

@@ -94,7 +94,7 @@ public class ConnectorClientMocks
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(this.client));
+            return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(this.client, services.terms()));
         }
     }
 
@@ -110,7 +110,7 @@ public class ConnectorClientMocks
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> new EcologitsEvaluationResolver(this.client));
+            return Optional.of((services, asset) -> new EcologitsEvaluationResolver(this.client, services.terms()));
         }
     }
 }

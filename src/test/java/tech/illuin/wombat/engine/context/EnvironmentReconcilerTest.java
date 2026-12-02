@@ -2,6 +2,7 @@ package tech.illuin.wombat.engine.context;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetHistoryRecorder;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
@@ -18,7 +19,7 @@ import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.core.asset.Asset;
@@ -426,7 +427,7 @@ class EnvironmentReconcilerTest
         return new KubernetesAPIAsset(
             AssetIdentity.of(id, "e1", KubernetesAPIModule.TYPE),
             new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, lifespan)
+            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, lifespan)
         );
     }
 }

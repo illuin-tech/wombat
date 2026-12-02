@@ -4,6 +4,7 @@ import { vanillaRenderers } from '@jsonforms/vue-vanilla'
 import ArrayControl, { tester as arrayTester } from './ArrayControl.vue'
 import FieldControl, { tester as fieldTester } from './FieldControl.vue'
 import SecretKeyControl, { tester as secretKeyTester } from './SecretKeyControl.vue'
+import TermControl, { tester as termTester } from './TermControl.vue'
 import UnionControl, { tester as unionTester } from './UnionControl.vue'
 
 /*
@@ -14,6 +15,7 @@ const entries: JsonFormsRendererRegistryEntry[] = [
   { renderer: ArrayControl, tester: arrayTester },
   { renderer: FieldControl, tester: fieldTester },
   { renderer: SecretKeyControl, tester: secretKeyTester },
+  { renderer: TermControl, tester: termTester },
   { renderer: UnionControl, tester: unionTester },
 ]
 

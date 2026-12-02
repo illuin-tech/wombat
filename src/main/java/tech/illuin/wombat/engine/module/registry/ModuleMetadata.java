@@ -110,7 +110,8 @@ public record ModuleMetadata(
 
     /**
      * What a module provides for its assets, or those of its family: sampling them, or resolving their activity,
-     * the profile they are evaluated with, their impacts or cost. Two family modules of a family only compete for what they both provide.
+     * the profile they are evaluated with, their impacts or cost; or the vocabulary its names come from. Two family
+     * modules of a family only compete for what they both provide.
      */
     public enum Feature
     {
@@ -119,6 +120,7 @@ public record ModuleMetadata(
         profile,
         impact,
         cost,
+        referential,
         ;
 
         public static Set<Feature> of(WombatModule module)
@@ -134,7 +136,17 @@ public record ModuleMetadata(
                 features.add(impact);
             if (module.costResolver().isPresent())
                 features.add(cost);
+            if (module.referential().isPresent())
+                features.add(referential);
             return Collections.unmodifiableSet(features);
+        }
+
+        /**
+         * @return whether the family modules providing it are tried in order; a vocabulary is declared by one module only
+         */
+        public boolean ordered()
+        {
+            return this != referential;
         }
     }
 }

@@ -26,7 +26,7 @@ const anthropic: ModuleInfo = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
   assetClass: 'tech.illuin.LLMAnthropicAsset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
-  ordering: 1, provides: ['source', 'activity'], assetCount: 3,
+  ordering: 1, provides: ['source', 'activity'], vocabulary: null, assetCount: 3,
 }
 
 const deployment: CoreDeploymentStatus = {
@@ -99,7 +99,7 @@ describe('ModulePage', () => {
     expect(features.map(feature => feature.classes())).toEqual([['module-feature', 'source'], ['module-feature', 'activity']])
 
     await wrapper.findAll('.module-provides .pill-hint')[1].trigger('mouseenter')
-    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what the assets did over a time range')
+    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what an asset did over a time range')
 
     wrapper.unmount()
     await render(READER, { ...anthropic, provides: ['source', 'profile'] })
@@ -109,6 +109,17 @@ describe('ModulePage', () => {
     await render(READER, { ...anthropic, source: null, assetClass: null, provides: [] })
     expect(wrapper.find('.module-provides').exists()).toBe(false)
     expect(wrapper.find('.module-facts').text()).toMatch(/Provides\s*Unknown/)
+  })
+
+  it('shows the vocabulary a module declares', async () => {
+    await render(READER, { ...anthropic, provides: ['activity', 'referential'], vocabulary: 'ecologits' })
+    expect(wrapper.find('.module-feature.referential').text()).toBe('Referential')
+    expect(wrapper.find('.module-facts').text()).toMatch(/Vocabulary\s*ecologits/)
+    expect(wrapper.find('.module-facts .vocabulary-tag').text()).toBe('ecologits')
+
+    wrapper.unmount()
+    await render(READER)
+    expect(wrapper.find('.module-facts').text()).not.toContain('Vocabulary')
   })
 
   it('shows the toggle to managers only', async () => {

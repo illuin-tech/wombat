@@ -72,7 +72,7 @@ public record SimulationRequest(
         ) {
             public LLMActivityData toActivityData(LLMSimulatedProfile profile)
             {
-                String serviceId = profile.model();
+                String serviceId = profile.model().value();
                 LLMServiceActivity serviceActivity = new LLMServiceActivity(
                     profile.provider(),
                     profile.model(),

@@ -97,6 +97,11 @@ quarkus:
   quarkus:
     quinoa:
       enabled: false
+  wombat:
+    module:
+      referential:
+        # Tests list no terms from the modules' APIs
+        refresh-every: "off"
 
 wombat:
   # standalone: samples its environments into its own database (single-instance setup)
@@ -139,6 +144,10 @@ wombat:
       poll-interval: 30s
       # Identifies this instance among the replicas: the pod name in Kubernetes, "wombat" when HOSTNAME is unset
       instance-id: ${HOSTNAME:wombat}
+    referential:
+      # How often the terms the modules know are listed again, from startup, e.g. the models and instance types of the
+      # Ecologits and Boavizta APIs, which the asset forms suggest; "off" never lists them
+      refresh-every: 24h
     # The settings of each module, by its full name; see doc/modules.md. Those below are the modules' own defaults
     settings:
       tech.illuin.wombat-module.boavizta:

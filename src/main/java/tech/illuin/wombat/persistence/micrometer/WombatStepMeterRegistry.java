@@ -13,7 +13,8 @@ import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.persistence.micrometer.data.Aggregation;
@@ -174,8 +175,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
 
             LLMData data = new LLMData(
                 group.tag(TAG_SERVICE).orElseThrow(),
-                group.tag(TAG_LLM_PROVIDER).map(LLMProvider::valueOf).orElseThrow(),
-                group.tag(TAG_LLM_MODEL).orElseThrow(),
+                group.tag(TAG_LLM_PROVIDER).map(ModelProviderId::of).orElseThrow(),
+                group.tag(TAG_LLM_MODEL).map(ModelId::of).orElseThrow(),
                 group.tag(TAG_LLM_LOCATION).flatMap(Country::ofCode).orElseThrow(),
                 modelTokens,
                 requests.map(Double::longValue).orElse(0L)

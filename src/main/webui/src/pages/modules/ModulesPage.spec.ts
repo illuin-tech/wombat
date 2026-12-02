@@ -27,7 +27,7 @@ function module(localName: string, overrides: Partial<Omit<ModuleInfo, 'kind' | 
     kind: 'asset',
     type: { namespace: 'tech.illuin', localName, name: `tech.illuin.${localName}`, regime: 'MEASURED', family: 'LLM' },
     assetClass: 'Asset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
-    ordering: null, provides: ['source', 'activity'], assetCount: 2,
+    ordering: null, provides: ['source', 'activity'], vocabulary: null, assetCount: 2,
     ...overrides,
   }
 }
@@ -100,7 +100,7 @@ describe('ModulesPage', () => {
     expect(rows[0].find('.module-provides').exists()).toBe(false)
 
     await rows[2].findAll('.module-provides .pill-hint')[1].trigger('mouseenter')
-    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what the assets did over a time range')
+    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what an asset did over a time range')
   })
 
 
@@ -109,7 +109,7 @@ describe('ModulesPage', () => {
       kind: 'family',
       type: { namespace: 'tech.illuin', localName: 'boavizta', name: 'tech.illuin.boavizta', family: 'KUBERNETES_CONTAINER' },
       assetClass: null, enabled: true, creatable: false, description: null, deployed: true, pending: false, missing: false, source: 'core',
-      ordering: null, provides: ['impact'], assetCount: 0,
+      ordering: null, provides: ['impact'], vocabulary: null, assetCount: 0,
     }
     vi.mocked(fetchModuleInfos).mockResolvedValue([anthropic, boavizta])
     await render(READER)

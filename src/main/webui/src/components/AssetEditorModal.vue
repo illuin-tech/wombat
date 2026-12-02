@@ -29,7 +29,8 @@ import { isAssetModule, type JsonSchema, type ModuleMetadata } from '@/domain/mo
 import { errorText } from '@/services/api/client'
 import { fetchModuleSchema } from '@/services/api/modules'
 import { checkSecretKey } from '@/services/api/secrets'
-import { AssetForm, AssetFormPlaceholder, defaultProperties, isSameProperties, SECRET_CHECKER_KEY, toAssetProperties, type AssetFormValidity, type AssetProperties } from '@/components/asset-forms'
+import { searchTerms } from '@/services/api/terms'
+import { AssetForm, AssetFormPlaceholder, defaultProperties, isSameProperties, SECRET_CHECKER_KEY, TERM_SUGGESTER_KEY, toAssetProperties, type AssetFormValidity, type AssetProperties } from '@/components/asset-forms'
 import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import CollapsibleNotes from '@/components/CollapsibleNotes.vue'
 import RegimePill from '@/components/RegimePill.vue'
@@ -135,6 +136,8 @@ function notesOf(asset: T | null): string {
 
 /* Without the permission, secret names are not checked rather than refused */
 if (props.canCheckSecrets) provide(SECRET_CHECKER_KEY, async key => (await checkSecretKey(key)).exists)
+/* Suggestions only: a failed search offers none, and the field still takes any term */
+provide(TERM_SUGGESTER_KEY, (format, query) => searchTerms(format, query).catch(() => []))
 
 watch(() => [props.open, props.asset] as const, ([open, asset]) => {
   if (!open) return

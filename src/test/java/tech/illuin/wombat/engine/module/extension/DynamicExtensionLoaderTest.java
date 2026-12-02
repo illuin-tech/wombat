@@ -8,8 +8,8 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.module.WombatModule;
 
 import java.io.FileOutputStream;
@@ -184,7 +184,7 @@ class DynamicExtensionLoaderTest
             assertInstanceOf(LLMProfile.class, profile);
 
             CustomLLMTestProfile llmProfile = (CustomLLMTestProfile) profile;
-            assertEquals(LLMProvider.mistralai, llmProfile.provider());
+            assertEquals(ModelProviderId.of("mistralai"), llmProfile.provider());
             assertEquals("mistral-large", llmProfile.model());
             assertEquals("FRA", llmProfile.location());
         }
@@ -336,7 +336,7 @@ class DynamicExtensionLoaderTest
         }
     }
 
-    public record CustomLLMTestProfile(LLMProvider provider, String model, String location) implements LLMProfile
+    public record CustomLLMTestProfile(ModelProviderId provider, String model, String location) implements LLMProfile
     {
     }
 
@@ -357,7 +357,7 @@ class DynamicExtensionLoaderTest
         @Override
         public AssetProfile profile()
         {
-            return new CustomLLMTestProfile(LLMProvider.mistralai, "mistral-large", "FRA");
+            return new CustomLLMTestProfile(ModelProviderId.of("mistralai"), "mistral-large", "FRA");
         }
     }
 }

@@ -58,7 +58,7 @@ class MetricControllerDisabledModuleTest
             [
               {"asset": {"id": "pushed-cluster", "environmentId": "remote", "name": "Pushed cluster", "type": "tech.illuin.wombat-module.kubernetes-api"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "KUBERNETES_CONTAINER", "serviceId": "api", "cluster": "cluster", "namespace": "namespace", "pod": "pod", "cpuNanocores": 100.0, "ramBytes": 2048.0}},
               {"asset": {"id": "pushed-cluster", "environmentId": "remote", "name": "Pushed cluster", "type": "tech.illuin.wombat-module.kubernetes-api"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "KUBERNETES_CONTAINER", "serviceId": "worker", "cluster": "cluster", "namespace": "namespace", "pod": "pod", "cpuNanocores": 50.0, "ramBytes": 1024.0}},
-              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}}
+              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}
             ]
             """)
             .when().post("/api/workers/east/metrics")

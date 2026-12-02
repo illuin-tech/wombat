@@ -74,7 +74,7 @@ const chatbotImpact = {
   footprint: footprint(60),
   serviceImpacts: [{
     serviceId: 'mistral-large', assetType: llmStatic.type, footprint: footprint(60), profile: null,
-    provider: 'mistral', model: 'mistral-large', location: 'FR', outputTokenCount: 100, requestCount: 10,
+    provider: 'mistral', model: 'mistral-large', location: 'FR', tokens: { OUTPUT: 100 }, requestCount: 10,
   }],
   provider: 'ECOLOGITS' as const,
   range: null,

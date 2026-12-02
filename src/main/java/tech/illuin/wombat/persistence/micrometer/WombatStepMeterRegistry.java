@@ -10,6 +10,8 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.source.data.KubernetesData;
@@ -52,10 +54,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
     /* A container's power parts are told apart by what they cover and their state */
     private static final Set<String> KUBERNETES_POWER_TAGS = union(KUBERNETES_TAGS, Set.of(TAG_POWER_COVERS, TAG_POWER_STATE));
 
-    private static final Map<String, Aggregation> LLM_VALUES = Map.of(
-        METRIC_LLM_OUTPUT_TOKENS, Aggregation.SUM,
-        METRIC_LLM_REQUEST_COUNT, Aggregation.SUM
-    );
+    private static final Map<String, Aggregation> LLM_VALUES = Map.of(METRIC_LLM_REQUEST_COUNT, Aggregation.SUM);
     private static final Set<String> LLM_TAGS = Set.of(
         TAG_ENVIRONMENT,
         TAG_ASSET,
@@ -65,6 +64,10 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         TAG_LLM_MODEL,
         TAG_LLM_LOCATION
     );
+
+    private static final Map<String, Aggregation> LLM_TOKEN_VALUES = Map.of(METRIC_LLM_TOKENS, Aggregation.SUM);
+    /* A model's token counts are told apart by their kind */
+    private static final Set<String> LLM_TOKEN_TAGS = union(LLM_TAGS, Set.of(TAG_LLM_TOKEN_KIND));
 
     private static final Logger logger = LoggerFactory.getLogger(WombatStepMeterRegistry.class);
 
@@ -100,7 +103,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
 
         List<Meter> meters = this.getMeters();
         this.publishKubernetesData(bucketMs, gather(meters, KUBERNETES_TAGS, KUBERNETES_VALUES), power(gather(meters, KUBERNETES_POWER_TAGS, KUBERNETES_POWER_VALUES)));
-        this.publishLLMData(bucketMs, gather(meters, LLM_TAGS, LLM_VALUES));
+        this.publishLLMData(bucketMs, gather(meters, LLM_TAGS, LLM_VALUES), tokens(gather(meters, LLM_TOKEN_TAGS, LLM_TOKEN_VALUES)));
     }
 
     private long closedBucketStart()
@@ -156,13 +159,14 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         logger.info("Persisted {} container sample(s) at {}", samples.size(), ms);
     }
 
-    private void publishLLMData(long ms, Collection<MetricGroup> groups)
+    private void publishLLMData(long ms, Collection<MetricGroup> groups, Map<List<String>, TokenUsage> tokens)
     {
         List<MetricSample<LLMData>> samples = new ArrayList<>();
         for (MetricGroup group : groups)
         {
-            Optional<Double> outputTokens = group.value(METRIC_LLM_OUTPUT_TOKENS);
-            if (outputTokens.isEmpty())
+            Optional<Double> requests = group.value(METRIC_LLM_REQUEST_COUNT);
+            TokenUsage modelTokens = tokens.getOrDefault(modelOf(group), TokenUsage.NONE);
+            if (requests.isEmpty() && modelTokens.isEmpty())
             {
                 logger.debug("No sample in the last window for model {}, skipping", group.tag(TAG_LLM_MODEL).orElse("<unknown>"));
                 continue;
@@ -173,8 +177,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
                 group.tag(TAG_LLM_PROVIDER).map(LLMProvider::valueOf).orElseThrow(),
                 group.tag(TAG_LLM_MODEL).orElseThrow(),
                 group.tag(TAG_LLM_LOCATION).flatMap(Country::ofCode).orElseThrow(),
-                outputTokens.map(Double::longValue).get(),
-                group.value(METRIC_LLM_REQUEST_COUNT).map(Double::longValue).orElse(0L)
+                modelTokens,
+                requests.map(Double::longValue).orElse(0L)
             );
 
             samples.add(MetricSample.of(identityOf(group), ms, this.stepMs, data));
@@ -207,6 +211,32 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
             power.merge(containerOf(group), PowerDraw.of(part), PowerDraw::plus);
         }
         return power;
+    }
+
+    /**
+     * @return the token counts of each model, by {@link #modelOf}
+     */
+    private static Map<List<String>, TokenUsage> tokens(Collection<MetricGroup> groups)
+    {
+        Map<List<String>, TokenUsage> tokens = new HashMap<>();
+        for (MetricGroup group : groups)
+        {
+            Optional<Double> count = group.value(METRIC_LLM_TOKENS);
+            if (count.isEmpty())
+                continue;
+            TokenKind kind = TokenKind.valueOf(group.tag(TAG_LLM_TOKEN_KIND).orElseThrow());
+            tokens.merge(modelOf(group), TokenUsage.of(kind, count.get().longValue()), TokenUsage::plus);
+        }
+        return tokens;
+    }
+
+    /* The LLM tags, which a model's request and token meters share */
+    private static List<String> modelOf(MetricGroup group)
+    {
+        return LLM_TAGS.stream()
+            .sorted()
+            .map(tag -> group.tag(tag).orElse(""))
+            .toList();
     }
 
     /* The Kubernetes tags, which a container's CPU and power meters share */

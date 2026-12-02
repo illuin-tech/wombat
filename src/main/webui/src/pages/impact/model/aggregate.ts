@@ -10,6 +10,7 @@ import {
   type ServerSpecification,
   type ServiceImpact as RawServiceImpact,
   type TimeRangeJson,
+  type TokenKind,
   isKubernetesImpact,
   isLLMImpact,
 } from '@/domain/impact'
@@ -78,7 +79,10 @@ export interface LLMPanel extends PanelBase {
   provider: string | null
   model: string
   location: string
-  outputTokenCount: number
+  /** Each count is null when no service of the panel measures it. */
+  inputTokenCount: number | null
+  cachedInputTokenCount: number | null
+  outputTokenCount: number | null
   /** The period's requests scaled to a 365-day year, 0 when the period is unknown. */
   requestPerYear: number
   requestCount: number
@@ -307,7 +311,9 @@ function distinct<T>(values: (T | null | undefined)[]): T[] {
 
 function llmPanel(name: string, footprint: Footprint, impacts: LLMImpact[], range: TimeRangeJson | null): LLMPanel {
   const first = impacts[0]
-  const outputTokenCount = impacts.reduce((sum, impact) => sum + impact.outputTokenCount, 0)
+  const tokenCount = (kind: TokenKind) => impacts.some(impact => impact.tokens[kind] !== undefined)
+    ? impacts.reduce((sum, impact) => sum + (impact.tokens[kind] ?? 0), 0)
+    : null
   const requestCount = impacts.reduce((sum, impact) => sum + impact.requestCount, 0)
   const requestPerYear = perYear(requestCount, range)
 
@@ -326,7 +332,9 @@ function llmPanel(name: string, footprint: Footprint, impacts: LLMImpact[], rang
     provider: providers.length === 1 ? first.provider : null,
     model: distinct(impacts.map(impact => impact.model)).join(', '),
     location: distinct(impacts.map(impact => impact.location)).join(', '),
-    outputTokenCount,
+    inputTokenCount: tokenCount('INPUT'),
+    cachedInputTokenCount: tokenCount('CACHED_INPUT'),
+    outputTokenCount: tokenCount('OUTPUT'),
     requestPerYear,
     requestCount,
   }

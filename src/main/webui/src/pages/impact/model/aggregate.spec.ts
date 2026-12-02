@@ -16,7 +16,7 @@ function footprint(gwp: number, pe: number, adp: number, energy = 0): Footprint 
 function llm(serviceId: string, fp: Footprint, tokens: number, requests: number): LLMImpact {
   return {
     serviceId, assetType: LLM_TYPE, profile: {}, provider: 'mistralai', model: serviceId, location: 'FRA', footprint: fp,
-    outputTokenCount: tokens, requestCount: requests,
+    tokens: { OUTPUT: tokens }, requestCount: requests,
   }
 }
 
@@ -49,6 +49,15 @@ const impacts = [
 const assets = [{ id: 'llm', name: 'LLM asset', type: LLM_TYPE.name }, { id: 'cluster', name: 'Cluster', type: K8S_TYPE.name }]
 
 describe('aggregate (EnvironmentImpact)', () => {
+  it('sums a token kind over the services that measure it, and leaves it out when none does', () => {
+    const [large, small] = (impacts[0].serviceImpacts as LLMImpact[])
+    const prompted = { ...impacts[0], serviceImpacts: [{ ...large, tokens: { INPUT: 9000, OUTPUT: 1500 } }, small] }
+    const panel = aggregate([prompted], assets).llmPanels[0]
+    expect(panel.inputTokenCount).toBe(9000)
+    expect(panel.cachedInputTokenCount).toBeNull()
+    expect(panel.outputTokenCount).toBe(2000)
+  })
+
   it('consolidates a multi-service LLM asset and sums its totals', () => {
     const model = aggregate([impacts[0]], assets)
     expect(model.llmPanels).toHaveLength(1)
@@ -56,6 +65,7 @@ describe('aggregate (EnvironmentImpact)', () => {
     expect(panel.name).toBe('LLM asset')
     expect(panel.serviceIds).toEqual(['mistral-large-latest', 'mistral-small-latest'])
     expect(panel.outputTokenCount).toBe(2000)
+    expect(panel.inputTokenCount).toBeNull()
     expect(panel.requestCount).toBe(30)
     expect(panel.requestPerYear).toBe(365)
     expect(panel.gwpTotal.value).toBeCloseTo(2.0, 4)

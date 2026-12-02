@@ -25,7 +25,7 @@ const container = (serviceId: string, gwp: number): KubernetesImpact => ({
   serviceId, assetType: kubernetes, footprint: footprint(gwp), profile: null, share: 0.5, location: null, serverSpecification: null, loadPercent: 20, nodeCount: 1,
 })
 const model = (serviceId: string, gwp: number): LLMImpact => ({
-  serviceId, assetType: llmStatic, footprint: footprint(gwp), profile: null, provider: 'mistral', model: serviceId, location: 'FR', outputTokenCount: 100, requestCount: 10,
+  serviceId, assetType: llmStatic, footprint: footprint(gwp), profile: null, provider: 'mistral', model: serviceId, location: 'FR', tokens: { OUTPUT: 100 }, requestCount: 10,
 })
 /* Over the window, a month, as the evaluator returns it */
 const impact = (services: (KubernetesImpact | LLMImpact)[]): AssetEvaluation => ({

@@ -7,6 +7,7 @@ import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.source.data.KubernetesData;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
  * Which windows a run folds, and which it leaves alone: the one still being collected, and the one
@@ -187,7 +189,7 @@ class MetricCompactorTest
         LLMMetricEntity row = new LLMMetricEntity();
         row.instantMs = instantMs;
         row.assign(new AssetIdentity("p-llm", "env", "tech.illuin.wombat-module.llm-prometheus"));
-        row.data = new LLMData("m", LLMProvider.mistralai, "m", FRANCE, tokens, requests);
+        row.data = new LLMData("m", LLMProvider.mistralai, "m", FRANCE, TokenUsage.of(OUTPUT, tokens), requests);
         row.outputTokens = tokens;
         row.requestCount = requests;
         return row;
@@ -196,7 +198,7 @@ class MetricCompactorTest
     private long servedTokens()
     {
         return llmRepository.serviceActivitiesPerBucket(range(0L, HOUR_MS, HOUR_MS), "p-llm").getOrDefault(0L, Map.of()).values().stream()
-            .mapToLong(LLMServiceActivity::outputTokenCount)
+            .mapToLong(activity -> activity.tokens().by(OUTPUT).orElseThrow())
             .sum();
     }
 

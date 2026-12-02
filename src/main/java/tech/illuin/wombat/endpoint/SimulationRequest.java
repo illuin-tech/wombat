@@ -11,6 +11,8 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedAsset;
@@ -75,7 +77,7 @@ public record SimulationRequest(
                     profile.provider(),
                     profile.model(),
                     profile.location(),
-                    this.outputTokenPerRequest * this.requestCount,
+                    TokenUsage.of(TokenKind.OUTPUT, this.outputTokenPerRequest * this.requestCount),
                     this.requestCount
                 );
                 return new LLMActivityData(

@@ -12,6 +12,8 @@ defineProps<{activity: ServiceActivity}>()
       <div v-if="activity.model" class="param-item"><span class="param-key">Model</span><span class="param-val">{{ activity.model }}</span></div>
       <div v-if="activity.provider" class="param-item"><span class="param-key">Provider</span><span class="param-val">{{ activity.provider }}</span></div>
       <div v-if="activity.location" class="param-item"><span class="param-key">Location</span><span class="param-val">{{ activity.location }}</span></div>
+      <div v-if="activity.inputTokenCount !== null" class="param-item"><span class="param-key">Input tokens</span><span class="param-val">{{ asDecimal(activity.inputTokenCount) }}</span></div>
+      <div v-if="activity.cachedInputTokenCount !== null" class="param-item"><span class="param-key">Cached input tokens</span><span class="param-val">{{ asDecimal(activity.cachedInputTokenCount) }}</span></div>
       <div class="param-item"><span class="param-key">Output tokens</span><span class="param-val">{{ asDecimal(activity.outputTokenCount) }}</span></div>
       <div class="param-item"><span class="param-key">Output tokens / day</span><span class="param-val">{{ asDecimal(activity.outputTokensPerDay) }}</span></div>
       <div class="param-item"><span class="param-key">Requests</span><span class="param-val">{{ asDecimal(activity.requestCount) }}</span></div>

@@ -16,6 +16,8 @@ defineProps<{panel: LLMPanel}>()
   <div class="params-inline">
     <div v-if="panel.provider" class="param-item"><span class="param-key">Provider</span><span class="param-val">{{ panel.provider }}</span></div>
     <div v-if="panel.location" class="param-item"><span class="param-key">Location</span><span class="param-val">{{ panel.location }}</span></div>
+    <div v-if="panel.inputTokenCount !== null" class="param-item"><span class="param-key">Input tokens total</span><span class="param-val">{{ asDecimal(panel.inputTokenCount) }}</span></div>
+    <div v-if="panel.cachedInputTokenCount !== null" class="param-item"><span class="param-key">Cached input tokens total</span><span class="param-val">{{ asDecimal(panel.cachedInputTokenCount) }}</span></div>
     <div class="param-item"><span class="param-key">Output tokens total</span><span class="param-val">{{ asDecimal(panel.outputTokenCount) }}</span></div>
     <div v-if="panel.regime === 'MODELED' && panel.requestPerYear > 0" class="param-item"><span class="param-key">Estimated requests / year</span><span class="param-val">{{ asDecimal(panel.requestPerYear) }}</span></div>
   </div>

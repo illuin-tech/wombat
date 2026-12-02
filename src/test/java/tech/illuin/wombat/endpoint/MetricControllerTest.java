@@ -51,8 +51,8 @@ class MetricControllerTest
     {
         given().contentType(ContentType.JSON).body("""
             [
-              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}},
-              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 20, "requests": 1}}
+              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}},
+              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 20}, "requests": 1}}
             ]
             """)
             .when().post("/api/workers/east/metrics")
@@ -72,8 +72,8 @@ class MetricControllerTest
     {
         given().contentType(ContentType.JSON).body("""
             [
-              {"asset": {"id": "a", "environmentId": "e", "name": "A", "type": "unknown.type"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}},
-              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}}
+              {"asset": {"id": "a", "environmentId": "e", "name": "A", "type": "unknown.type"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}},
+              {"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}
             ]
             """)
             .when().post("/api/workers/east/metrics")
@@ -94,7 +94,7 @@ class MetricControllerTest
     void push_rejectsAMissingWindow()
     {
         given().contentType(ContentType.JSON).body("""
-            [{"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}}]
+            [{"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}]
             """)
             .when().post("/api/workers/east/metrics")
             .then().statusCode(400);
@@ -104,7 +104,7 @@ class MetricControllerTest
     void push_rejectsAWindowEndingBeforeItStarts()
     {
         given().contentType(ContentType.JSON).body("""
-            [{"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:20:00Z", "end": "2023-11-14T22:15:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}}]
+            [{"asset": {"id": "pushed-llm", "environmentId": "remote", "name": "Pushed LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:20:00Z", "end": "2023-11-14T22:15:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}]
             """)
             .when().post("/api/workers/east/metrics")
             .then().statusCode(400);
@@ -124,7 +124,7 @@ class MetricControllerTest
     void push_rejectsAMissingAsset()
     {
         given().contentType(ContentType.JSON).body("""
-            [{"window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "outputTokens": 10, "requests": 1}}]
+            [{"window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}]
             """)
             .when().post("/api/workers/east/metrics")
             .then().statusCode(400);

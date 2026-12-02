@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
@@ -27,6 +28,7 @@ import tech.illuin.wombat.persistence.backend.api.store.MetricStore;
 import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
  * Covers what a persisted row means: the instant it is stamped with, the window length it stands
@@ -126,7 +129,7 @@ class WombatStepMeterRegistryTest
 
         this.closeWindow();
 
-        assertEquals(200L, this.captureLLMRow().data().outputTokens());
+        assertEquals(200L, this.captureLLMRow().data().tokens().by(OUTPUT).orElseThrow());
     }
 
     /** Each sample carries the requests it covers, so the window holds their total. */
@@ -264,7 +267,7 @@ class WombatStepMeterRegistryTest
 
     private void recordTokens(double tokens)
     {
-        this.summary(METRIC_LLM_OUTPUT_TOKENS, llmTags()).record(tokens);
+        this.summary(METRIC_LLM_TOKENS, tokenTags(OUTPUT)).record(tokens);
     }
 
     private void recordRequests(double requests)
@@ -302,6 +305,13 @@ class WombatStepMeterRegistryTest
             Tag.of(TAG_LLM_MODEL, "mistral-large-latest"),
             Tag.of(TAG_LLM_LOCATION, "FRA")
         );
+    }
+
+    private static List<Tag> tokenTags(TokenKind kind)
+    {
+        List<Tag> tags = new ArrayList<>(llmTags());
+        tags.add(Tag.of(TAG_LLM_TOKEN_KIND, kind.name()));
+        return tags;
     }
 
     /** Disabled so the registry never schedules a publish of its own: every test drains it by hand. */

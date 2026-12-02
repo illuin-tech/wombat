@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.jsontype.NamedType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
@@ -20,8 +21,9 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
@@ -66,7 +68,7 @@ class AssetInfoTest
     @Test
     void exposesKubernetesConnectionProfileAndTimestamps() throws Exception
     {
-        KubernetesAPICloudProfile profile = new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, Lifetime.ofYears(5));
+        KubernetesAPICloudProfile profile = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5));
         AssetEntity entity = stamp(AssetEntity.from("env", new KubernetesAPIAsset(
             AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
             new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO, profile
@@ -105,7 +107,7 @@ class AssetInfoTest
     @Test
     void exposesPrometheusUrlAndUsernameButNeverACredential() throws Exception
     {
-        LLMPrometheusProfile profile = new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE,
+        LLMPrometheusProfile profile = new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE,
             new LLMPrometheusProfile.DynamicProfile("q"));
         AssetEntity entity = stamp(AssetEntity.from("env", new LLMPrometheusAsset(
             AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE),
@@ -133,7 +135,7 @@ class AssetInfoTest
     void exposesStaticProfileWithoutConnectionFields() throws Exception
     {
         LLMStaticProfile profile = new LLMStaticProfile(
-            LLMProvider.mistralai, "m", FRANCE, 1000, 500,
+            ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500,
             List.of(new ConstantScenario())
         );
         AssetEntity entity = stamp(AssetEntity.from("env", new LLMStaticAsset(
@@ -224,7 +226,7 @@ class AssetInfoTest
     {
         LLMStaticAsset asset = new LLMStaticAsset(
             AssetIdentity.of("east.s", "env", LLMStaticModule.TYPE),
-            new LLMStaticProfile(LLMProvider.mistralai, "m", FRANCE, 1000, 500, List.of(new ConstantScenario()))
+            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
         );
         AssetEntity declared = stamp(AssetEntity.from("env", asset));
         declared.owner = "east";

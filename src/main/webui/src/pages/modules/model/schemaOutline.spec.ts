@@ -91,6 +91,27 @@ describe('schemaOutline', () => {
     expect(provider.values).toEqual([{ value: 'anthropic' }, { value: 'mistralai' }])
   })
 
+  it('names a term after what it names, and tells its suggestions apart from the allowed values', () => {
+    const [provider, models] = schemaOutline({
+      type: 'object',
+      properties: {
+        provider: { type: 'string', format: 'model-provider-id', examples: ['ecologits:anthropic', 'ecologits:openai'] },
+        models: { type: 'array', items: { type: 'string', format: 'model-id' } },
+      },
+    })
+    expect(provider).toMatchObject({ type: 'model provider', values: [], suggestions: [{ value: 'ecologits:anthropic' }, { value: 'ecologits:openai' }] })
+    expect(models).toMatchObject({ type: 'list of models', suggestions: [] })
+    const [serverProvider, instanceType] = schemaOutline({
+      type: 'object',
+      properties: {
+        provider: { type: 'string', format: 'server-provider-id', examples: ['boavizta:aws'] },
+        instanceType: { type: 'string', format: 'cloud-instance-id' },
+      },
+    })
+    expect(serverProvider).toMatchObject({ type: 'infrastructure provider', suggestions: [{ value: 'boavizta:aws' }] })
+    expect(instanceType).toMatchObject({ type: 'instance type', suggestions: [] })
+  })
+
   it('tells bounds, and formats non-string defaults', () => {
     expect(find(find(outline, 'profile').properties, 'outputTokensPerRequest')).toMatchObject({ type: 'integer', defaultValue: '500', constraints: ['> 0'] })
   })

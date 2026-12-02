@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Referential;
 
 import java.util.Collections;
 import java.util.Comparator;
@@ -24,6 +25,8 @@ import java.util.Set;
  * @param ordering    the place of the module in the order of the modules, from 1, which the next core deployed follows:
  *                    the family modules of a family are tried in that order; null for a module not placed yet
  * @param provides    empty when this instance does not detect the module
+ * @param referential the vocabulary the module declares, with the terms of it it knows; null when it declares none, or
+ *                    this instance does not detect the module
  * @param description what the module is for, in Markdown; null when it has none, or this instance does not detect it
  */
 public record ModuleMetadata(
@@ -34,6 +37,7 @@ public record ModuleMetadata(
     Source source,
     Integer ordering,
     Set<Feature> provides,
+    Referential referential,
     String description
 ) {
     /**
@@ -47,7 +51,8 @@ public record ModuleMetadata(
      */
     public static ModuleMetadata core(WombatModule module, boolean enabled, Integer ordering)
     {
-        return new ModuleMetadata(module.type(), module.assetClass().orElse(null), enabled, false, Source.core, ordering, Feature.of(module), module.description().orElse(null));
+        return new ModuleMetadata(module.type(), module.assetClass().orElse(null), enabled, false, Source.core, ordering, Feature.of(module), module.referential().orElse(null), module.description().orElse(null));
+
     }
 
     /**
@@ -110,7 +115,8 @@ public record ModuleMetadata(
 
     /**
      * What a module provides for its assets, or those of its family: sampling them, or resolving their activity,
-     * the profile they are evaluated with, their impacts or cost. Two family modules of a family only compete for what they both provide.
+     * the profile they are evaluated with, their impacts or cost; or the vocabulary its names come from. Two family
+     * modules of a family only compete for what they both provide.
      */
     public enum Feature
     {
@@ -119,6 +125,7 @@ public record ModuleMetadata(
         profile,
         impact,
         cost,
+        referential,
         ;
 
         public static Set<Feature> of(WombatModule module)
@@ -134,7 +141,17 @@ public record ModuleMetadata(
                 features.add(impact);
             if (module.costResolver().isPresent())
                 features.add(cost);
+            if (module.referential().isPresent())
+                features.add(referential);
             return Collections.unmodifiableSet(features);
+        }
+
+        /**
+         * @return whether the family modules providing it are tried in order; a vocabulary is declared by one module only
+         */
+        public boolean ordered()
+        {
+            return this != referential;
         }
     }
 }

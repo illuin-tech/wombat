@@ -14,9 +14,15 @@ import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidatio
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
 
 import java.time.ZoneId;
@@ -26,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 import static com.github.victools.jsonschema.generator.OptionPreset.PLAIN_JSON;
@@ -40,6 +47,20 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     /** Format of the string properties naming a secret, see {@link SecretKey} */
     public static final String SECRET_KEY_FORMAT = "secret-key";
     public static final String SECRET_KEY_PATTERN = "^[A-Za-z0-9_-]+$";
+    /** Format of the string properties naming a model provider, see {@link ModelProviderId} */
+    public static final String MODEL_PROVIDER_ID_FORMAT = "model-provider-id";
+    /** Format of the string properties naming a model, see {@link ModelId} */
+    public static final String MODEL_ID_FORMAT = "model-id";
+    /** Format of the string properties naming an infrastructure provider, see {@link ServerProviderId} */
+    public static final String SERVER_PROVIDER_ID_FORMAT = "server-provider-id";
+    /** Format of the string properties naming a cloud instance type, see {@link CloudInstanceId} */
+    public static final String CLOUD_INSTANCE_ID_FORMAT = "cloud-instance-id";
+    private static final Map<Class<?>, String> TERM_FORMATS = Map.of(
+        ModelProviderId.class, MODEL_PROVIDER_ID_FORMAT,
+        ModelId.class, MODEL_ID_FORMAT,
+        ServerProviderId.class, SERVER_PROVIDER_ID_FORMAT,
+        CloudInstanceId.class, CLOUD_INSTANCE_ID_FORMAT
+    );
     private static final String LIFETIME_PATTERN = "^\\d+\\s*[dmyhDMYH]?$";
     private static final String PERIOD_PATTERN = "^\\d+\\s*[smhSMH]$";
     private static final Set<String> IDENTITY_PROPERTIES = Set.of("id", "environmentId", "type");
@@ -50,10 +71,13 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     private final SchemaGenerator schemaGenerator;
     private final Map<ModuleType, JsonNode> cache;
 
-    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper)
+    /**
+     * @param referentials the referentials of the modules, whose terms are suggested for the properties of their type
+     */
+    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper, List<Referential> referentials)
     {
         this.moduleRegistry = moduleRegistry;
-        this.schemaGenerator = createGenerator(objectMapper);
+        this.schemaGenerator = createGenerator(objectMapper, suggestions(referentials));
         this.cache = new ConcurrentHashMap<>();
     }
 
@@ -69,7 +93,7 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
         return Optional.ofNullable(node);
     }
 
-    private static SchemaGenerator createGenerator(ObjectMapper objectMapper)
+    private static SchemaGenerator createGenerator(ObjectMapper objectMapper, Map<Class<?>, List<String>> suggestions)
     {
         SchemaGeneratorConfigBuilder configBuilder = new SchemaGeneratorConfigBuilder(DRAFT_2020_12, PLAIN_JSON)
             .withObjectMapper(objectMapper)
@@ -85,7 +109,7 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
             .with(Option.FLATTENED_ENUMS)
         ;
         configBuilder.forTypesInGeneral()
-            .withCustomDefinitionProvider(DefaultSchemaRegistry::stringDefinition)
+            .withCustomDefinitionProvider((javaType, context) -> stringDefinition(javaType, context, suggestions))
             /* Properties keep the order their record declares them in, which forms follow, rather than an alphabetical one */
             .withPropertySorter(PropertySortUtils.SORT_PROPERTIES_FIELDS_BEFORE_METHODS);
         configBuilder.forFields().withDefaultResolver(field -> resolveDefault(field, objectMapper));
@@ -96,7 +120,7 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
      * Types serialized as a plain string through {@code @JsonValue}, or by the JSR-310 module, would otherwise be
      * described by their Java fields.
      */
-    private static CustomDefinition stringDefinition(ResolvedType javaType, SchemaGenerationContext context)
+    private static CustomDefinition stringDefinition(ResolvedType javaType, SchemaGenerationContext context, Map<Class<?>, List<String>> suggestions)
     {
         Class<?> type = javaType.getErasedType();
         ObjectNode node = context.getGeneratorConfig().createObjectNode().put("type", "string");
@@ -120,10 +144,31 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
                 .put("title", country.displayName())
             );
         }
+        else if (TERM_FORMATS.containsKey(type))
+        {
+            /* Any term is accepted: the known ones are only suggested */
+            node.put("format", TERM_FORMATS.get(type)).put("minLength", 1);
+            List<String> examples = suggestions.getOrDefault(type, List.of());
+            if (!examples.isEmpty())
+            {
+                ArrayNode array = node.putArray("examples");
+                examples.forEach(array::add);
+            }
+        }
         else if (!ZoneId.class.isAssignableFrom(type))
             return null;
 
         return new CustomDefinition(node, CustomDefinition.DefinitionType.INLINE, CustomDefinition.AttributeInclusion.YES);
+    }
+
+    /**
+     * @return the terms of the referentials as written, per type of term
+     */
+    private static Map<Class<?>, List<String>> suggestions(List<Referential> referentials)
+    {
+        return referentials.stream()
+            .flatMap(referential -> referential.terms().stream())
+            .collect(Collectors.groupingBy(Object::getClass, Collectors.mapping(Term::value, Collectors.toList())));
     }
 
     /**

@@ -334,7 +334,8 @@ class CoreDeploymentServiceTest
             public List<ModuleMetadata> listModules()
             {
                 return super.listModules().stream()
-                    .map(found -> new ModuleMetadata(found.type(), found.assetClass(), found.enabled(), found.missing(), source, found.ordering(), found.provides(), found.description()))
+                    .map(found -> new ModuleMetadata(found.type(), found.assetClass(), found.enabled(), found.missing(), source, found.ordering(), found.provides(), found.referential(), found.description()))
+
                     .toList();
             }
         };

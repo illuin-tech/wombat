@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentFactory;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetEvaluator;
@@ -51,7 +52,7 @@ public class WombatCoreConfig
     ) {
         return new CoreDeploymentFactory(
             contextProvider,
-            new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), settings.read()),
+            new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), TermResolver.DIRECT, settings.read()),
             persister,
             modules,
             wombat.evaluator().cache()

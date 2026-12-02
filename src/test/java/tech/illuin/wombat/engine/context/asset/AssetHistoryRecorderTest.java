@@ -3,7 +3,8 @@ package tech.illuin.wombat.engine.context.asset;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
@@ -29,7 +30,7 @@ class AssetHistoryRecorderTest
         AssetConfigHistoryRepository repository = mock(AssetConfigHistoryRepository.class);
         AssetEntity entity = AssetEntity.from("e1", new LLMStaticAsset(
             AssetIdentity.of("a1", "e1", LLMStaticModule.TYPE),
-            new LLMStaticProfile(LLMProvider.mistralai, "m", FRANCE, 1000, 500, List.of(new ConstantScenario()))
+            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
         ));
 
         new AssetHistoryRecorder(repository).record(AssetConfigAction.UPDATE, entity);

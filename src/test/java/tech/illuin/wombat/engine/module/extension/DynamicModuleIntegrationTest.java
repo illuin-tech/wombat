@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConverter;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
@@ -108,7 +109,7 @@ class DynamicModuleIntegrationTest
             // 3. WombatCore Registration & Execution
             try (WombatCore core = new WombatCore(
                 () -> new ResolvedContext(List.of(env)),
-                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), List.of()),
+                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
                 (asset, type, metrics) -> {},
                 List.of(dynamicModule)
             ); AssetMonitor monitor = core.createMonitor()) {

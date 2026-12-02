@@ -26,7 +26,7 @@ const anthropic: ModuleInfo = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
   assetClass: 'tech.illuin.LLMAnthropicAsset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
-  ordering: 1, provides: ['source', 'activity'], assetCount: 3,
+  ordering: 1, provides: ['source', 'activity'], referential: null, assetCount: 3,
 }
 
 const deployment: CoreDeploymentStatus = {
@@ -109,6 +109,18 @@ describe('ModulePage', () => {
     await render(READER, { ...anthropic, source: null, assetClass: null, provides: [] })
     expect(wrapper.find('.module-provides').exists()).toBe(false)
     expect(wrapper.find('.module-facts').text()).toMatch(/Provides\s*Unknown/)
+  })
+
+  it('shows the vocabulary a module declares, without its terms', async () => {
+    await render(READER, { ...anthropic, provides: ['activity', 'referential'], referential: { vocabulary: 'ecologits', terms: ['ecologits:anthropic', 'ecologits:openai'] } })
+    expect(wrapper.find('.module-feature.referential').text()).toBe('Referential')
+    const facts = wrapper.find('.module-facts')
+    expect(facts.text()).toMatch(/Vocabulary\s*ecologits/)
+    expect(facts.text()).not.toContain('ecologits:anthropic')
+
+    wrapper.unmount()
+    await render(READER)
+    expect(wrapper.find('.module-facts').text()).not.toContain('Vocabulary')
   })
 
   it('shows the toggle to managers only', async () => {

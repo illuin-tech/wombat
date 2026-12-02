@@ -1,6 +1,7 @@
 package tech.illuin.wombat.engine.context.asset.persistence;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -9,8 +10,9 @@ import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
@@ -42,7 +44,7 @@ class AssetConverterTest
         KubernetesAPIAsset asset = new KubernetesAPIAsset(
             AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
             new SecretKey("kubeconfig"), Set.of("ns"), Optional.of("ctx"), Optional.of(Duration.ofSeconds(5)), Period.ofSeconds(3),
-            new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, Lifetime.ofYears(5))
+            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
         );
 
         assertEquals(asset, this.roundTrip(asset));
@@ -53,7 +55,7 @@ class AssetConverterTest
     {
         LLMStaticAsset asset = new LLMStaticAsset(
             AssetIdentity.of("s", "env", LLMStaticModule.TYPE),
-            new LLMStaticProfile(LLMProvider.mistralai, "m", FRANCE, 1000, 500, List.of(
+            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(
                 new ConstantScenario()
             ))
         );
@@ -66,7 +68,7 @@ class AssetConverterTest
         LLMPrometheusAsset asset = new LLMPrometheusAsset(
             AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE),
             "http://prometheus", "http://proxy:8080", "user", SecretKey.of("PROM_PASSWORD"), Period.ofSeconds(7),
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
         assertEquals(asset, this.roundTrip(asset));
     }
@@ -76,7 +78,7 @@ class AssetConverterTest
     {
         LLMStaticAsset asset = new LLMStaticAsset(
             AssetIdentity.of("s", "env", LLMStaticModule.TYPE),
-            new LLMStaticProfile(LLMProvider.mistralai, "m", FRANCE, 1000, 500, List.of(
+            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(
                 new ConstantScenario()
             ))
         );

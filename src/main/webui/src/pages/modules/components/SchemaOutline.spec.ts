@@ -4,7 +4,7 @@ import type { OutlineProperty } from '@/pages/modules/model/schemaOutline'
 import SchemaOutline from './SchemaOutline.vue'
 
 function property(name: string, overrides: Partial<OutlineProperty> = {}): OutlineProperty {
-  return { name, label: name, type: 'string', required: false, constraints: [], values: [], properties: [], variants: [], ...overrides }
+  return { name, label: name, type: 'string', required: false, constraints: [], values: [], suggestions: [], properties: [], variants: [], ...overrides }
 }
 
 describe('SchemaOutline', () => {
@@ -51,5 +51,14 @@ describe('SchemaOutline', () => {
     const variant = outline.find('.schema-variant')
     expect(variant.findAll('.schema-label').map(label => label.text())).toEqual(['Constant', 'load'])
     expect(variant.find('summary .tech-name').text()).toBe('type: constant')
+  })
+
+  it('shows the suggested values of a term', () => {
+    const outline = mount(SchemaOutline, {
+      props: { properties: [property('provider', { type: 'model provider', suggestions: [{ value: 'ecologits:anthropic' }, { value: 'ecologits:openai' }] })] },
+    })
+
+    expect(outline.find('.schema-values').text()).toContain('For example:')
+    expect(outline.findAll('.schema-values .tech-name').map(value => value.text())).toEqual(['ecologits:anthropic', 'ecologits:openai'])
   })
 })

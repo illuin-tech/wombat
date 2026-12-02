@@ -6,7 +6,7 @@ function module(localName: string, family: ModuleInfo['type']['family'], overrid
   return {
     kind: 'asset',
     type: { namespace: 'tech.illuin', localName, name: `tech.illuin.${localName}`, regime: 'MEASURED', family },
-    assetClass: 'Asset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core', ordering: null, provides: [], assetCount: 0,
+    assetClass: 'Asset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core', ordering: null, provides: [], referential: null, assetCount: 0,
     ...overrides,
   }
 }

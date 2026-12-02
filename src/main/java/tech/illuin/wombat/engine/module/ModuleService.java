@@ -264,6 +264,8 @@ public class ModuleService
                 continue;
             for (Feature feature : module.provides())
             {
+                if (!feature.ordered())
+                    continue;
                 providers.computeIfAbsent(module.type().family(), family -> new EnumMap<>(Feature.class))
                     .computeIfAbsent(feature, provided -> new ArrayList<>())
                     .add(module.type().name());
@@ -304,8 +306,10 @@ public class ModuleService
             module.source(),
             module.ordering(),
             module.provides(),
+            module.referential(),
             counts.getOrDefault(module.type().name(), 0L),
             module.description()
+
         );
     }
 }

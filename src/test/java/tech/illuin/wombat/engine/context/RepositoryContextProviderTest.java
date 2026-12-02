@@ -1,6 +1,7 @@
 package tech.illuin.wombat.engine.context;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
@@ -9,7 +10,7 @@ import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepo
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.WombatContext;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
@@ -38,7 +39,7 @@ class RepositoryContextProviderTest
 
         LLMStaticAsset validAsset = new LLMStaticAsset(
             AssetIdentity.of("valid-1", "env-1", LLMStaticModule.TYPE),
-            new LLMStaticProfile(LLMProvider.mistralai, "mistral-tiny", FRANCE, 200, 100, List.of(
+            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-tiny"), FRANCE, 200, 100, List.of(
                 new ConstantScenario()
             ))
         );

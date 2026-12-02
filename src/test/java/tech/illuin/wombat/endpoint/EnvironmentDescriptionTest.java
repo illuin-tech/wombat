@@ -2,6 +2,7 @@ package tech.illuin.wombat.endpoint;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -9,8 +10,9 @@ import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.core.asset.Environment;
@@ -35,11 +37,11 @@ class EnvironmentDescriptionTest
             new KubernetesAPIAsset(
                 AssetIdentity.of("cluster-1", "Production", KubernetesAPIModule.TYPE),
                 new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO,
-                new KubernetesAPICloudProfile(ServerProvider.aws, "c5.large", FRANCE, Lifetime.ofYears(5))
+                new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
             ),
             new LLMStaticAsset(
                 AssetIdentity.of("llm-1", "Production", LLMStaticModule.TYPE),
-                new LLMStaticProfile(LLMProvider.mistralai, "mistral-large-latest", FRANCE, 1000, 500, List.of(
+                new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, 1000, 500, List.of(
                     new ConstantScenario()
                 ))
             )

@@ -15,6 +15,7 @@ export const FEATURE_LABELS: Record<ModuleFeature, string> = {
   profile: 'Profile',
   impact: 'Impact',
   cost: 'Cost',
+  referential: 'Referential',
 }
 
 /** What each kind of component does, as its pill explains it on hover. */
@@ -24,6 +25,7 @@ export const FEATURE_HINTS: Record<ModuleFeature, string> = {
   profile: 'Infers the profile the assets are evaluated with, e.g. the hardware of the servers they run on, when their declared profile asks for it.',
   impact: 'Estimates the environmental impacts of that activity, e.g. greenhouse gas emissions, primary energy and the depletion of resources.',
   cost: 'Estimates the cost of that activity.',
+  referential: 'Declares the vocabulary its names come from, e.g. the model ids of an API, with the terms of it it knows, which forms suggest.',
 }
 
 export const SOURCE_HINTS: Record<ModuleSource, string> = {

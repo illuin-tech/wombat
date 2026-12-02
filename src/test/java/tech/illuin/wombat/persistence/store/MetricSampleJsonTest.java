@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;import tech.illuin.wombat.persistence.backend.api.store.MetricSample;
@@ -28,7 +29,7 @@ class MetricSampleJsonTest
     private static final long WINDOW_MS = 300_000L;
 
     private static final KubernetesData KUBERNETES = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 2048.0);
-    private static final LLMData LLM = new LLMData("chat", LLMProvider.mistralai, "mistral-large-latest", Country.ofCode("FRA").orElseThrow(), TokenUsage.of(OUTPUT, 120L), 1L);
+    private static final LLMData LLM = new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.ofCode("FRA").orElseThrow(), TokenUsage.of(OUTPUT, 120L), 1L);
 
     @Test
     void metricData_isTaggedWithItsFamily()

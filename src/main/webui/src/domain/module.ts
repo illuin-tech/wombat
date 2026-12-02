@@ -37,8 +37,14 @@ export function assetTypesByName(modules: ModuleMetadata[]): Map<string, AssetTy
 
 export type ModuleSource = 'core' | 'extension'
 
-/** What a module provides for its assets, or those of its family: two family modules only compete for what both provide. */
-export type ModuleFeature = 'source' | 'activity' | 'profile' | 'impact' | 'cost'
+/** What a module provides for its assets, or those of its family, or the vocabulary its names come from: two family modules only compete for what both provide. */
+export type ModuleFeature = 'source' | 'activity' | 'profile' | 'impact' | 'cost' | 'referential'
+
+/** The vocabulary a module declares, with the terms of it the module knows, as written (`ecologits:anthropic`). */
+export interface ModuleReferential {
+  vocabulary: string
+  terms: string[]
+}
 
 /** A module as Settings > Modules shows it: its registry state, and whether the running core holds it. */
 export type ModuleInfo = ModuleMetadata & {
@@ -53,6 +59,8 @@ export type ModuleInfo = ModuleMetadata & {
   ordering: number | null
   /** Empty when the serving instance does not detect the module. */
   provides: ModuleFeature[]
+  /** Null when it declares no vocabulary, or the serving instance does not detect it. */
+  referential: ModuleReferential | null
   assetCount: number
 }
 

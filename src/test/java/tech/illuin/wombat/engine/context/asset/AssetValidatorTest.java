@@ -2,7 +2,8 @@ package tech.illuin.wombat.engine.context.asset;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.module.registry.InMemoryModuleRegistry;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistries;
@@ -23,7 +24,7 @@ class AssetValidatorTest
 {
     private static final LLMStaticAsset ASSET = new LLMStaticAsset(
         AssetIdentity.of("a1", "e1", LLMStaticModule.TYPE),
-        new LLMStaticProfile(LLMProvider.mistralai, "m", FRANCE, 1000, 500, List.of(new ConstantScenario()))
+        new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
     );
 
     @Test

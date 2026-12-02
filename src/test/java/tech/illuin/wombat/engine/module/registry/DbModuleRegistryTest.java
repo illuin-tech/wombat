@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
 import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule;
 import tech.illuin.wombat.engine.module.persistence.CoreInstanceEntity;
@@ -280,7 +281,9 @@ class DbModuleRegistryTest
 
         assertEquals(1, modules.get(K8S).ordering());
         assertEquals(3, modules.get(BOAVIZTA).ordering());
-        assertEquals(Set.of(Feature.impact), modules.get(BOAVIZTA).provides());
+        assertEquals(Set.of(Feature.impact, Feature.referential), modules.get(BOAVIZTA).provides());
+        assertEquals(Vocabulary.of("boavizta"), modules.get(BOAVIZTA).referential().vocabulary());
+        assertNull(modules.get(METRICS).referential());
         assertEquals(Set.of(Feature.activity), modules.get(METRICS).provides());
         assertEquals(4, modules.get(REMOVED_ESTIMATOR.name()).ordering());
         assertEquals(Set.of(), modules.get(REMOVED_ESTIMATOR.name()).provides(), "not detected here, so unknown");

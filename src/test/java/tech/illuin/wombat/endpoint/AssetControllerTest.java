@@ -160,6 +160,19 @@ class AssetControllerTest
             .body("status.message", startsWith("Invalid properties for asset " + ASSET));
     }
 
+    /** A provider is a term of any vocabulary: one Ecologits does not know is reported at evaluation, not refused */
+    @Test
+    @SuppressWarnings("unchecked")
+    void create_withAProviderOfAnotherVocabulary()
+    {
+        Map<String, Object> properties = properties();
+        Map<String, Object> profile = (Map<String, Object>) properties.get("profile");
+        ((List<Map<String, Object>>) profile.get("models")).getFirst().put("provider", "openrouter:meta-llama");
+
+        given().contentType(ContentType.JSON).body(createBody(ASSET, ENVIRONMENT, properties)).when().post("/api/assets")
+            .then().statusCode(201).body("payload.profile.models[0].provider", is("openrouter:meta-llama"));
+    }
+
     @Test
     void create_unknownEnvironment_returns404()
     {

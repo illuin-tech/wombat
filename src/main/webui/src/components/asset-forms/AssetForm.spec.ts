@@ -432,3 +432,54 @@ describe('secret key control', () => {
     expect(wrapper.find('.af-secret-status').exists()).toBe(false)
   })
 })
+
+describe('term control', () => {
+  const llmStatic = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    properties: {
+      provider: { type: 'string', format: 'model-provider-id', minLength: 1, examples: ['ecologits:anthropic', 'ecologits:openai'] },
+      model: { type: 'string', format: 'model-id', minLength: 1 },
+    },
+    required: ['provider', 'model'],
+  }
+
+  it('suggests the known terms and accepts any other', async () => {
+    const { wrapper, model, validity } = render(llmStatic, { provider: 'anthropic', model: 'claude-sonnet-4-5' })
+    await flushPromises()
+
+    const provider = wrapper.find('input[list]')
+    const suggestions = wrapper.find('datalist')
+    expect(suggestions.attributes('id')).toBe(provider.attributes('list'))
+    expect(suggestions.findAll('option').map(option => option.attributes('value'))).toEqual(['ecologits:anthropic', 'ecologits:openai'])
+
+    await provider.setValue('openrouter:meta-llama')
+    await flushPromises()
+    expect(model.value.provider).toBe('openrouter:meta-llama')
+    expect(validity.value?.valid).toBe(true)
+  })
+
+  it('serves the infrastructure terms too', async () => {
+    const cloud = {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        provider: { type: 'string', format: 'server-provider-id', minLength: 1, examples: ['boavizta:aws'] },
+        instanceType: { type: 'string', format: 'cloud-instance-id', minLength: 1 },
+      },
+    }
+    const { wrapper } = render(cloud, { provider: 'aws', instanceType: 'm5.xlarge' })
+    await flushPromises()
+
+    expect(wrapper.findAll('datalist option').map(option => option.attributes('value'))).toEqual(['boavizta:aws'])
+    expect(wrapper.findAll('input').map(input => (input.element as HTMLInputElement).value)).toEqual(['aws', 'm5.xlarge'])
+  })
+
+  it('offers no suggestions for a term without examples', async () => {
+    const { wrapper } = render(llmStatic, { provider: 'anthropic', model: 'claude-sonnet-4-5' })
+    await flushPromises()
+
+    expect(wrapper.findAll('input[list]')).toHaveLength(1)
+    expect(wrapper.findAll('datalist')).toHaveLength(1)
+  })
+})

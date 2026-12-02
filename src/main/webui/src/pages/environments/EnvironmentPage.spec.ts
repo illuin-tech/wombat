@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { EnvironmentInfo } from '@/domain/environment'
 import type { ModuleMetadata } from '@/domain/module'
 import { createAsset, updateAsset } from '@/services/api/assets'
+import { ApiError } from '@/services/api/client'
 import { createEnvironment, fetchEnvironment, fetchLiveEnvironments, updateEnvironment } from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
 import { checkSecretKey } from '@/services/api/secrets'
@@ -303,6 +304,27 @@ describe('EnvironmentPage', () => {
     expect(new Set(labels).size).toBe(labels.length)
     for (const dialog of dialogs)
       expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.closest('[role="dialog"]')).toBe(dialog)
+  })
+
+  it('shows why the server refused an asset above the form, until dismissed', async () => {
+    const reason = 'Invalid properties for asset claude: profile.scenarios[0] can reach a load above 100% of the server capacity, jitter included'
+    vi.mocked(updateAsset).mockRejectedValue(new ApiError(400, 'The asset was refused: check its properties.', null, reason))
+    await render('/environments/lab', ADMIN)
+
+    await wrapper.find('.asset-card').trigger('click')
+    await flushPromises()
+    const name = document.querySelector<HTMLInputElement>('.asset-editor-fields input[type="text"]')!
+    name.value = 'Claude org'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.asset-editor-save')!.click()
+    await flushPromises()
+
+    const alert = document.querySelector('.asset-editor-footer > .asset-editor-alert[role="alert"]')!
+    expect(alert.textContent).toContain(reason)
+    alert.querySelector<HTMLButtonElement>('.asset-editor-alert-close')!.click()
+    await flushPromises()
+    expect(document.querySelector('.asset-editor-alert')).toBeNull()
   })
 
   it('saves an asset only once it changed', async () => {

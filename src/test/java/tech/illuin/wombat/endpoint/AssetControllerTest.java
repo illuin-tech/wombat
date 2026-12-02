@@ -152,10 +152,12 @@ class AssetControllerTest
 
         Map<String, Object> unknownType = createBody(ASSET, ENVIRONMENT, properties());
         unknownType.put("type", "tech.illuin.unknown");
-        given().contentType(ContentType.JSON).body(unknownType).when().post("/api/assets").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(unknownType).when().post("/api/assets").then().statusCode(400)
+            .body("status.message", startsWith("Unknown asset type tech.illuin.unknown"));
 
         Map<String, Object> invalidProperties = createBody(ASSET, ENVIRONMENT, Map.of("profile", Map.of("models", "not-a-list")));
-        given().contentType(ContentType.JSON).body(invalidProperties).when().post("/api/assets").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(invalidProperties).when().post("/api/assets").then().statusCode(400)
+            .body("status.message", startsWith("Invalid properties for asset " + ASSET));
     }
 
     @Test

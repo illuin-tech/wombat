@@ -90,6 +90,11 @@ const deleting = ref(false)
 const deleteError = ref<string | null>(null)
 
 const readonly = computed(() => !props.canEdit)
+/* Why the asset cannot be saved: the server's reason for refusing it, then what the form itself finds */
+const alerts = computed(() => [
+  saveError.value,
+  showErrors.value && !validity.value.valid ? 'Some properties are missing or invalid.' : null,
+].filter((alert): alert is string => alert !== null))
 const creatableModules = computed(() => {
   /* A disabled module accepts assets, but is not offered for new ones */
   const creatable = props.modules.filter(isAssetModule).filter(candidate => candidate.creatable && candidate.enabled)
@@ -299,10 +304,15 @@ async function remove(): Promise<void> {
           <pre>{{ JSON.stringify(properties, null, 2) }}</pre>
         </div>
 
-        <span v-if="saveError" class="form-error" role="alert">{{ saveError }}</span>
-        <span v-if="showErrors && !validity.valid" class="form-error" role="alert">Some properties are missing or invalid.</span>
-
         <div class="asset-editor-footer">
+          <!-- Above the footer rather than after the form, so that it shows however far the form is scrolled -->
+          <div v-if="alerts.length > 0" class="asset-editor-alert" role="alert">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1L15.5 14H0.5L8 1Z" fill="#ea580c" stroke="#ea580c" stroke-width="1" stroke-linejoin="round"/><path d="M8 5.5V9.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.75" r="0.75" fill="#ffffff"/></svg>
+            <div class="asset-editor-alert-text">
+              <p v-for="alert in alerts" :key="alert">{{ alert }}</p>
+            </div>
+            <button v-if="saveError" class="asset-editor-alert-close" type="button" aria-label="Dismiss" title="Dismiss" @click="saveError = null">✕</button>
+          </div>
           <TimestampInfo v-if="asset" :created-at="asset.createdAt" :updated-at="asset.updatedAt" />
           <span class="asset-editor-actions">
             <button v-if="asset && !readonly" class="btn-danger" type="button" @click="confirmingDelete = true">Delete</button>

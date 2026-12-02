@@ -198,6 +198,14 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 .asset-editor-raw pre { font-family: monospace; font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; overflow-x: auto; }
 .asset-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 14px; position: sticky; bottom: -22px; background: var(--surface); padding-bottom: 4px; }
 .asset-editor-actions { display: flex; gap: 10px; margin-left: auto; }
+/* Floats over the form, just above the sticky footer: the tone of .module-pending-banner, in the orange of errors,
+   over the surface so that the form does not show through the soft tint */
+.asset-editor-alert { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; background: linear-gradient(var(--accent-orange-soft), var(--accent-orange-soft)), var(--surface); border: 1px solid var(--accent-orange); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); color: var(--text); font-size: 13px; line-height: 1.5; }
+.asset-editor-alert > svg { flex: none; margin-top: 2px; }
+.asset-editor-alert-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.asset-editor-alert-text p { margin: 0; }
+.asset-editor-alert-close { flex: none; background: transparent; border: none; color: var(--text-muted); font-size: 13px; line-height: 1; cursor: pointer; padding: 3px 6px; border-radius: 6px; transition: color 0.15s, background 0.15s; }
+.asset-editor-alert-close:hover { color: var(--text); background: var(--surface); }
 .asset-type-picker { display: flex; flex-direction: column; gap: 14px; }
 .asset-type-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .asset-type-option { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: inherit; color: inherit; text-align: left; background: var(--surface2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; cursor: pointer; transition: border-color 0.15s; }

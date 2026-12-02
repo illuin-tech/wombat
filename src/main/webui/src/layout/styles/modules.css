@@ -17,7 +17,7 @@
 .module-feature.impact { background: var(--accent-green-soft); color: var(--accent-green); }
 .module-feature.cost { background: var(--accent-yellow-soft); color: var(--accent-yellow); }
 /* Sepia, as old paper and library shelves */
-.module-feature.referential { background: var(--accent-sepia-soft); color: var(--accent-sepia); }
+.module-feature.referential { background: var(--accent-teal-soft); color: var(--accent-teal); }
 
 .module-row-name { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .module-source { font-size: 12px; color: var(--text-muted); }

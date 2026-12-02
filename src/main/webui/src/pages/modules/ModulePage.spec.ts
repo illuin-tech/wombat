@@ -115,6 +115,7 @@ describe('ModulePage', () => {
     await render(READER, { ...anthropic, provides: ['activity', 'referential'], vocabulary: 'ecologits' })
     expect(wrapper.find('.module-feature.referential').text()).toBe('Referential')
     expect(wrapper.find('.module-facts').text()).toMatch(/Vocabulary\s*ecologits/)
+    expect(wrapper.find('.module-facts .vocabulary-tag').text()).toBe('ecologits')
 
     wrapper.unmount()
     await render(READER)

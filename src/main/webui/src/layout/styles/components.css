@@ -119,6 +119,8 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 /* A label with its icon: RegimePill, SourcePill */
 .icon-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 14px; white-space: nowrap; background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border); }
 .icon-pill svg { flex: none; }
+/* A vocabulary, e.g. the one a term belongs to, in the teal of referentials */
+.vocabulary-tag { display: inline-flex; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; white-space: nowrap; background: var(--accent-teal-soft); color: var(--accent-teal); }
 
 /* A status, e.g. active or disabled: muted, unless a tone tells otherwise */
 .status-chip { font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 20px; white-space: nowrap; background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }

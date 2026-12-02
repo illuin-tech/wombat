@@ -25,7 +25,7 @@
         @blur="onBlur"
         @keydown="onKeydown"
       />
-      <span v-if="vocabulary" :id="control.id + '-vocabulary'" class="af-term-tag">{{ vocabulary }}</span>
+      <span v-if="vocabulary" :id="control.id + '-vocabulary'" class="vocabulary-tag af-term-tag">{{ vocabulary }}</span>
       <ul v-show="open" :id="control.id + '-suggestions'" ref="list" class="af-term-suggestions" role="listbox">
         <li
           v-for="(suggestion, index) in suggestions"

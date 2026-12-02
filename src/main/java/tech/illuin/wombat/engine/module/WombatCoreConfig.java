@@ -18,6 +18,7 @@ import tech.illuin.wombat.engine.module.runtime.CoreDeploymentFactory;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetEvaluator;
 import tech.illuin.wombat.engine.module.settings.ModuleSettingsReader;
+import tech.illuin.wombat.engine.term.TermCatalog;
 
 import java.time.Duration;
 import java.util.List;
@@ -39,24 +40,45 @@ public class WombatCoreConfig
      * The services handed to the modules: the secrets they read credentials from, the metric store sourced metrics are
      * read back from, and their own settings, read once here.
      */
-    @ApplicationScoped
-    public CoreDeploymentFactory provideCoreDeploymentFactory(
-        WombatContextProvider contextProvider,
+    @Singleton
+    public WombatServices provideWombatServices(
         SecretResolver secrets,
         KubernetesMetricResolver kubernetesMetrics,
         LLMMetricResolver llmMetrics,
-        ModuleSettingsReader settings,
+        ModuleSettingsReader settings
+    ) {
+        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), TermResolver.DIRECT, settings.read());
+    }
+
+    @ApplicationScoped
+    public CoreDeploymentFactory provideCoreDeploymentFactory(
+        WombatContextProvider contextProvider,
+        WombatServices services,
         WombatMetricPersister persister,
         List<WombatModule> modules,
         WombatProperties wombat
     ) {
         return new CoreDeploymentFactory(
             contextProvider,
-            new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), TermResolver.DIRECT, settings.read()),
+            services,
             persister,
             modules,
             wombat.evaluator().cache()
         );
+    }
+
+    /**
+     * The terms the modules know: listed apart from the running core, since a redeploy would otherwise lose them.
+     */
+    @Singleton
+    public TermCatalog provideTermCatalog(List<WombatModule> modules, WombatServices services)
+    {
+        return TermCatalog.of(modules, services);
+    }
+
+    public void closeTermCatalog(@Disposes TermCatalog catalog)
+    {
+        catalog.close();
     }
 
     @ApplicationScoped

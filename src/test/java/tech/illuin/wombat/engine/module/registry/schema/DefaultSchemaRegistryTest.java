@@ -21,12 +21,12 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.term.TermFormat;
 
 import java.util.List;
 import java.util.Random;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -139,29 +139,19 @@ class DefaultSchemaRegistryTest
         );
     }
 
+    /** Any term is accepted: the form finds the known ones through api/terms, by the property's format */
     @Test
-    void getSchema_suggestsTheTermsOfTheReferentials()
+    void getSchema_describesTermsByTheirFormat()
     {
         JsonNode profile = schemaRegistry.getSchema(module("llm-prometheus").type()).orElseThrow().at("/properties/profile/properties");
-        JsonNode provider = profile.path("provider");
-        JsonNode model = profile.path("model");
-
-        assertEquals(DefaultSchemaRegistry.MODEL_PROVIDER_ID_FORMAT, provider.path("format").asText());
-        assertFalse(provider.has("enum"));
-        assertEquals(
-            List.of("ecologits:anthropic", "ecologits:mistralai", "ecologits:openai", "ecologits:huggingface_hub", "ecologits:cohere", "ecologits:google_genai"),
-            StreamSupport.stream(provider.path("examples").spliterator(), false).map(JsonNode::asText).toList()
-        );
-        assertEquals(DefaultSchemaRegistry.MODEL_ID_FORMAT, model.path("format").asText());
-        assertFalse(model.has("examples"));
+        assertEquals(TermFormat.MODEL_PROVIDER_ID.format(), profile.at("/provider/format").asText());
+        assertEquals(TermFormat.MODEL_ID.format(), profile.at("/model/format").asText());
+        assertFalse(profile.path("provider").has("enum"));
+        assertFalse(profile.path("provider").has("examples"));
 
         JsonNode cloud = schemaRegistry.getSchema(module("kubernetes-static").type()).orElseThrow().at("/properties/profile/properties");
-        assertEquals(DefaultSchemaRegistry.SERVER_PROVIDER_ID_FORMAT, cloud.at("/provider/format").asText());
-        assertEquals(
-            List.of("boavizta:aws", "boavizta:azure", "boavizta:gcp", "boavizta:ovhcloud", "boavizta:scaleway"),
-            StreamSupport.stream(cloud.at("/provider/examples").spliterator(), false).map(JsonNode::asText).toList()
-        );
-        assertEquals(DefaultSchemaRegistry.CLOUD_INSTANCE_ID_FORMAT, cloud.at("/instanceType/format").asText());
+        assertEquals(TermFormat.SERVER_PROVIDER_ID.format(), cloud.at("/provider/format").asText());
+        assertEquals(TermFormat.CLOUD_INSTANCE_ID.format(), cloud.at("/instanceType/format").asText());
     }
 
     /**

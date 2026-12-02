@@ -9,6 +9,8 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.source.AssetMonitor;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
 import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule;
@@ -22,6 +24,7 @@ import tech.illuin.wombat.engine.module.registry.UnknownModuleException;
 import tech.illuin.wombat.engine.module.runtime.CoreDeployment;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentService;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
+import tech.illuin.wombat.engine.term.TermCatalog;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 
@@ -34,6 +37,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,7 +74,7 @@ class ModuleServiceTest
         this.assets = mock(AssetRepository.class);
         this.runtime = mock(CoreRuntime.class);
         this.deployments = mock(CoreDeploymentService.class);
-        this.service = new ModuleService(this.registry, this.assets, this.runtime, this.deployments);
+        this.service = new ModuleService(this.registry, this.assets, this.runtime, this.deployments, new TermCatalog(Map.of(BOAVIZTA, Referential.of(Vocabulary.of("boavizta")))));
         this.latest(K8S, LLM);
 
         when(this.assets.countVisibleByType()).thenReturn(Map.of(K8S, 3L));
@@ -176,6 +180,8 @@ class ModuleServiceTest
 
         assertEquals(2, modules.get(BOAVIZTA).ordering());
         assertEquals(Set.of(Feature.impact, Feature.referential), modules.get(BOAVIZTA).provides());
+        assertEquals(Vocabulary.of("boavizta"), modules.get(BOAVIZTA).vocabulary());
+        assertNull(modules.get(K8S).vocabulary());
     }
 
     @Test
@@ -213,7 +219,7 @@ class ModuleServiceTest
     {
         /* Boavizta is disabled since, the removed module was never deployed, and a missing one moved: none of them counts */
         this.registered(ordered(K8S_MODULE, true, 2), ordered(BOAVIZTA_MODULE, false, 3), missing(REMOVED, 4), ordered(METRICS_MODULE, true, 5),
-            new ModuleMetadata(GONE, null, true, true, null, 1, Set.of(), null, null));
+            new ModuleMetadata(GONE, null, true, true, null, 1, Set.of(), null));
         this.latest(K8S, BOAVIZTA, GONE.name(), METRICS);
         when(this.deployments.liveInstances()).thenReturn(List.of());
         when(this.deployments.pollInterval()).thenReturn(Duration.ofSeconds(30));
@@ -282,7 +288,7 @@ class ModuleServiceTest
     @Test
     void precedence_leavesOutTheModulesThisInstanceDoesNotDetect_whoseComponentsItCannotTell()
     {
-        this.registered(ordered(BOAVIZTA_MODULE, true, 1), new ModuleMetadata(ESTIMATOR, null, true, true, null, 2, Set.of(), null, null));
+        this.registered(ordered(BOAVIZTA_MODULE, true, 1), new ModuleMetadata(ESTIMATOR, null, true, true, null, 2, Set.of(), null));
         this.latest(BOAVIZTA, ESTIMATOR.name());
 
         assertEquals(List.of(BOAVIZTA), this.service.precedence().families().getFirst().features().getFirst().deployed());
@@ -317,7 +323,7 @@ class ModuleServiceTest
     /* A family module from the extension folder, providing the given components */
     private static ModuleMetadata family(FamilyType type, boolean enabled, int ordering, Feature... features)
     {
-        return new ModuleMetadata(type, null, enabled, false, ModuleMetadata.Source.extension, ordering, Set.of(features), null, null);
+        return new ModuleMetadata(type, null, enabled, false, ModuleMetadata.Source.extension, ordering, Set.of(features), null);
     }
 
     private static ModuleMetadata missing(AssetType type)
@@ -327,7 +333,7 @@ class ModuleServiceTest
 
     private static ModuleMetadata missing(AssetType type, Integer ordering)
     {
-        return new ModuleMetadata(type, null, true, true, null, ordering, Set.of(), null, null);
+        return new ModuleMetadata(type, null, true, true, null, ordering, Set.of(), null);
     }
 
     private static Map<String, ModuleInfo> byName(List<ModuleInfo> modules)

@@ -2,7 +2,7 @@ package tech.illuin.wombat.engine.module;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ModuleType;
-import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Feature;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Kind;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Source;
@@ -26,8 +26,8 @@ import java.util.Set;
  * @param ordering    the place of the module in the order of the modules, from 1, which the next core deployed follows:
  *                    the family modules of a family are tried in that order; null for a module not placed yet
  * @param provides    empty when the serving instance does not detect the module
- * @param referential the vocabulary the module declares, with the terms of it it knows; null when it declares none, or
- *                    the serving instance does not detect the module
+ * @param vocabulary  the vocabulary the module declares, see {@code api/terms} for its terms; null when it declares
+ *                    none, or the serving instance does not detect it
  * @param assetCount  the number of assets of this type, soft-deleted ones aside
  * @param description what the module is for, in Markdown; null when it has none, or the serving instance does not
  *                    detect it
@@ -44,8 +44,7 @@ public record ModuleInfo(
     Source source,
     Integer ordering,
     Set<Feature> provides,
-    Referential referential,
+    Vocabulary vocabulary,
     long assetCount,
     String description
-
 ) {}

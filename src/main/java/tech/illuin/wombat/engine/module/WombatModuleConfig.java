@@ -19,7 +19,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAssetProblemHandler;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.engine.module.extension.AppExtensionLoader;
 import tech.illuin.wombat.engine.module.extension.CompositeExtensionLoader;
@@ -33,7 +32,6 @@ import tech.illuin.wombat.engine.module.settings.ModuleSettingsReader;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * CDI wiring for the SDK modules.
@@ -85,13 +83,9 @@ public class WombatModuleConfig
     }
 
     @Produces @Singleton
-    public static AssetSchemaRegistry provideAssetSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper mapper, List<WombatModule> modules)
+    public static AssetSchemaRegistry provideAssetSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper mapper)
     {
-        List<Referential> referentials = modules.stream()
-            .map(WombatModule::referential)
-            .flatMap(Optional::stream)
-            .toList();
-        return new DefaultSchemaRegistry(moduleRegistry, mapper, referentials);
+        return new DefaultSchemaRegistry(moduleRegistry, mapper);
     }
 
     /**

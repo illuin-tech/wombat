@@ -10,5 +10,6 @@ export const AssetForm = defineAsyncComponent({
 export { AssetFormPlaceholder }
 export type { AssetFormValidity } from './validity'
 export { SECRET_CHECKER_KEY, type SecretChecker } from './secretChecker'
+export { TERM_SUGGESTER_KEY, type TermSuggester } from './termSuggester'
 export { isSameProperties, toAssetProperties, type AssetProperties } from './model/properties'
 export { defaultProperties } from './model/schema'

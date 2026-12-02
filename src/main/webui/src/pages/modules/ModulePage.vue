@@ -160,8 +160,8 @@ onMounted(load)
               <template v-else-if="module.source">—</template>
               <template v-else>Unknown</template>
             </dd>
-            <template v-if="module.referential">
-              <dt>Vocabulary</dt><dd><code class="tech-name">{{ module.referential.vocabulary }}</code></dd>
+            <template v-if="module.vocabulary">
+              <dt>Vocabulary</dt><dd><code class="tech-name">{{ module.vocabulary }}</code></dd>
             </template>
             <dt>Source</dt>
             <dd>

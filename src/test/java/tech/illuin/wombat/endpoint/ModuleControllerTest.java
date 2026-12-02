@@ -132,10 +132,9 @@ class ModuleControllerTest
             .then()
             .statusCode(200)
             .body(ecologits + ".provides", hasItem("referential"))
-            .body(ecologits + ".referential.vocabulary", is("ecologits"))
-            .body(ecologits + ".referential.terms", hasItems("ecologits:anthropic", "ecologits:google_genai"))
+            .body(ecologits + ".vocabulary", is("ecologits"))
             .body(metrics + ".provides", not(hasItem("referential")))
-            .body(metrics + ".referential", nullValue());
+            .body(metrics + ".vocabulary", nullValue());
     }
 
     @Test

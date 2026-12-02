@@ -27,7 +27,7 @@ function module(localName: string, overrides: Partial<Omit<ModuleInfo, 'kind' | 
     kind: 'asset',
     type: { namespace: 'tech.illuin', localName, name: `tech.illuin.${localName}`, regime: 'MEASURED', family: 'LLM' },
     assetClass: 'Asset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
-    ordering: null, provides: ['source', 'activity'], referential: null, assetCount: 2,
+    ordering: null, provides: ['source', 'activity'], vocabulary: null, assetCount: 2,
     ...overrides,
   }
 }
@@ -109,7 +109,7 @@ describe('ModulesPage', () => {
       kind: 'family',
       type: { namespace: 'tech.illuin', localName: 'boavizta', name: 'tech.illuin.boavizta', family: 'KUBERNETES_CONTAINER' },
       assetClass: null, enabled: true, creatable: false, description: null, deployed: true, pending: false, missing: false, source: 'core',
-      ordering: null, provides: ['impact'], referential: null, assetCount: 0,
+      ordering: null, provides: ['impact'], vocabulary: null, assetCount: 0,
     }
     vi.mocked(fetchModuleInfos).mockResolvedValue([anthropic, boavizta])
     await render(READER)

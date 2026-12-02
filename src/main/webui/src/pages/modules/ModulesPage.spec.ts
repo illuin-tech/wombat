@@ -100,7 +100,7 @@ describe('ModulesPage', () => {
     expect(rows[0].find('.module-provides').exists()).toBe(false)
 
     await rows[2].findAll('.module-provides .pill-hint')[1].trigger('mouseenter')
-    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what the assets did over a time range')
+    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what an asset did over a time range')
   })
 
 

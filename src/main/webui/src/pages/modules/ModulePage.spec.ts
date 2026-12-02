@@ -99,7 +99,7 @@ describe('ModulePage', () => {
     expect(features.map(feature => feature.classes())).toEqual([['module-feature', 'source'], ['module-feature', 'activity']])
 
     await wrapper.findAll('.module-provides .pill-hint')[1].trigger('mouseenter')
-    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what the assets did over a time range')
+    expect(document.querySelector('.pill-hint-bubble')!.textContent).toContain('Resolves what an asset did over a time range')
 
     wrapper.unmount()
     await render(READER, { ...anthropic, provides: ['source', 'profile'] })

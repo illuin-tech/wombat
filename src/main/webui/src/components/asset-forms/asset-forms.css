@@ -87,4 +87,4 @@
 .af-term-suggestion { display: flex; align-items: baseline; gap: 12px; padding: 6px 12px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
 .af-term-suggestion.active { background: var(--surface2); color: var(--text); }
 .af-term-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.af-term-vocabulary { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--accent-teal); }
+.af-term-vocabulary { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--accent-indigo); }

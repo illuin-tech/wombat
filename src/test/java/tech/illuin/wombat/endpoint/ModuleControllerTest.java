@@ -52,6 +52,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -177,7 +178,8 @@ class ModuleControllerTest
             .then()
             .statusCode(200)
             .body("payload.find { it.type.name == '" + MISSING_ID + "' }.missing", is(true))
-            .body("payload.find { it.type.name == '" + MISSING_ID + "' }.type.family", is("LLM"));
+            .body("payload.find { it.type.name == '" + MISSING_ID + "' }.type.family", is("LLM"))
+            .body("payload.find { it.type.name == '" + MISSING_ID + "' }.description", nullValue());
         given().contentType(ContentType.JSON).body("{\"enabled\": false}")
             .when().put("/api/modules/" + MISSING_ID)
             .then()
@@ -433,6 +435,17 @@ class ModuleControllerTest
             .body("payload.type.name", is(MODULE_ID))
             .body("payload.enabled", is(true))
             .body("payload.creatable", is(false));
+    }
+
+    @Test
+    @TestSecurity(user = "module-reader", roles = "wombat-users", augmentors = PermissionAugmentor.class)
+    void find_servesTheDescriptionOfTheModule()
+    {
+        given()
+            .when().get("/api/modules/" + BOAVIZTA_ID)
+            .then()
+            .statusCode(200)
+            .body("payload.description", is(new BoaviztaModule().description().orElseThrow()));
     }
 
     @Test

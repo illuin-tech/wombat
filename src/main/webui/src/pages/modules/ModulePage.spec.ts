@@ -25,7 +25,7 @@ const MANAGER = ['ui.modules.read', 'ui.modules.manage', 'api.module.manage']
 const anthropic: ModuleInfo = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'tech.illuin.LLMAnthropicAsset', enabled: true, creatable: true, deployed: true, pending: false, missing: false, source: 'core',
+  assetClass: 'tech.illuin.LLMAnthropicAsset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
   ordering: 1, provides: ['source', 'activity'], assetCount: 3,
 }
 
@@ -76,6 +76,19 @@ describe('ModulePage', () => {
     expect(wrapper.find('.page-title').text()).toBe('llm-anthropic')
     expect(wrapper.find('.module-facts').text()).toContain('tech.illuin.LLMAnthropicAsset')
     expect(wrapper.find('.module-core-line').text()).toBe('Running in core a3f9c21 on this instance')
+  })
+
+  it('shows what the module is for after its facts, when it says', async () => {
+    await render(READER, { ...anthropic, description: 'Reads the [usage report](https://docs.anthropic.com).' })
+
+    await vi.waitFor(() => expect(wrapper.find('.module-description a').attributes('href')).toBe('https://docs.anthropic.com'))
+    expect(wrapper.find('.module-facts + .module-description').exists()).toBe(true)
+  })
+
+  it('shows no description for a module without one', async () => {
+    await render(READER)
+
+    expect(wrapper.find('.module-description').exists()).toBe(false)
   })
 
   it('tells what the module provides, or that this instance cannot tell', async () => {

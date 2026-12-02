@@ -304,7 +304,8 @@ public class ModuleService
             module.source(),
             module.ordering(),
             module.provides(),
-            counts.getOrDefault(module.type().name(), 0L)
+            counts.getOrDefault(module.type().name(), 0L),
+            module.description()
         );
     }
 }

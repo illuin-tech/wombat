@@ -16,6 +16,7 @@ import RegimePill from '@/components/RegimePill.vue'
 import SourcePill from '@/components/SourcePill.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
+import MarkdownView from '@/components/MarkdownView.vue'
 import FeaturePill from '@/pages/modules/components/FeaturePill.vue'
 import SchemaOutline from '@/pages/modules/components/SchemaOutline.vue'
 import { FEATURE_HINTS, moduleStates, SOURCE_HINTS, STATE_LABELS } from '@/pages/modules/model/moduleList'
@@ -166,6 +167,7 @@ onMounted(load)
             </dd>
             <dt>Assets</dt><dd>{{ module.assetCount }}</dd>
           </dl>
+          <MarkdownView v-if="module.description" class="module-description" :source="module.description" />
         </div>
 
         <div class="record-head-side module-state-block">

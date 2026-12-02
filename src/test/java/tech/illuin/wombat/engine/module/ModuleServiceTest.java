@@ -213,7 +213,7 @@ class ModuleServiceTest
     {
         /* Boavizta is disabled since, the removed module was never deployed, and a missing one moved: none of them counts */
         this.registered(ordered(K8S_MODULE, true, 2), ordered(BOAVIZTA_MODULE, false, 3), missing(REMOVED, 4), ordered(METRICS_MODULE, true, 5),
-            new ModuleMetadata(GONE, null, true, true, null, 1, Set.of()));
+            new ModuleMetadata(GONE, null, true, true, null, 1, Set.of(), null));
         this.latest(K8S, BOAVIZTA, GONE.name(), METRICS);
         when(this.deployments.liveInstances()).thenReturn(List.of());
         when(this.deployments.pollInterval()).thenReturn(Duration.ofSeconds(30));
@@ -270,7 +270,7 @@ class ModuleServiceTest
     @Test
     void precedence_leavesOutTheModulesThisInstanceDoesNotDetect_whoseComponentsItCannotTell()
     {
-        this.registered(ordered(BOAVIZTA_MODULE, true, 1), new ModuleMetadata(ESTIMATOR, null, true, true, null, 2, Set.of()));
+        this.registered(ordered(BOAVIZTA_MODULE, true, 1), new ModuleMetadata(ESTIMATOR, null, true, true, null, 2, Set.of(), null));
         this.latest(BOAVIZTA, ESTIMATOR.name());
 
         assertEquals(List.of(BOAVIZTA), this.service.precedence().families().getFirst().features().getFirst().deployed());
@@ -305,7 +305,7 @@ class ModuleServiceTest
     /* A family module from the extension folder, providing the given components */
     private static ModuleMetadata family(FamilyType type, boolean enabled, int ordering, Feature... features)
     {
-        return new ModuleMetadata(type, null, enabled, false, ModuleMetadata.Source.extension, ordering, Set.of(features));
+        return new ModuleMetadata(type, null, enabled, false, ModuleMetadata.Source.extension, ordering, Set.of(features), null);
     }
 
     private static ModuleMetadata missing(AssetType type)
@@ -315,7 +315,7 @@ class ModuleServiceTest
 
     private static ModuleMetadata missing(AssetType type, Integer ordering)
     {
-        return new ModuleMetadata(type, null, true, true, null, ordering, Set.of());
+        return new ModuleMetadata(type, null, true, true, null, ordering, Set.of(), null);
     }
 
     private static Map<String, ModuleInfo> byName(List<ModuleInfo> modules)

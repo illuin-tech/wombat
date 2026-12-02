@@ -4,12 +4,12 @@ import { assetTypesByName, isAssetModule, type ModuleMetadata } from './module'
 const prometheus: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-prometheus', name: 'tech.illuin.wombat-module.llm-prometheus', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMPrometheusAsset', enabled: true, creatable: true,
+  assetClass: 'LLMPrometheusAsset', enabled: true, creatable: true, description: null,
 }
 const ecologits: ModuleMetadata = {
   kind: 'family',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'ecologits', name: 'tech.illuin.wombat-module.ecologits', family: 'LLM' },
-  assetClass: null, enabled: true, creatable: false,
+  assetClass: null, enabled: true, creatable: false, description: null,
 }
 
 describe('family modules', () => {

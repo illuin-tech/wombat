@@ -10,6 +10,7 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
@@ -262,7 +263,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findVisible()).thenReturn(List.of(gone, alsoGone));
         when(this.environments.findVisible()).thenReturn(List.of(pushedEnvironment, yamlEnvironment));
 
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")))
+        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(desired("e1", "Env 1")))
             .reconcile("east", Map.of());
 
         assertNotNull(pushedEnvironment.deletedAt);
@@ -372,7 +373,7 @@ class EnvironmentReconcilerTest
     /* A reconciler whose YAML declares nothing, so only the worker's declaration is at play. */
     private EnvironmentReconciler reconciler()
     {
-        return new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(Map.of()));
+        return new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(Map.of()));
     }
 
     private static EnvironmentEntity provisioned(String id, String name)
@@ -406,7 +407,7 @@ class EnvironmentReconcilerTest
 
     private void reconcile(Map<String, Environment> desired)
     {
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired))
+        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(desired))
             .onStart(null);
     }
 

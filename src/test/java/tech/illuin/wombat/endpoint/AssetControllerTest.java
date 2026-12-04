@@ -6,12 +6,24 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.engine.context.asset.InferredProfileCodec;
+import tech.illuin.wombat.engine.context.asset.InferredProfileCodec.Encoded;
+import tech.illuin.wombat.engine.context.asset.InferredProfileCodecTest;
+import tech.illuin.wombat.engine.context.asset.RecordedProfileHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +36,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,7 +52,10 @@ class AssetControllerTest
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
+    @Inject AssetProfileHistoryRepository profileHistory;
     @Inject WombatContextProvider context;
+    @Inject RecordedProfileHistory recordedProfiles;
+    @Inject InferredProfileCodec codec;
 
     @BeforeEach
     void setUp()
@@ -54,7 +70,7 @@ class AssetControllerTest
     @AfterEach
     void clean()
     {
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT), List.of(ASSET));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, this.profileHistory, List.of(ENVIRONMENT), List.of(ASSET));
     }
 
     @Test
@@ -195,6 +211,46 @@ class AssetControllerTest
             .when().put("/api/assets/test-llm")
             .then().statusCode(409);
         given().when().delete("/api/assets/test-llm").then().statusCode(409);
+    }
+
+    @Test
+    void history_opensAPeriodPerProfile_andClosesThemOnDeletion()
+    {
+        this.create(ASSET, ENVIRONMENT).then().statusCode(201);
+        Asset asset = this.context.provide().environments().stream()
+            .flatMap(environment -> environment.assets().stream())
+            .filter(candidate -> candidate.identity().id().equals(ASSET))
+            .findFirst()
+            .orElseThrow();
+        Instant now = Instant.now();
+        TimeRange today = TimeRange.between(now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(1)));
+
+        List<ProfilePeriod> periods = this.recordedProfiles.periods(asset, today);
+        assertEquals(1, periods.size());
+        assertEquals(asset.profile(), periods.getFirst().profile());
+        assertEquals(Instant.MAX, periods.getFirst().range().end());
+
+        // A change keeping the profile keeps its period
+        given().contentType(ContentType.JSON)
+            .body(Map.of("name", "Renamed", "properties", properties()))
+            .when().put("/api/assets/" + ASSET)
+            .then().statusCode(200);
+        assertEquals(periods, this.recordedProfiles.periods(asset, today));
+
+        // A profile inferred from the declared one is told for it, until the asset is deleted
+        AssetProfileHistory declared = this.profileHistory.findOpen(ASSET, ENVIRONMENT, ProfileKind.DECLARED).orElseThrow();
+        Encoded inferred = this.codec.encode(InferredProfileCodecTest.CLOUD).orElseThrow();
+        this.profileHistory.open(AssetProfileHistory.inferred(declared, inferred.profileClass(), inferred.profile(), declared.validFrom));
+        ProfilePeriod declaredToday = ProfilePeriod.of(today, asset.profile());
+        assertEquals(List.of(InferredProfileCodecTest.CLOUD), this.recordedProfiles.inferred(asset, declaredToday).stream().map(ProfilePeriod::profile).toList());
+
+        given().when().delete("/api/assets/" + ASSET).then().statusCode(204);
+        List<ProfilePeriod> deleted = this.recordedProfiles.periods(asset, today);
+        assertEquals(1, deleted.size());
+        assertTrue(deleted.getFirst().range().end().isBefore(Instant.MAX));
+        List<ProfilePeriod> deletedInferred = this.recordedProfiles.inferred(asset, declaredToday);
+        assertEquals(1, deletedInferred.size());
+        assertTrue(deletedInferred.getFirst().range().end().isBefore(Instant.MAX));
     }
 
     @Test

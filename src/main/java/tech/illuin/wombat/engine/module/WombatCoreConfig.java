@@ -6,6 +6,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Singleton;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.engine.context.asset.RecordedProfileHistory;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -40,7 +41,7 @@ public class WombatCoreConfig
     /**
      * The services handed to the modules: the secrets they read credentials from, the metric store sourced metrics are
      * read back from, the terms the catalog holds, and their own settings, read once here. The catalog is built with
-     * these services, so it is looked up on use.
+     * these services, so it is looked up on use. Assets are evaluated with the profiles their recorded history tells.
      */
     @Singleton
     public WombatServices provideWombatServices(
@@ -58,6 +59,7 @@ public class WombatCoreConfig
         WombatContextProvider contextProvider,
         WombatServices services,
         WombatMetricPersister persister,
+        RecordedProfileHistory profileHistory,
         List<WombatModule> modules,
         WombatProperties wombat
     ) {
@@ -65,6 +67,7 @@ public class WombatCoreConfig
             contextProvider,
             services,
             persister,
+            profileHistory,
             modules,
             wombat.evaluator().cache()
         );

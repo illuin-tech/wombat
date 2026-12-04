@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 
@@ -29,11 +30,12 @@ class EnvironmentControllerTest
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
+    @Inject AssetProfileHistoryRepository profileHistory;
 
     @AfterEach
     void clean()
     {
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(CREATED), List.of("env-controller-asset"));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, this.profileHistory, List.of(CREATED), List.of("env-controller-asset"));
     }
 
     @Test

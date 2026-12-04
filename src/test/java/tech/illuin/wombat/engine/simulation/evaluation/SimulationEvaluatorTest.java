@@ -114,9 +114,9 @@ class SimulationEvaluatorTest
 
         AssetEvaluator evaluator = this.evaluators.getFirst();
         ArgumentCaptor<Asset> resolved = ArgumentCaptor.forClass(Asset.class);
-        verify(evaluator, times(2)).computeActivity(resolved.capture(), any(), isNull());
+        verify(evaluator, times(2)).computeActivity(resolved.capture(), any(), any(), isNull());
         assertEquals(AssetIdentity.of("real-chatbot", "prod", TYPE), resolved.getValue().identity());
-        verify(evaluator).computeImpact(argThat(asset -> asset.identity().equals(SimulationAssetService.identity(SIMULATION, "chatbot", TYPE))), any());
+        verify(evaluator).computeImpact(argThat(asset -> asset.identity().equals(SimulationAssetService.identity(SIMULATION, "chatbot", TYPE))), any(), any());
         assertEquals(AssetStatus.OK, evaluation.assets().getFirst().status());
     }
 
@@ -126,7 +126,7 @@ class SimulationEvaluatorTest
         this.simulations.evaluate(SIMULATION, List.of(scratch("scratch")), SimulationPeriod.MONTH, BOTH);
 
         verify(this.evaluators.getFirst(), times(2)).computeActivity(
-            argThat(asset -> asset.identity().equals(SimulationAssetService.identity(SIMULATION, "scratch", TYPE))), any(), isNull()
+            argThat(asset -> asset.identity().equals(SimulationAssetService.identity(SIMULATION, "scratch", TYPE))), any(), any(), isNull()
         );
     }
 
@@ -193,12 +193,12 @@ class SimulationEvaluatorTest
     void onlyTheRequestedScopesAreEvaluated() throws Exception
     {
         AssetResult impact = this.simulations.evaluate(SIMULATION, List.of(scratch("a")), SimulationPeriod.MONTH, Set.of(EvaluationType.IMPACT)).assets().getFirst();
-        verify(this.evaluators.getFirst(), never()).computeCost(any(), any());
+        verify(this.evaluators.getFirst(), never()).computeCost(any(), any(), any());
         assertEquals(1, impact.result().size());
         assertNull(impact.scaled().get(SimulationPeriod.DAY).cost());
 
         AssetResult cost = this.simulations.evaluate(SIMULATION, List.of(scratch("a")), SimulationPeriod.MONTH, Set.of(EvaluationType.COST)).assets().getFirst();
-        verify(this.evaluators.get(1), never()).computeImpact(any(), any());
+        verify(this.evaluators.get(1), never()).computeImpact(any(), any(), any());
         assertTrue(cost.result().getFirst() instanceof AssetCost);
         assertNull(cost.scaled().get(SimulationPeriod.DAY).impact());
     }
@@ -309,27 +309,27 @@ class SimulationEvaluatorTest
     {
         AssetEvaluator evaluator = mock(AssetEvaluator.class);
         try {
-            when(evaluator.computeActivity(any(), any(), isNull())).thenAnswer(invocation -> {
+            when(evaluator.computeActivity(any(), any(), any(), isNull())).thenAnswer(invocation -> {
                 if (this.failing instanceof Failure.Throws(Exception error))
                     throw error;
                 if (this.failing instanceof Failure.None)
                     return Optional.empty();
                 Asset asset = invocation.getArgument(0);
-                TimeRange range = invocation.getArgument(1);
+                TimeRange range = invocation.getArgument(2);
                 List<ActivityData> slots = range.split().stream()
                     .limit(range.resolution().equals(Duration.between(range.start(), range.end())) ? 1 : this.coveredDays)
                     .map(slot -> (ActivityData) new LLMActivityData(ActivityRegime.MODELED, Set.of("m"), slot, Map.of()))
                     .toList();
                 return Optional.of(new AssetActivity(asset.identity(), slots));
             });
-            when(evaluator.computeImpact(any(), any())).thenAnswer(invocation -> {
+            when(evaluator.computeImpact(any(), any(), any())).thenAnswer(invocation -> {
                 Asset asset = invocation.getArgument(0);
-                ActivityData data = invocation.getArgument(1);
+                ActivityData data = invocation.getArgument(2);
                 return Optional.of(new AssetImpact(asset.identity(), footprint(30), List.of(), ImpactProvider.ECOLOGITS, data.range()));
             });
-            when(evaluator.computeCost(any(), any())).thenAnswer(invocation -> {
+            when(evaluator.computeCost(any(), any(), any())).thenAnswer(invocation -> {
                 Asset asset = invocation.getArgument(0);
-                ActivityData data = invocation.getArgument(1);
+                ActivityData data = invocation.getArgument(2);
                 return Optional.of(new AssetCost(asset.identity(), Money.of(3, "EUR"), List.of(new Service("chat", null, Money.of(3, "EUR"))), data.range()));
             });
         }

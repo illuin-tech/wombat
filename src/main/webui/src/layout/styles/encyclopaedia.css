@@ -44,6 +44,10 @@
 .term-details-key { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .term-details-metadata { display: grid; gap: 8px; }
 .term-details-value { white-space: pre-line; }
+.glossary-key { cursor: help; }
+.glossary-hint-title { display: block; margin-bottom: 4px; font-weight: 600; overflow-wrap: anywhere; }
+.term-details .glossary-key { display: inline-flex; align-items: center; gap: 5px; }
+.glossary-star { flex: none; color: var(--accent-indigo); }
 .term-details-item { display: block; }
 /* Under its width, the list keeps its key and name readable rather than squeezing them; the details show the metadata in full */
 @container (max-width: 1000px) {

@@ -5,8 +5,11 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.term.Term;
+import tech.illuin.wombat.core.term.glossary.Glossary;
+import tech.illuin.wombat.core.term.glossary.Glossary.Chapter;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -16,7 +19,7 @@ import java.util.function.Function;
  */
 public enum TermFormat
 {
-    MODEL_ID("model-id", ModelId.class, ModelId::of),
+    MODEL_ID("model-id", ModelId.class, ModelId::of, Glossary.Models.values()),
     MODEL_PROVIDER_ID("model-provider-id", ModelProviderId.class, ModelProviderId::of),
     SERVER_PROVIDER_ID("server-provider-id", ServerProviderId.class, ServerProviderId::of),
     CLOUD_INSTANCE_ID("cloud-instance-id", CloudInstanceId.class, CloudInstanceId::of),
@@ -25,12 +28,22 @@ public enum TermFormat
     private final String format;
     private final Class<? extends Term> type;
     private final Function<String, ? extends Term> reader;
+    private final List<Chapter> glossary;
 
-    TermFormat(String format, Class<? extends Term> type, Function<String, ? extends Term> reader)
+    TermFormat(String format, Class<? extends Term> type, Function<String, ? extends Term> reader, Chapter... glossary)
     {
         this.format = format;
         this.type = type;
         this.reader = reader;
+        this.glossary = List.of(glossary);
+    }
+
+    /**
+     * @return the metadata keys the glossary defines for the terms of this format, in its order; none when it has no chapter for them
+     */
+    public List<Chapter> glossary()
+    {
+        return this.glossary;
     }
 
     public String format()

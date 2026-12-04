@@ -1,4 +1,4 @@
-import type { TermEntry, TermPage, VocabularyState } from '@/domain/term'
+import type { GlossaryKey, TermEntry, TermPage, VocabularyState } from '@/domain/term'
 import { request } from '@/services/api/client'
 
 /** A page of the terms of a format the modules know containing `query`, by key: those starting with it first. */
@@ -40,6 +40,13 @@ export function fetchTermEntry(format: string, term: string): Promise<TermEntry>
 /** The vocabularies the modules declare, those listing the most terms first. */
 export function fetchVocabularies(): Promise<VocabularyState[]> {
   return request<VocabularyState[]>('/api/terms/vocabularies', {
+    messages: { 403: 'You are not allowed to read the modules.' },
+  })
+}
+
+/** The metadata keys the glossary defines, by format, with what each means. */
+export function fetchGlossary(): Promise<GlossaryKey[]> {
+  return request<GlossaryKey[]>('/api/terms/glossary', {
     messages: { 403: 'You are not allowed to read the modules.' },
   })
 }

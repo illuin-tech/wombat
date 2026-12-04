@@ -80,6 +80,20 @@ class TermControllerTest
     }
 
     @Test
+    @TestSecurity(user = "user", roles = "wombat-users", augmentors = PermissionAugmentor.class)
+    @OidcSecurity(claims = @Claim(key = "email", value = "user@example.com"))
+    void glossary_servesTheKeysItDefines_byFormat_withTheirDescriptionsAndChoices()
+    {
+        given().when().get("/api/terms/glossary")
+            .then()
+            .statusCode(200)
+            .body("payload.format", everyItem(equalTo("model-id")))
+            .body("payload.key", hasItems("input-price", "output-price", "context-length"))
+            .body("payload.find { it.key == 'input-price' }.description", notNullValue())
+            .body("payload.find { it.key == 'architecture' }.choices.key", hasItems("dense", "moe"));
+    }
+
+    @Test
     @TestSecurity(user = "someone", roles = "unrelated", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "someone@example.com"))
     void everyEndpoint_requiresTermReadPermission()
@@ -87,5 +101,6 @@ class TermControllerTest
         given().queryParam("format", "model-id").when().get("/api/terms").then().statusCode(403);
         given().queryParam("format", "model-id").queryParam("term", "ecologits:gpt-4o").when().get("/api/terms/entry").then().statusCode(403);
         given().when().get("/api/terms/vocabularies").then().statusCode(403);
+        given().when().get("/api/terms/glossary").then().statusCode(403);
     }
 }

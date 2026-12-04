@@ -102,7 +102,7 @@ describe('TermTypePage', () => {
     expect(details.find('.term-details-key').text()).toBe('claude-fable-5')
     expect(details.text()).toContain('tech.illuin.wombat-module.ecologits')
     expect(details.findAll('dt code').map(key => key.text())).toEqual(['architecture', 'base-model', 'warnings'])
-    expect(details.find('.term-details-value a').attributes('href')).toBe('/encyclopaedia/model-id?term=ecologits:claude-fable-4')
+    expect(details.find('.term-details-value a').attributes('href')).toBe('/encyclopaedia/model-id?term=ecologits:claude-fable-4&q=claude-fable-4&vocabulary=ecologits')
     expect(details.findAll('.term-details-item').map(item => item.text())).toEqual(['Architecture not released', 'Multimodal'])
     expect(wrapper.find('tr.selected .term-key').text()).toBe('claude-fable-5')
   })
@@ -120,9 +120,20 @@ describe('TermTypePage', () => {
     await render('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
 
     expect(wrapper.findAll('.term-details-item a').map(link => link.attributes('href'))).toEqual([
-      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B',
-      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B-Base',
+      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B&q=Qwen/Qwen3-14B&vocabulary=hf',
+      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B-Base&q=Qwen/Qwen3-14B-Base&vocabulary=hf',
     ])
+  })
+
+  it('narrows the list to a linked term, its search box following, instead of resetting it', async () => {
+    await render('/encyclopaedia/model-id?q=claude&offset=50&term=ecologits:claude-fable-5')
+
+    await wrapper.find('.term-details-value a').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ term: 'ecologits:claude-fable-4', q: 'claude-fable-4', vocabulary: 'ecologits' })
+    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude-fable-4', offset: 0, limit: 50 })
+    expect((wrapper.find('#termSearch').element as HTMLInputElement).value).toBe('claude-fable-4')
   })
 
   it('shows the metadata keys the glossary defines for its type first, with their description', async () => {
@@ -131,10 +142,18 @@ describe('TermTypePage', () => {
 
     const keys = wrapper.findAll('.term-details dt code')
     expect(keys.map(key => key.text())).toEqual(['base-model', 'architecture', 'warnings'])
-    expect(keys[0].attributes('title')).toBe('The model this entry is a form of')
-    expect(keys[0].classes()).toContain('glossary-key')
-    expect(keys[2].attributes('title')).toBeUndefined()
-    expect(wrapper.find('.metadata-tag').text()).toMatch(/^base-model: /)
+    expect(wrapper.findAll('.term-details dt .glossary-key').map(key => key.text())).toEqual(['base-model', 'architecture'])
+    expect(wrapper.findAll('.term-details dt .glossary-star')).toHaveLength(2)
+    expect(wrapper.findAll('.term-details dt .pill-hint')).toHaveLength(2)
+
+    await wrapper.find('.term-details dt .pill-hint').trigger('mouseenter')
+    expect(document.body.querySelector('.pill-hint-bubble')?.textContent).toBe('The model this entry is a form of')
+
+    const tag = wrapper.find('.metadata-tag')
+    expect(tag.text()).toMatch(/^base-model: /)
+    expect(tag.classes()).toContain('glossary-key')
+    await wrapper.find('.metadata-tags .pill-hint').trigger('mouseenter')
+    expect(document.body.querySelector('.pill-hint-bubble')?.textContent).toContain('The model this entry is a form of')
   })
 
   it('selects a term from its row, and closes its details', async () => {

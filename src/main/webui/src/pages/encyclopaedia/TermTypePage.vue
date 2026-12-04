@@ -46,6 +46,11 @@ watch(search, (value) => {
   searchTimer = setTimeout(() => navigate({ q: value.trim(), offset: null }), 200)
 })
 
+/* A link to a term changes the query: the search box follows it */
+watch(query, (value) => {
+  if (value !== search.value.trim()) search.value = value
+})
+
 watch([format, query, vocabulary, offset], () => {
   void listing.run({ format: format.value, vocabulary: vocabulary.value, query: query.value, offset: offset.value, limit: PAGE_SIZE })
 }, { immediate: true })

@@ -53,7 +53,7 @@ describe('metadataText', () => {
 describe('metadataTags', () => {
   it('writes each tag as key: value, on one line', () => {
     expect(metadataTags({ provider: { type: 'term', term: 'boavizta:aws', format: 'server-provider-id' } }))
-      .toEqual({ tags: [{ text: 'provider: boavizta:aws', title: 'provider: boavizta:aws' }], more: 0 })
+      .toEqual({ tags: [{ text: 'provider: boavizta:aws', title: 'provider: boavizta:aws', description: null }], more: 0 })
   })
 
   it('cuts a tag at 28 characters, keeping the whole of it as its title', () => {
@@ -75,11 +75,12 @@ describe('metadataTags', () => {
     expect(metadataTags({ warnings: { type: 'items', items: [text('The model architecture has not been released, expect lower precision.')] } }).tags).toHaveLength(1)
   })
 
-  it('shows the keys of the glossary first, their description in the title', () => {
+  it('shows the keys of the glossary first, with their description', () => {
     const { tags } = metadataTags({ warnings: text('w'), architecture: text('moe') }, glossary)
 
     expect(tags.map(tag => tag.text)).toEqual(['architecture: moe', 'warnings: w'])
-    expect(tags[0].title).toBe('architecture: moe\nHow its parameters are used per token')
+    expect(tags[0]).toMatchObject({ title: 'architecture: moe', description: 'How its parameters are used per token' })
+    expect(tags[1].description).toBeNull()
   })
 })
 

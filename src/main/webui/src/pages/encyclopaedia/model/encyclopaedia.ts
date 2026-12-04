@@ -1,5 +1,5 @@
-import type { LocationQuery } from 'vue-router'
-import type { GlossaryKey, MetadataValue, VocabularyState } from '@/domain/term'
+import type { LocationQuery, RouteLocationRaw } from 'vue-router'
+import { termParts, type GlossaryKey, type MetadataValue, type VocabularyState } from '@/domain/term'
 import { asUserDate, moneyText } from '@/services/format/formatters'
 
 /** A type of term, by the format of the properties holding it. */
@@ -60,6 +60,8 @@ export function vocabularyTypes(state: VocabularyState): (TermType & { count: nu
 export interface MetadataTag {
   text: string
   title: string
+  /** What the glossary says its key means, none for a key only its vocabulary has. */
+  description: string | null
 }
 
 const TAG_LENGTH = 28
@@ -112,10 +114,16 @@ export function metadataTags(metadata: Readonly<Record<string, MetadataValue>>, 
     const flat = `${key}: ${metadataText(value)}`
     const text = flat.length > TAG_LENGTH ? `${flat.slice(0, TAG_LENGTH - 1)}…` : flat
     if (tags.length === TAGS || (tags.length > 0 && used + text.length > TAGS_LENGTH)) break
-    tags.push({ text, title: description ? `${flat}\n${description}` : flat })
+    tags.push({ text, title: flat, description })
     used += text.length
   }
   return { tags, more: entries.length - tags.length }
+}
+
+/** A term's page in the Encyclopaedia: its details open, and its list narrowed to its vocabulary and key, so that it shows among the first rows. */
+export function termLocation(format: string, term: string): RouteLocationRaw {
+  const { vocabulary, key } = termParts(term)
+  return { name: 'encyclopaedia-type', params: { format }, query: { term, q: key, ...(vocabulary ? { vocabulary } : {}) } }
 }
 
 /** The rows a page shows, as `1–50 of 720`. */

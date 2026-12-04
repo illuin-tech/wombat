@@ -100,6 +100,24 @@ describe('TermTypePage', () => {
     expect(wrapper.find('tr.selected .term-key').text()).toBe('claude-fable-5')
   })
 
+  it('links each term of a list, as a merge names its base models', async () => {
+    vi.mocked(fetchTermEntry).mockResolvedValue({
+      ...fable,
+      metadata: {
+        'base-model': { type: 'items', items: [
+          { type: 'term', term: 'hf:Qwen/Qwen3-14B', format: 'model-id' },
+          { type: 'term', term: 'hf:Qwen/Qwen3-14B-Base', format: 'model-id' },
+        ] },
+      },
+    })
+    await render('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
+
+    expect(wrapper.findAll('.term-details-item a').map(link => link.attributes('href'))).toEqual([
+      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B',
+      '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B-Base',
+    ])
+  })
+
   it('selects a term from its row, and closes its details', async () => {
     await render('/encyclopaedia/model-id')
 

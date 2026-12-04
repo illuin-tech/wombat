@@ -22,10 +22,17 @@ export function termType(format: string): TermType | undefined {
   return TERM_TYPES.find(type => type.format === format)
 }
 
-/** A type's card: how many terms it has, and how many each vocabulary lists, the largest first. */
+/** How many vocabularies a card shows, the others summed up as `+n` so that the card keeps its size. */
+const CARD_VOCABULARIES = 4
+
+/**
+ * A type's card: how many terms it has, and how many each vocabulary lists, the largest first; the vocabularies past
+ * the card's room are in `more`.
+ */
 export interface TypeCard extends TermType {
   total: number
   vocabularies: { vocabulary: string; count: number }[]
+  more: { vocabulary: string; count: number }[]
 }
 
 export function typeCards(vocabularies: readonly VocabularyState[]): TypeCard[] {
@@ -34,7 +41,12 @@ export function typeCards(vocabularies: readonly VocabularyState[]): TypeCard[] 
       .map(state => ({ vocabulary: state.vocabulary, count: state.counts[type.format] ?? 0 }))
       .filter(counted => counted.count > 0)
       .sort((a, b) => b.count - a.count)
-    return { ...type, total: counted.reduce((sum, counted) => sum + counted.count, 0), vocabularies: counted }
+    return {
+      ...type,
+      total: counted.reduce((sum, counted) => sum + counted.count, 0),
+      vocabularies: counted.slice(0, CARD_VOCABULARIES),
+      more: counted.slice(CARD_VOCABULARIES),
+    }
   })
 }
 

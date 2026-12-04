@@ -158,6 +158,9 @@ wombat:
       tech.illuin.wombat-module.ecologits:
         uri: "https://api.ecologits.ai/"
         #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.llm-openrouter:
+        api-url: "https://openrouter.ai/api"
+        #proxy-url: "http://proxy.example.com:3128"
 
   ## Secret Resolution Configuration
   # Write mode defaults to "disabled".

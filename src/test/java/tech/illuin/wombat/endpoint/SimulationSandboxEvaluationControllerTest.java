@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
@@ -99,7 +100,7 @@ class SimulationSandboxEvaluationControllerTest
             .body("payload.assets[0].result[0]", not(hasKey("assetIdentity")))
             .body("payload.assets[0].scaled.YEAR.impact.gwp", notNullValue())
             /* Evaluated, but priced by no module yet */
-            .body("payload.assets[0].scaled.YEAR.cost", empty())
+            .body("payload.assets[0].scaled.YEAR.cost", anEmptyMap())
             .body("payload.assets[0].scaled.YEAR.services", not(empty()))
             .body("payload.assets[0].scaled.YEAR.services[0].impact.gwp", notNullValue())
             .body("payload.totals.DAY.impact.gwp", notNullValue());

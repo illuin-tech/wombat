@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetInfo, AssetType } from '@/domain/environment'
 import type { Footprint, KubernetesImpact, LLMImpact } from '@/domain/impact'
-import { PERIODS, type AssetEvaluation, type Money, type SimulationEvaluation } from '@/domain/simulation'
+import type { Money } from '@/domain/money'
+import { PERIODS, type AssetEvaluation, type SimulationEvaluation } from '@/domain/simulation'
 import { totalValue } from '@/pages/impact/model/aggregate'
-import { costText, dashboardModel, resultRows, totalRow, windowText } from './results'
+import { dashboardModel, isPriced, resultRows, totalRow, windowText } from './results'
 
 const type = (localName: string, regime: AssetType['regime'], family: AssetType['family']): AssetType =>
   ({ namespace: 'n', localName, name: `n.${localName}`, regime, family })
@@ -39,17 +40,17 @@ const impact = (services: (KubernetesImpact | LLMImpact)[]): AssetEvaluation => 
 })
 /* As the server scales them: each service's footprint, and the asset's cost in euros, per day, times the period's days */
 const DAYS = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 }
-const NOTHING: Money[] = []
+const NOTHING: Money = {}
 const scaled = (services: [string, AssetType, number][], eurosPerDay?: number) => Object.fromEntries(PERIODS.map(period => [period, {
   impact: footprint(services.reduce((sum, [, , perDay]) => sum + perDay, 0) * DAYS[period]),
-  cost: eurosPerDay === undefined ? NOTHING : [{ value: eurosPerDay * DAYS[period], currency: 'EUR' }],
+  cost: eurosPerDay === undefined ? NOTHING : { EUR: eurosPerDay * DAYS[period] },
   services: services.map(([serviceId, assetType, perDay]) => ({ serviceId, assetType, impact: footprint(perDay * DAYS[period]), cost: NOTHING })),
 }])) as SimulationEvaluation['totals']
 
 const evaluation: SimulationEvaluation = {
   window: { start: '2026-10-22T00:00:00Z', end: '2026-11-21T00:00:00Z', period: 'MONTH' },
   factors: { DAY: 1 / 30, WEEK: 7 / 30, MONTH: 1, YEAR: 365 / 30 },
-  totals: Object.fromEntries(PERIODS.map(period => [period, { impact: footprint(DAYS[period]), cost: [{ value: 2 * DAYS[period], currency: 'EUR' }] }])) as SimulationEvaluation['totals'],
+  totals: Object.fromEntries(PERIODS.map(period => [period, { impact: footprint(DAYS[period]), cost: { EUR: 2 * DAYS[period] } as Money }])) as SimulationEvaluation['totals'],
   assets: [
     {
       id: 'cluster', status: 'ok', coverage: 0.5,
@@ -93,8 +94,8 @@ describe('resultRows', () => {
     const rows = resultRows(evaluation, 'YEAR', assets, typesByName)
 
     expect(rows.map(row => [row.name, row.status, row.gwp, row.cost])).toEqual([
-      ['Chatbot', 'ok', 219, [{ value: 730, currency: 'EUR' }]],
-      ['Cluster', 'ok', 146, []],
+      ['Chatbot', 'ok', 219, { EUR: 730 }],
+      ['Cluster', 'ok', 146, {}],
       ['Vertex', 'module-disabled', null, null],
     ])
     expect(rows[0].coverageNote).toBeNull()
@@ -114,13 +115,15 @@ describe('resultRows', () => {
 
 describe('totalRow', () => {
   it('reads the period\'s totals as the server summed them', () => {
-    expect(totalRow(evaluation, 'WEEK')).toEqual({ gwp: 7, pe: 70, adp: 0.7, cost: [{ value: 14, currency: 'EUR' }] })
+    expect(totalRow(evaluation, 'WEEK')).toEqual({ gwp: 7, pe: 70, adp: 0.7, cost: { EUR: 14 } })
   })
 })
 
-describe('costText', () => {
-  it('shows each currency\'s amount, never converted', () => {
-    expect(costText([{ value: 12.5, currency: 'EUR' }, { value: 3, currency: 'USD' }])).toBe('12.5 EUR + 3 USD')
+describe('isPriced', () => {
+  it('tells a cost with an amount from nothing priced and nothing evaluated', () => {
+    expect(isPriced({ EUR: 12.5 })).toBe(true)
+    expect(isPriced({})).toBe(false)
+    expect(isPriced(null)).toBe(false)
   })
 })
 

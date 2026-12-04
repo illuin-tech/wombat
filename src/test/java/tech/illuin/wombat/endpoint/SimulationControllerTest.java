@@ -13,7 +13,10 @@ import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -165,21 +168,25 @@ class SimulationControllerTest
     }
 
     @Test
-    void simulateAll_withCostScopeOnly_returnsNoEvaluationWhileNoModulePrices()
+    void simulateAll_withCostScopeOnly_returnsACostWithoutAmount_whenNoModulePricesTheModel()
     {
         String body = "{\"scopes\": [\"COST\"], \"assets\": [" + LLM_ASSET_JSON + "]}";
 
-        /* No module provides a cost-resolver: there is no cost evaluation */
+        /* The OpenRouter cost module serves every LLM asset, and prices none of a model it has no equivalent of in its vocabulary */
         given()
             .contentType("application/json").body(body)
             .when().post("/api/simulation")
             .then()
             .statusCode(200)
-            .body("payload.size()", is(0));
+            .body("payload.size()", is(1))
+            .body("payload[0].type", is("COST"))
+            .body("payload[0].cost", anEmptyMap())
+            .body("payload[0].serviceCosts.size()", is(0))
+            .body("payload[0].warnings", everyItem(containsString("is left out of the cost")));
     }
 
     @Test
-    void simulateAll_withImpactAndCostScopes_returnsTheImpactWhileNoModulePrices()
+    void simulateAll_withImpactAndCostScopes_returnsTheImpactAndACostWithoutAmount()
     {
         String body = "{\"scopes\": [\"IMPACT\", \"COST\"], \"assets\": [" + LLM_ASSET_JSON + "]}";
 
@@ -188,8 +195,9 @@ class SimulationControllerTest
             .when().post("/api/simulation")
             .then()
             .statusCode(200)
-            .body("payload.size()", is(1))
-            .body("payload[0].provider", is("ECOLOGITS"));
+            .body("payload.size()", is(2))
+            .body("payload.find { it.type == 'IMPACT' }.provider", is("ECOLOGITS"))
+            .body("payload.find { it.type == 'COST' }.cost", anEmptyMap());
     }
 
     @Test

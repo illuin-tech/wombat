@@ -1,5 +1,6 @@
 import type { AssetInfo, AssetType } from '@/domain/environment'
 import type { AssetImpact, Footprint } from '@/domain/impact'
+import type { Money } from '@/domain/money'
 
 /** The durations a simulation is projected over, and the reference windows it is evaluated on. */
 export type SimulationPeriod = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
@@ -74,26 +75,19 @@ export type EvaluationScope = 'IMPACT' | 'COST'
 /** Why an asset produced a result or not. */
 export type EvaluationStatus = 'ok' | 'no-data' | 'module-disabled' | 'error'
 
-/** An amount of money; `currency` is an ISO 4217 code. */
-export interface Money {
-  value: number
-  currency: string
-}
-
 /** One service's footprint and cost, scaled to one period. */
 export interface ScaledService {
   serviceId: string
   assetType: AssetType
   /** Null when the impact is not evaluated, or the service has none. */
   impact: Footprint | null
-  cost: Money[] | null
+  cost: Money | null
 }
 
 /** The standardized part of results, scaled to one period by the server. Each is null when not evaluated. */
 export interface ScaledResult {
   impact: Footprint | null
-  /** One amount per currency, never converted; empty when nothing was priced. */
-  cost: Money[] | null
+  cost: Money | null
   /** An asset's footprint per service; absent from the totals. */
   services?: ScaledService[] | null
 }

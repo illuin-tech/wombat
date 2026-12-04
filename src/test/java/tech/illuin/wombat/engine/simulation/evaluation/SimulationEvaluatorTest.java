@@ -249,18 +249,18 @@ class SimulationEvaluatorTest
         SimulationEvaluation evaluation = this.simulations.evaluate(SIMULATION, List.of(scratch("a"), copy("b")), SimulationPeriod.MONTH, BOTH);
 
         AssetResult first = evaluation.assets().getFirst();
-        assertEquals(List.of(Money.of(36.5, "EUR")), first.scaled().get(SimulationPeriod.YEAR).cost());
+        assertEquals(Money.of(36.5, "EUR"), first.scaled().get(SimulationPeriod.YEAR).cost());
         ScaledService chat = first.scaled().get(SimulationPeriod.YEAR).services().getFirst();
         assertEquals("chat", chat.serviceId());
-        assertEquals(List.of(Money.of(36.5, "EUR")), chat.cost());
+        assertEquals(Money.of(36.5, "EUR"), chat.cost());
         assertNull(chat.impact());
-        assertEquals(List.of(Money.of(0.2, "EUR")), evaluation.totals().get(SimulationPeriod.DAY).cost());
+        assertEquals(Money.of(0.2, "EUR"), evaluation.totals().get(SimulationPeriod.DAY).cost());
 
         List<AssetEvaluation> mixed = List.of(
             new AssetCost(AssetIdentity.of("a", "e", TYPE), Money.of(30, "EUR"), List.of(), null),
             new AssetCost(AssetIdentity.of("a", "e", TYPE), Money.of(60, "USD"), List.of(), null)
         );
-        assertEquals(List.of(Money.of(1, "EUR"), Money.of(2, "USD")), SimulationEvaluator.scale(mixed, SimulationPeriod.MONTH, BOTH).get(SimulationPeriod.DAY).cost());
+        assertEquals(Money.of(1, "EUR").plus(Money.of(2, "USD")), SimulationEvaluator.scale(mixed, SimulationPeriod.MONTH, BOTH).get(SimulationPeriod.DAY).cost());
     }
 
     @Test

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { AssetInfo, AssetType } from '@/domain/environment'
 import { PERIOD_LABELS, PERIODS, type SimulationEvaluation, type SimulationPeriod } from '@/domain/simulation'
-import { asDecimal } from '@/services/format/formatters'
+import { asDecimal, moneyText } from '@/services/format/formatters'
 import DataTable from '@/components/DataTable.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
@@ -11,7 +11,7 @@ import MetricBars from '@/pages/impact/components/MetricBars.vue'
 import ServiceTable from '@/pages/impact/components/ServiceTable.vue'
 import SharesDonut from '@/pages/impact/components/SharesDonut.vue'
 import EvaluationSettingsDialog from '@/pages/simulations/components/EvaluationSettingsDialog.vue'
-import { costText, dashboardModel, resultRows, STATUS_LABELS, STATUS_TONES, totalRow, windowText } from '@/pages/simulations/model/results'
+import { dashboardModel, isPriced, resultRows, STATUS_LABELS, STATUS_TONES, totalRow, windowText } from '@/pages/simulations/model/results'
 
 const props = defineProps<{
   evaluation: SimulationEvaluation | null
@@ -129,7 +129,7 @@ const settingsOpen = ref(false)
                 <td class="metric adp bold">{{ asDecimal(row.adp) }}</td>
               </template>
               <td v-if="cost">
-                <template v-if="row.cost?.length">{{ costText(row.cost) }}</template>
+                <template v-if="isPriced(row.cost)">{{ moneyText(row.cost) }}</template>
                 <span v-else-if="row.status === 'ok'" class="sim-not-computed">Not computed</span>
                 <template v-else>—</template>
               </td>
@@ -145,7 +145,7 @@ const settingsOpen = ref(false)
                 <td class="metric adp bold">{{ asDecimal(total.adp) }}</td>
               </template>
               <td v-if="cost">
-                <template v-if="total.cost?.length">{{ costText(total.cost) }}</template>
+                <template v-if="isPriced(total.cost)">{{ moneyText(total.cost) }}</template>
                 <span v-else class="sim-not-computed">Not computed</span>
               </td>
             </tr>

@@ -1,7 +1,8 @@
 import { assetTypeName, displayName, type AssetInfo, type AssetType } from '@/domain/environment'
-import { PERIOD_LABELS, type EvaluationStatus, type Money, type SimulationEvaluation, type SimulationPeriod } from '@/domain/simulation'
+import type { Money } from '@/domain/money'
+import { PERIOD_LABELS, type EvaluationStatus, type SimulationEvaluation, type SimulationPeriod } from '@/domain/simulation'
 import { serviceImpact, serviceModel, totalValue, type DashboardModel } from '@/pages/impact/model/aggregate'
-import { asDecimal, asUserDate, formatUtcDayRange } from '@/services/format/formatters'
+import { asUserDate, formatUtcDayRange } from '@/services/format/formatters'
 
 export const STATUS_LABELS: Record<EvaluationStatus, string> = {
   ok: 'Evaluated',
@@ -22,8 +23,7 @@ export interface ResultRow {
   gwp: number | null
   pe: number | null
   adp: number | null
-  /** One amount per currency; empty when nothing was priced. */
-  cost: Money[] | null
+  cost: Money | null
   /** Set for a measured asset whose activity misses part of the window. */
   coverageNote: string | null
 }
@@ -40,9 +40,9 @@ export function dashboardModel(evaluation: SimulationEvaluation, period: Simulat
   return serviceModel(services, evaluated.length)
 }
 
-/** A cost as shown: each currency's amount, e.g. "12.5 EUR + 3 USD". */
-export function costText(cost: readonly Money[]): string {
-  return cost.map(amount => `${asDecimal(amount.value)} ${amount.currency}`).join(' + ')
+/** Whether a cost has an amount in some currency, rather than nothing priced or nothing evaluated. */
+export function isPriced(cost: Money | null): cost is Money {
+  return cost !== null && Object.keys(cost).length > 0
 }
 
 /** Every evaluated asset, by name. */

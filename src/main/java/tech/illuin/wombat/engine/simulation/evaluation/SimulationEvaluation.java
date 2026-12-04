@@ -32,14 +32,14 @@ public record SimulationEvaluation(
      * The standardized part of results, scaled to one period.
      *
      * @param impact   null when the impact is not evaluated
-     * @param cost     one amount per currency, never converted; null when the cost is not evaluated, and empty when
+     * @param cost     an amount per currency, never converted; null when the cost is not evaluated, and empty when
      *                 nothing was priced
      * @param services the impact and cost per service, null when neither is evaluated; only an asset's results have them
      */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Scaled(
         Footprint impact,
-        List<Money> cost,
+        Money cost,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<ScaledService> services
     ) {}
 
@@ -48,7 +48,7 @@ public record SimulationEvaluation(
      * @param cost   as {@link Scaled#cost()}
      */
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    public record ScaledService(String serviceId, AssetType assetType, Footprint impact, List<Money> cost)
+    public record ScaledService(String serviceId, AssetType assetType, Footprint impact, Money cost)
     {
         ScaledService multiply(double factor)
         {
@@ -56,13 +56,8 @@ public record SimulationEvaluation(
                 this.serviceId,
                 this.assetType,
                 this.impact != null ? this.impact.multiply(factor) : null,
-                multiply(this.cost, factor)
+                this.cost != null ? this.cost.multiply(factor) : null
             );
-        }
-
-        static List<Money> multiply(List<Money> cost, double factor)
-        {
-            return cost != null ? cost.stream().map(amount -> amount.multiply(factor)).toList() : null;
         }
     }
 

@@ -50,6 +50,11 @@ public interface WombatModuleProperties
         @WithName("refresh-every")
         @WithDefault("24h")
         String refreshEvery();
+
+        /** How long after startup the terms are first listed, so that listing them doesn't slow the startup down. */
+        @WithName("refresh-delay")
+        @WithDefault("15s")
+        String refreshDelay();
     }
 
     interface DeploymentProperties

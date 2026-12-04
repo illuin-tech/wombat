@@ -60,7 +60,7 @@ describe('EncyclopaediaPage', () => {
     const cards = wrapper.findAll('.encyclopaedia-card')
     expect(cards.map(card => card.find('.encyclopaedia-card-label').text())).toEqual(['Models', 'Model providers', 'Cloud providers', 'Cloud instance types'])
     expect(cards[0].find('.encyclopaedia-card-total').text()).toBe('720')
-    expect(cards[0].findAll('.encyclopaedia-card-line .vocabulary-tag').map(tag => tag.text())).toEqual(['openrouter', 'ecologits'])
+    expect(cards[0].findAll('.vocabulary-count .vocabulary-tag').map(tag => tag.text())).toEqual(['openrouter', 'ecologits'])
     expect(cards[0].attributes('href')).toBe('/encyclopaedia/model-id')
   })
 

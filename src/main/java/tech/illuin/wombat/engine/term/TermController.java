@@ -35,7 +35,7 @@ import java.util.List;
 @ApplicationScoped
 @Path("api/terms")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_MODULE_READ)
+@PermissionsAllowed(Permission.Names.API_TERM_READ)
 public class TermController
 {
     private final TermCatalog catalog;

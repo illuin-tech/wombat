@@ -38,7 +38,12 @@ const metadata = computed(() => Object.entries(props.entry?.metadata ?? {}))
                 <code class="tech-name">{{ value.term }}</code>
               </RouterLink>
               <template v-else-if="value.type === 'items'">
-                <span v-for="(item, index) in value.items" :key="index" class="term-details-item">{{ metadataText(item) }}</span>
+                <span v-for="(item, index) in value.items" :key="index" class="term-details-item">
+                  <RouterLink v-if="item.type === 'term'" :to="{ name: 'encyclopaedia-type', params: { format: item.format }, query: { term: item.term } }">
+                    <code class="tech-name">{{ item.term }}</code>
+                  </RouterLink>
+                  <template v-else>{{ metadataText(item) }}</template>
+                </span>
               </template>
               <template v-else>{{ metadataText(value) }}</template>
             </dd>

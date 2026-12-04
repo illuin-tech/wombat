@@ -65,7 +65,8 @@ public enum Role
             API_SIMULATION_READ,
             API_ENVIRONMENT_READ,
             API_ASSET_READ,
-            API_MODULE_READ
+            API_MODULE_READ,
+            API_TERM_READ
         ));
 
         static Set<Permission> with(Permission... extra)

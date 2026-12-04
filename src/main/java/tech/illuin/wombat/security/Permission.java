@@ -25,6 +25,7 @@ public enum Permission
     API_METRIC_WRITE(Names.API_METRIC_WRITE, true),
     API_MODULE_READ(Names.API_MODULE_READ, true),
     API_MODULE_MANAGE(Names.API_MODULE_MANAGE, true),
+    API_TERM_READ(Names.API_TERM_READ, true),
     API_APIKEY_MANAGE(Names.API_APIKEY_MANAGE, false),
     API_APIKEY_ADMIN(Names.API_APIKEY_ADMIN, false),
     API_USER_MANAGE(Names.API_USER_MANAGE, false),
@@ -76,6 +77,7 @@ public enum Permission
         public static final String API_SIMULATION_WRITE = "api.simulation.write";
         public static final String API_MODULE_READ = "api.module.read";
         public static final String API_MODULE_MANAGE = "api.module.manage";
+        public static final String API_TERM_READ = "api.term.read";
         public static final String API_ENVIRONMENT_READ = "api.environment.read";
         public static final String API_ENVIRONMENT_WRITE = "api.environment.write";
         public static final String API_ASSET_READ = "api.asset.read";

@@ -92,9 +92,16 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           <span class="encyclopaedia-card-label">{{ card.label }}</span>
           <SkeletonBlock v-if="vocabularies.loading.value && !vocabularies.data.value" width="80px" height="28px" />
           <span v-else class="encyclopaedia-card-total">{{ card.total.toLocaleString('en-US') }}</span>
-          <span v-for="counted in card.vocabularies" :key="counted.vocabulary" class="encyclopaedia-card-line">
-            <span class="vocabulary-tag">{{ counted.vocabulary }}</span>
-            <span>{{ counted.count.toLocaleString('en-US') }}</span>
+          <span class="encyclopaedia-card-vocabularies">
+            <span v-for="counted in card.vocabularies" :key="counted.vocabulary" class="vocabulary-count">
+              <span class="vocabulary-tag">{{ counted.vocabulary }}</span>
+              <span class="vocabulary-count-value">{{ counted.count.toLocaleString('en-US') }}</span>
+            </span>
+            <span
+              v-if="card.more.length > 0"
+              class="vocabulary-count vocabulary-count-value"
+              :title="card.more.map(counted => `${counted.vocabulary}: ${counted.count.toLocaleString('en-US')}`).join('\n')"
+            >+{{ card.more.length }}</span>
           </span>
         </RouterLink>
       </div>

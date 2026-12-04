@@ -150,6 +150,8 @@ wombat:
       # How often the terms the modules know are listed again, from startup, e.g. the models and instance types of the
       # Ecologits and Boavizta APIs, which the asset forms suggest; "off" never lists them
       refresh-every: 24h
+      # How long after startup the terms are first listed, so that listing them doesn't slow the startup down
+      refresh-delay: 15s
     # The settings of each module, by its full name; see doc/modules.md. Those below are the modules' own defaults
     settings:
       tech.illuin.wombat-module.boavizta:
@@ -161,6 +163,17 @@ wombat:
       tech.illuin.wombat-module.llm-openrouter:
         api-url: "https://openrouter.ai/api"
         #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.models-dev:
+        uri: "https://models.dev/"
+        #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.openmodels:
+        uri: "https://api.openmodels.run/"
+        #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.huggingface:
+        uri: "https://huggingface.co/"
+        #proxy-url: "http://proxy.example.com:3128"
+        # The users or organizations whose models are listed; the module's default is the main open-weight labs
+        #authors: ["Qwen", "mistralai", "meta-llama"]
 
   ## Secret Resolution Configuration
   # Write mode defaults to "disabled".

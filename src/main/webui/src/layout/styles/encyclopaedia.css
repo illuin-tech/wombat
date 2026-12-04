@@ -5,7 +5,11 @@
 .encyclopaedia-card:hover, .encyclopaedia-card:focus-visible { border-color: var(--accent-indigo); }
 .encyclopaedia-card-label { font-size: 15px; font-weight: 600; }
 .encyclopaedia-card-total { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
-.encyclopaedia-card-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+/* One split pill per vocabulary, its name in the vocabulary colour and its count in grey, wrapping as vocabularies are added */
+.encyclopaedia-card-vocabularies { display: flex; flex-wrap: wrap; gap: 6px; }
+.vocabulary-count { display: inline-flex; border-radius: 20px; overflow: hidden; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.vocabulary-count .vocabulary-tag { border-radius: 0; }
+.vocabulary-count-value { padding: 2px 8px; background: color-mix(in srgb, var(--text) 5%, var(--surface)); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .encyclopaedia-breadcrumb { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-muted); }
 .encyclopaedia-breadcrumb a { color: var(--accent-indigo); text-decoration: none; }
 .encyclopaedia-breadcrumb a:hover { text-decoration: underline; }
@@ -24,6 +28,8 @@
 /* A type's list and its details: the panel stays in view as the list scrolls */
 .encyclopaedia-browse { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .encyclopaedia-browse > .table-card { flex: 2 1 520px; min-width: 0; overflow-x: auto; container-type: inline-size; }
+/* The card's corner decoration sits past its edge: in a scrolling card it would add a horizontal scroll */
+.encyclopaedia-browse > .table-card::after { display: none; }
 .record-table tr.selected td, .record-table .record-row.selected:hover td { background: var(--accent-indigo-soft); }
 .term-key { font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
 .metadata-tags { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; white-space: nowrap; }

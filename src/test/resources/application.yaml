@@ -73,5 +73,11 @@ wombat:
         uri: "http://localhost:0/ecologits/"
       tech.illuin.wombat-module.llm-openrouter:
         api-url: "http://localhost:0/openrouter"
+      tech.illuin.wombat-module.models-dev:
+        uri: "http://localhost:0/models-dev/"
+      tech.illuin.wombat-module.openmodels:
+        uri: "http://localhost:0/openmodels/"
+      tech.illuin.wombat-module.huggingface:
+        uri: "http://localhost:0/huggingface/"
     extension:
       path: "/target/extensions"

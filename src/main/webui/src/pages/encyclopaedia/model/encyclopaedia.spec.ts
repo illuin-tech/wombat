@@ -14,7 +14,15 @@ describe('typeCards', () => {
 
     expect(cards.map(card => card.label)).toEqual(['Models', 'Model providers', 'Cloud providers', 'Cloud instance types'])
     expect(cards[0]).toMatchObject({ total: 720, vocabularies: [{ vocabulary: 'openrouter', count: 369 }, { vocabulary: 'ecologits', count: 351 }] })
-    expect(cards[2]).toMatchObject({ total: 0, vocabularies: [] })
+    expect(cards[2]).toMatchObject({ total: 0, vocabularies: [], more: [] })
+  })
+
+  it('shows four vocabularies on a card, the others as more', () => {
+    const cards = typeCards(['a', 'b', 'c', 'd', 'e', 'f'].map((name, index) => vocabulary(name, { 'model-id': 10 - index })))
+
+    expect(cards[0].total).toBe(45)
+    expect(cards[0].vocabularies.map(counted => counted.vocabulary)).toEqual(['a', 'b', 'c', 'd'])
+    expect(cards[0].more).toEqual([{ vocabulary: 'e', count: 6 }, { vocabulary: 'f', count: 5 }])
   })
 })
 

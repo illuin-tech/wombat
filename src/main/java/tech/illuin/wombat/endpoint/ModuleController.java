@@ -28,7 +28,7 @@ import tech.illuin.wombat.engine.module.runtime.DeploymentConflictException;
 import tech.illuin.wombat.engine.module.registry.schema.AssetSchemaRegistry;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.Permission;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 

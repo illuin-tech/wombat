@@ -1,8 +1,8 @@
 package tech.illuin.wombat.endpoint;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
@@ -110,7 +110,7 @@ public class WorkerController
         try {
             return this.assetMapper.treeToValue(node, Asset.class);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to qualify asset " + asset.identity().id() + " of worker " + worker, e);
         }
     }

@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.module;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
@@ -110,10 +110,11 @@ class WombatModuleConfigTest
     }
 
     @Test
-    void configureQuarkusObjectMapper_ignoresUnknownProperties() throws Exception
+    void quarkusMapperCustomizer_ignoresUnknownProperties() throws Exception
     {
-        ObjectMapper mapper = new ObjectMapper();
-        this.config.configureQuarkusObjectMapper(null, mapper, List.of());
+        JsonMapper.Builder builder = JsonMapper.builder();
+        this.config.provideQuarkusMapperCustomizer(List.of()).customize(builder);
+        ObjectMapper mapper = builder.build();
         String json = """
             {
                 "firstName": "Charlie",

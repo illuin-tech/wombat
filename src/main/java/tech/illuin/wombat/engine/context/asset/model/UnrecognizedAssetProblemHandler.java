@@ -1,21 +1,19 @@
 package tech.illuin.wombat.engine.context.asset.model;
 
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
-import com.fasterxml.jackson.databind.jsontype.TypeIdResolver;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.deser.DeserializationProblemHandler;
+import tools.jackson.databind.jsontype.TypeIdResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
-
-import java.io.IOException;
 
 public class UnrecognizedAssetProblemHandler extends DeserializationProblemHandler
 {
     private static final Logger logger = LoggerFactory.getLogger(UnrecognizedAssetProblemHandler.class);
 
     @Override
-    public JavaType handleUnknownTypeId(DeserializationContext ctx, JavaType baseType, String subTypeId, TypeIdResolver idResolver, String failureMsg) throws IOException
+    public JavaType handleUnknownTypeId(DeserializationContext ctx, JavaType baseType, String subTypeId, TypeIdResolver idResolver, String failureMsg)
     {
         if (baseType != null && Asset.class.isAssignableFrom(baseType.getRawClass()))
         {

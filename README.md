@@ -123,7 +123,7 @@ flowchart LR
             SOURCE_K8S_API[K8S API]
             SOURCE_K8S_KEPLER[Kepler]
             SOURCE_K8S_SCAPHANDRE[Scaphandre]
-            SOURCE_LLM_OPENROUTER[WIP: OpenRouter]
+            SOURCE_LLM_OPENROUTER[OpenRouter]
             SOURCE_LLM_LITELLM[WIP: LiteLLM]
             SOURCE_OTHERS[Others..]
 
@@ -154,16 +154,17 @@ flowchart LR
         subgraph IMPACT_FINOPS[Wombat Cost Resolvers]
             direction LR
             FINOPS[Cost Resolving]
-            FINOPS --> OPENCOST[WIP: OpenCost]
+            FINOPS --> F_OPENROUTER[OpenRouter]
+            FINOPS --> F_OPENCOST[WIP: OpenCost]
             FINOPS --> F_OTHERS[Others..]
         end
 
         subgraph IMPACT_GREENOPS[Wombat Impact Resolvers]
             direction LR
             GREENOPS[Impact Resolving]
-            GREENOPS --> BOAVIZTA[Boavizta\nServer]
-            GREENOPS --> ECOLOGITS[EcoLogits\nLLM]
-            GREENOPS --> CLEER[WIP: CLEER\nLLM]
+            GREENOPS --> G_BOAVIZTA[Boavizta\nServer]
+            GREENOPS --> G_ECOLOGITS[EcoLogits\nLLM]
+            GREENOPS --> G_CLEER[WIP: CLEER\nLLM]
             GREENOPS --> G_OTHER[Others..]
         end
 
@@ -206,6 +207,7 @@ Here is a list of the current integrations shipped as core modules. Asset-type m
 | `tech.illuin.wombat-module.kubernetes-static`           | K8S Container | Models static Kubernetes container workloads using node counts and superposed temporal scenarios.                                             |
 | `tech.illuin.wombat-module.kepler`                      | K8S Container | Polls the CPU usage and electric power Kepler measures per container, from Prometheus.                                                        |
 | `tech.illuin.wombat-module.scaphandre`                  | K8S Container | Polls the CPU usage and electric power Scaphandre attributes per container, from Prometheus.                                                  |
+| `tech.illuin.wombat-module.llm-openrouter`              | LLM Service   | Queries OpenRouter for per-model token usage and reported cost over the evaluated time range.                                                 |
 | `tech.illuin.wombat-module.llm-prometheus`              | LLM Service   | Queries Prometheus via PromQL for LLM inference telemetry.                                                                                    |
 | `tech.illuin.wombat-module.llm-static`                  | LLM Service   | Models static LLM workloads from a yearly request volume per model, shaped by temporal scenarios.                                             |
 | `tech.illuin.wombat-module.llm-anthropic`               | LLM Service   | Queries the Anthropic Admin usage report for per-model token usage over the evaluated time range.                                             |

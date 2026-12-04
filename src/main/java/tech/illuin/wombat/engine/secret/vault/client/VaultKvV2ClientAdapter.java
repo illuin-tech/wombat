@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.secret.vault.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import io.quarkus.vault.client.VaultClient;
 import io.quarkus.vault.client.VaultClientException;
 import io.quarkus.vault.client.api.secrets.kv2.VaultSecretsKV2;
@@ -109,7 +109,7 @@ public class VaultKvV2ClientAdapter implements VaultKvV2Client
                 VaultErrorResponse response = JsonMapping.mapper.readValue(body, VaultErrorResponse.class);
                 errors = response == null ? null : response.errors();
             }
-            catch (JsonProcessingException exceptionWhileParsing) {
+            catch (JacksonException exceptionWhileParsing) {
                 return false;
             }
         }

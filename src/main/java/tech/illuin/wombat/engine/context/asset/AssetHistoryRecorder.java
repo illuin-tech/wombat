@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.context.asset;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
@@ -36,7 +36,7 @@ public class AssetHistoryRecorder
         try {
             return MAPPER.writeValueAsString(new AssetSnapshot(entity.id, entity.name, entity.type, entity.properties));
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize asset config snapshot for " + entity.id, e);
         }
     }

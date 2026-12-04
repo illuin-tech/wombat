@@ -1,15 +1,15 @@
 package tech.illuin.wombat.engine.module;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.jsontype.NamedType;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
-import io.quarkus.runtime.StartupEvent;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.cfg.MapperBuilder;
+import tools.jackson.databind.jsontype.NamedType;
+import tools.jackson.dataformat.yaml.YAMLMapper;
+import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.enterprise.inject.Typed;
@@ -97,9 +97,10 @@ public class WombatModuleConfig
         return new ModuleSettingsReader(wombat.module().settings(), modules, mapper, validator);
     }
 
-    public void configureQuarkusObjectMapper(@Observes StartupEvent event, ObjectMapper mapper, List<WombatModule> modules)
+    @Produces @Singleton
+    public JsonMapperBuilderCustomizer provideQuarkusMapperCustomizer(List<WombatModule> modules)
     {
-        registerSubTypes(modules, mapper);
+        return builder -> registerSubTypes(modules, builder);
     }
 
     @Produces
@@ -107,12 +108,11 @@ public class WombatModuleConfig
     @Typed(YAMLMapper.class)
     public YAMLMapper provideYAMLMapper(List<WombatModule> modules)
     {
-        YAMLMapper mapper = YAMLMapper.builder()
+        return registerSubTypes(modules, YAMLMapper.builder()
+            .configureForJackson2()
             .findAndAddModules()
             .propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE)
-            .build();
-        registerSubTypes(modules, mapper);
-        return mapper;
+        ).build();
     }
 
     @Produces
@@ -120,9 +120,7 @@ public class WombatModuleConfig
     @Typed(JsonMapper.class)
     public JsonMapper provideJsonMapper(List<WombatModule> modules)
     {
-        JsonMapper mapper = JsonMapper.builder().findAndAddModules().build();
-        registerSubTypes(modules, mapper);
-        return mapper;
+        return registerSubTypes(modules, JsonMapper.builderWithJackson2Defaults().findAndAddModules()).build();
     }
 
     /**
@@ -130,15 +128,16 @@ public class WombatModuleConfig
      * rather than as unrecognized ones. Taken from the detected modules rather than the registry, which reads the
      * database: the YAML mapper is needed at startup, before the migrations run.
      */
-    private static <O extends ObjectMapper> void registerSubTypes(List<WombatModule> modules, O mapper)
+    private static <B extends MapperBuilder<?, B>> B registerSubTypes(List<WombatModule> modules, B builder)
     {
-        mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        mapper.disable(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS);
-        mapper.addHandler(new UnrecognizedAssetProblemHandler());
+        builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        builder.disable(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS);
+        builder.addHandler(new UnrecognizedAssetProblemHandler());
         for (WombatModule module : modules)
         {
-            module.assetClass().ifPresent(assetClass -> mapper.registerSubtypes(new NamedType(assetClass, module.type().name())));
-            module.settingsClass().ifPresent(settingsClass -> mapper.registerSubtypes(new NamedType(settingsClass, module.type().name())));
+            module.assetClass().ifPresent(assetClass -> builder.registerSubtypes(new NamedType(assetClass, module.type().name())));
+            module.settingsClass().ifPresent(settingsClass -> builder.registerSubtypes(new NamedType(settingsClass, module.type().name())));
         }
+        return builder;
     }
 }

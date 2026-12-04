@@ -40,7 +40,7 @@ class RoleTest
                 Permission.UI_SIMULATIONS_READ, Permission.UI_ENCYCLOPAEDIA_READ,
                 Permission.API_APIKEY_MANAGE,
                 Permission.API_IMPACT_READ, Permission.API_SIMULATION_READ, Permission.API_ENVIRONMENT_READ,
-                Permission.API_ASSET_READ, Permission.API_MODULE_READ
+                Permission.API_ASSET_READ, Permission.API_MODULE_READ, Permission.API_TERM_READ
             ),
             Role.USER.permissions()
         );

@@ -82,7 +82,7 @@ class TermControllerTest
     @Test
     @TestSecurity(user = "someone", roles = "unrelated", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "someone@example.com"))
-    void everyEndpoint_requiresModuleReadPermission()
+    void everyEndpoint_requiresTermReadPermission()
     {
         given().queryParam("format", "model-id").when().get("/api/terms").then().statusCode(403);
         given().queryParam("format", "model-id").queryParam("term", "ecologits:gpt-4o").when().get("/api/terms/entry").then().statusCode(403);

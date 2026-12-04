@@ -70,6 +70,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `api.metric.write`     | ✓    |      |                 |
 | `api.module.read`      | ✓    | ✓   | ✓              |
 | `api.module.manage`    | ✓    |      |                 |
+| `api.term.read`        | ✓    | ✓   | ✓              |
 | `api.apikey.manage`    | ✓    | ✓   | ✓              |
 | `api.apikey.admin`     | ✓    |      | ✓              |
 | `api.user.manage`      | ✓    |      |                 |

@@ -19,6 +19,7 @@ export type Permission =
   | 'api.metric.write'
   | 'api.module.read'
   | 'api.module.manage'
+  | 'api.term.read'
   | 'api.apikey.manage'
   | 'api.apikey.admin'
   | 'api.user.manage'

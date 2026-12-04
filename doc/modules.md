@@ -165,6 +165,9 @@ A module given no settings applies its own defaults. Wombat's `application.yaml`
 |---------------------------------------|----------------------------------------------------------------------------------------------------------|
 | `tech.illuin.wombat-module.boavizta`  | `uri` (default `https://api.boavizta.org/v1/`), `proxy-url`: [boavizta](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/boavizta.md)   |
 | `tech.illuin.wombat-module.ecologits` | `uri` (default `https://api.ecologits.ai/`), `proxy-url`: [ecologits](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/ecologits.md) |
+| `tech.illuin.wombat-module.models-dev` | `uri` (default `https://models.dev/`), `proxy-url`: [models-dev](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/models-dev.md) |
+| `tech.illuin.wombat-module.openmodels` | `uri` (default `https://api.openmodels.run/`), `proxy-url`: [openmodels](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/openmodels.md) |
+| `tech.illuin.wombat-module.huggingface` | `uri` (default `https://huggingface.co/`), `proxy-url`, `authors` (default the main open-weight labs): [huggingface](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/huggingface.md) |
 
 The settings are read once, at startup, and checked: a property the module does not have, a value of the wrong type, a
 missing required one or a constraint broken fails the startup, the message naming the key of each. Settings naming a

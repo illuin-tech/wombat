@@ -163,6 +163,17 @@ wombat:
       tech.illuin.wombat-module.llm-openrouter:
         api-url: "https://openrouter.ai/api"
         #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.models-dev:
+        uri: "https://models.dev/"
+        #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.openmodels:
+        uri: "https://api.openmodels.run/"
+        #proxy-url: "http://proxy.example.com:3128"
+      tech.illuin.wombat-module.huggingface:
+        uri: "https://huggingface.co/"
+        #proxy-url: "http://proxy.example.com:3128"
+        # The users or organizations whose models are listed; the module's default is the main open-weight labs
+        #authors: ["Qwen", "mistralai", "meta-llama"]
 
   ## Secret Resolution Configuration
   # Write mode defaults to "disabled".

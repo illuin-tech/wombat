@@ -202,9 +202,10 @@ class SimulationSandboxControllerTest
             .body("components.schemas.AssetImpact.properties.keySet()", hasItem("type"))
             .body("components.schemas.AssetCost.properties.keySet()", hasItem("type"))
             .body("components.schemas.SimulationAssetInfo.properties.keySet()", hasItem("source"))
-            /* A cost is in a currency, served as its code */
-            .body("components.schemas.Scaled.properties.cost.items.'$ref'", is("#/components/schemas/Money"))
-            .body("components.schemas.Currency.type", is("string"));
+            /* A cost is an amount per currency code */
+            .body("components.schemas.Scaled.properties.cost.'$ref'", is("#/components/schemas/Money"))
+            .body("components.schemas.Money.type", is("object"))
+            .body("components.schemas.Money.additionalProperties.type", is("number"));
     }
 
     private io.restassured.response.Response create(String id, Map<String, Object> extra)

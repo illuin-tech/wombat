@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
@@ -366,7 +367,7 @@ class DistributedSetupTest
 
     private static LLMData tokens(long outputTokens)
     {
-        return new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, outputTokens), 1L);
+        return new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, outputTokens), 1L, Money.NONE);
     }
 
     /** What a worker-mode instance wires around its sources. */

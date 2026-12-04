@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.persistence.model.KubernetesMetricEntity;
 
@@ -400,6 +401,24 @@ class KubernetesMetricRepositoryTest
         assertTrue(repository.averagePowerPerBucket(range(0L, HOUR_MS, HOUR_MS), List.of("c1")).isEmpty());
     }
 
+    /* Spend sums per container and bucket, through the fold too; a container whose source reports none has no entry */
+    @Test
+    void spendPerBucket_sumsEachContainerOfABucket()
+    {
+        repository.save(withSpend(sampled(0L, FIVE_MINUTES_MS, "c1", "api", 1.0), Money.of(1.0, "USD")));
+        repository.save(withSpend(sampled(FIVE_MINUTES_MS, FIVE_MINUTES_MS, "c1", "api", 1.0), Money.of(2.0, "USD").plus(Money.of(3.0, "EUR"))));
+        repository.save(sampled(0L, FIVE_MINUTES_MS, "c1", "worker", 1.0));
+        repository.save(withSpend(row(HOUR_MS, HOUR_MS, "c1", "api", 1.0), Money.of(4.0, "USD")));
+        repository.compactBucket(0L, HOUR_MS);
+
+        Map<Long, Map<String, Money>> spend = repository.spendPerBucket(range(0L, 2 * HOUR_MS, HOUR_MS), List.of("c1"));
+
+        assertEquals(Map.of(
+            0L, Map.of("api", Money.of(3.0, "USD").plus(Money.of(3.0, "EUR"))),
+            HOUR_MS, Map.of("api", Money.of(4.0, "USD"))
+        ), spend);
+    }
+
     /* A sample without power, e.g. before the source measured any, is left out rather than counted as 0 W */
     @Test
     void compactBucket_foldsThePowerOfTheSamplesThatMeasuredSome()
@@ -434,8 +453,15 @@ class KubernetesMetricRepositoryTest
     private static KubernetesMetricEntity withPower(KubernetesMetricEntity row, PowerDraw power)
     {
         KubernetesData data = source(row);
-        row.data = new KubernetesData(data.serviceId(), data.cluster(), data.namespace(), data.pod(), data.cpuNanocores(), data.ramBytes(), power);
+        row.data = new KubernetesData(data.serviceId(), data.cluster(), data.namespace(), data.pod(), data.cpuNanocores(), data.ramBytes(), power, Money.NONE);
         row.powerWatts = power.totalWatts();
+        return row;
+    }
+
+    private static KubernetesMetricEntity withSpend(KubernetesMetricEntity row, Money spend)
+    {
+        KubernetesData data = source(row);
+        row.data = new KubernetesData(data.serviceId(), data.cluster(), data.namespace(), data.pod(), data.cpuNanocores(), data.ramBytes(), data.power(), spend);
         return row;
     }
 

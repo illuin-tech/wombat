@@ -194,15 +194,15 @@ public class SimulationEvaluator
         Footprint footprint = scopes.contains(IMPACT)
             ? Footprint.sum(impacts.stream().map(AssetImpact::footprint).filter(Objects::nonNull).toList())
             : null;
-        List<Money> cost = scopes.contains(COST)
-            ? Money.sum(costs.stream().map(AssetCost::cost).filter(Objects::nonNull).toList())
+        Money cost = scopes.contains(COST)
+            ? Money.sum(costs.stream().map(AssetCost::cost).toList())
             : null;
         List<ScaledService> services = scopes.isEmpty() ? null : services(impacts, costs, scopes);
 
         Map<SimulationPeriod, Scaled> scaled = new EnumMap<>(SimulationPeriod.class);
         factors(window).forEach((period, factor) -> scaled.put(period, new Scaled(
             footprint != null ? footprint.multiply(factor) : null,
-            ScaledService.multiply(cost, factor),
+            cost != null ? cost.multiply(factor) : null,
             services != null ? services.stream().map(service -> service.multiply(factor)).toList() : null
         )));
         return scaled;
@@ -223,8 +223,8 @@ public class SimulationEvaluator
             Footprint impact = scopes.contains(IMPACT)
                 ? Footprint.sum(evaluated.stream().map(Scaled::impact).filter(Objects::nonNull).toList())
                 : null;
-            List<Money> cost = scopes.contains(COST)
-                ? Money.sum(evaluated.stream().map(Scaled::cost).filter(Objects::nonNull).flatMap(List::stream).toList())
+            Money cost = scopes.contains(COST)
+                ? Money.sum(evaluated.stream().map(Scaled::cost).filter(Objects::nonNull).toList())
                 : null;
             totals.put(period, new Scaled(impact, cost, null));
         }

@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.persistence.micrometer.data.Aggregation;
@@ -25,6 +26,7 @@ import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
@@ -55,6 +57,10 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
     /* A container's power parts are told apart by what they cover and their state */
     private static final Set<String> KUBERNETES_POWER_TAGS = union(KUBERNETES_TAGS, Set.of(TAG_POWER_COVERS, TAG_POWER_STATE));
 
+    private static final Map<String, Aggregation> KUBERNETES_SPEND_VALUES = Map.of(METRIC_K8S_SPEND, Aggregation.SUM);
+    /* A container's spend is told apart by its currency */
+    private static final Set<String> KUBERNETES_SPEND_TAGS = union(KUBERNETES_TAGS, Set.of(TAG_CURRENCY));
+
     private static final Map<String, Aggregation> LLM_VALUES = Map.of(METRIC_LLM_REQUEST_COUNT, Aggregation.SUM);
     private static final Set<String> LLM_TAGS = Set.of(
         TAG_ENVIRONMENT,
@@ -69,6 +75,10 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
     private static final Map<String, Aggregation> LLM_TOKEN_VALUES = Map.of(METRIC_LLM_TOKENS, Aggregation.SUM);
     /* A model's token counts are told apart by their kind */
     private static final Set<String> LLM_TOKEN_TAGS = union(LLM_TAGS, Set.of(TAG_LLM_TOKEN_KIND));
+
+    private static final Map<String, Aggregation> LLM_SPEND_VALUES = Map.of(METRIC_LLM_SPEND, Aggregation.SUM);
+    /* A model's spend is told apart by its currency */
+    private static final Set<String> LLM_SPEND_TAGS = union(LLM_TAGS, Set.of(TAG_CURRENCY));
 
     private static final Logger logger = LoggerFactory.getLogger(WombatStepMeterRegistry.class);
 
@@ -103,8 +113,18 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         logger.info("publish() invoked at wallTime={} for window starting at {}", this.clock.wallTime(), bucketMs);
 
         List<Meter> meters = this.getMeters();
-        this.publishKubernetesData(bucketMs, gather(meters, KUBERNETES_TAGS, KUBERNETES_VALUES), power(gather(meters, KUBERNETES_POWER_TAGS, KUBERNETES_POWER_VALUES)));
-        this.publishLLMData(bucketMs, gather(meters, LLM_TAGS, LLM_VALUES), tokens(gather(meters, LLM_TOKEN_TAGS, LLM_TOKEN_VALUES)));
+        this.publishKubernetesData(
+            bucketMs,
+            gather(meters, KUBERNETES_TAGS, KUBERNETES_VALUES),
+            power(gather(meters, KUBERNETES_POWER_TAGS, KUBERNETES_POWER_VALUES)),
+            spend(gather(meters, KUBERNETES_SPEND_TAGS, KUBERNETES_SPEND_VALUES), METRIC_K8S_SPEND, WombatStepMeterRegistry::containerOf)
+        );
+        this.publishLLMData(
+            bucketMs,
+            gather(meters, LLM_TAGS, LLM_VALUES),
+            tokens(gather(meters, LLM_TOKEN_TAGS, LLM_TOKEN_VALUES)),
+            spend(gather(meters, LLM_SPEND_TAGS, LLM_SPEND_VALUES), METRIC_LLM_SPEND, WombatStepMeterRegistry::modelOf)
+        );
     }
 
     private long closedBucketStart()
@@ -126,7 +146,7 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         return groups.values();
     }
 
-    private void publishKubernetesData(long ms, Collection<MetricGroup> groups, Map<List<String>, PowerDraw> power)
+    private void publishKubernetesData(long ms, Collection<MetricGroup> groups, Map<List<String>, PowerDraw> power, Map<List<String>, Money> spend)
     {
         List<MetricSample<KubernetesData>> samples = new ArrayList<>();
         for (MetricGroup group : groups)
@@ -146,7 +166,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
                 group.tag(TAG_K8S_POD).orElseThrow(),
                 cpu.get(),
                 ram.get(),
-                power.getOrDefault(containerOf(group), PowerDraw.NONE)
+                power.getOrDefault(containerOf(group), PowerDraw.NONE),
+                spend.getOrDefault(containerOf(group), Money.NONE)
             );
             samples.add(MetricSample.of(identityOf(group), ms, this.stepMs, data));
         }
@@ -160,14 +181,15 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
         logger.info("Persisted {} container sample(s) at {}", samples.size(), ms);
     }
 
-    private void publishLLMData(long ms, Collection<MetricGroup> groups, Map<List<String>, TokenUsage> tokens)
+    private void publishLLMData(long ms, Collection<MetricGroup> groups, Map<List<String>, TokenUsage> tokens, Map<List<String>, Money> spend)
     {
         List<MetricSample<LLMData>> samples = new ArrayList<>();
         for (MetricGroup group : groups)
         {
             Optional<Double> requests = group.value(METRIC_LLM_REQUEST_COUNT);
             TokenUsage modelTokens = tokens.getOrDefault(modelOf(group), TokenUsage.NONE);
-            if (requests.isEmpty() && modelTokens.isEmpty())
+            Money modelSpend = spend.getOrDefault(modelOf(group), Money.NONE);
+            if (requests.isEmpty() && modelTokens.isEmpty() && modelSpend.isEmpty())
             {
                 logger.debug("No sample in the last window for model {}, skipping", group.tag(TAG_LLM_MODEL).orElse("<unknown>"));
                 continue;
@@ -179,7 +201,8 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
                 group.tag(TAG_LLM_MODEL).map(ModelId::of).orElseThrow(),
                 group.tag(TAG_LLM_LOCATION).flatMap(Country::ofCode).orElseThrow(),
                 modelTokens,
-                requests.map(Double::longValue).orElse(0L)
+                requests.map(Double::longValue).orElse(0L),
+                modelSpend
             );
 
             samples.add(MetricSample.of(identityOf(group), ms, this.stepMs, data));
@@ -229,6 +252,22 @@ public class WombatStepMeterRegistry extends StepMeterRegistry
             tokens.merge(modelOf(group), TokenUsage.of(kind, count.get().longValue()), TokenUsage::plus);
         }
         return tokens;
+    }
+
+    /**
+     * @return the spend of each container or model, by {@code key}
+     */
+    private static Map<List<String>, Money> spend(Collection<MetricGroup> groups, String metric, Function<MetricGroup, List<String>> key)
+    {
+        Map<List<String>, Money> spend = new HashMap<>();
+        for (MetricGroup group : groups)
+        {
+            Optional<Double> amount = group.value(metric);
+            if (amount.isEmpty())
+                continue;
+            spend.merge(key.apply(group), Money.of(amount.get(), group.tag(TAG_CURRENCY).orElseThrow()), Money::plus);
+        }
+        return spend;
     }
 
     /* The LLM tags, which a model's request and token meters share */

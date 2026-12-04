@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.persistence.backend.postgres.PostgresTestContainer;
 import tech.illuin.wombat.persistence.model.LLMDataConverter;
@@ -72,7 +73,7 @@ class ModelMetricsTokensMigrationTest
         {
             assertTrue(row.next());
             assertEquals(
-                new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 500), 3),
+                new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 500), 3, Money.NONE),
                 new LLMDataConverter().convertToEntityAttribute(row.getString("data"))
             );
             assertEquals(500L, row.getLong("output_tokens"));

@@ -8,6 +8,7 @@ export type Permission =
   | 'ui.modules.manage'
   | 'ui.simulations.read'
   | 'ui.simulations.manage'
+  | 'ui.encyclopaedia.read'
   | 'api.impact.read'
   | 'api.simulation.read'
   | 'api.simulation.write'

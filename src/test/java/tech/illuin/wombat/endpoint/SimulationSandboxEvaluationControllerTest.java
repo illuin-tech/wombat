@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
@@ -94,12 +95,12 @@ class SimulationSandboxEvaluationControllerTest
             /* One day of thirty; JSON numbers are read as floats */
             .body("payload.assets[0].coverage", is((float) (1.0 / 30)))
             .body("payload.assets[0].result[0].provider", is("BOAVIZTA"))
-            /* No module provides a cost-resolver: there is no cost evaluation */
-            .body("payload.assets[0].result.type", is(List.of("IMPACT")))
+            /* kubernetes-metrics sums the measured spend: a cost evaluation, with no amount since none was reported */
+            .body("payload.assets[0].result.type", is(List.of("IMPACT", "COST")))
             .body("payload.assets[0].result[0]", not(hasKey("assetIdentity")))
             .body("payload.assets[0].scaled.YEAR.impact.gwp", notNullValue())
             /* Evaluated, but priced by no module yet */
-            .body("payload.assets[0].scaled.YEAR.cost", empty())
+            .body("payload.assets[0].scaled.YEAR.cost", anEmptyMap())
             .body("payload.assets[0].scaled.YEAR.services", not(empty()))
             .body("payload.assets[0].scaled.YEAR.services[0].impact.gwp", notNullValue())
             .body("payload.totals.DAY.impact.gwp", notNullValue());

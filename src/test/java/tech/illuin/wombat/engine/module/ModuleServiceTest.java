@@ -253,7 +253,8 @@ class ModuleServiceTest
 
         assertEquals(new ModulePrecedence(List.of(new FamilyPrecedence(ServiceFamily.KUBERNETES_CONTAINER, List.of(
             new FeaturePrecedence(Feature.activity, List.of(METRICS), List.of(METRICS), false),
-            new FeaturePrecedence(Feature.impact, List.of(ESTIMATOR.name(), BOAVIZTA), List.of(ESTIMATOR.name(), BOAVIZTA), false)
+            new FeaturePrecedence(Feature.impact, List.of(ESTIMATOR.name(), BOAVIZTA), List.of(ESTIMATOR.name(), BOAVIZTA), false),
+            new FeaturePrecedence(Feature.cost, List.of(METRICS), List.of(METRICS), false)
         ))), false), precedence);
     }
 
@@ -281,7 +282,8 @@ class ModuleServiceTest
         assertTrue(precedence.changed());
         assertEquals(List.of(
             new FeaturePrecedence(Feature.activity, List.of(METRICS), List.of(), true),
-            new FeaturePrecedence(Feature.impact, List.of(ESTIMATOR.name(), BOAVIZTA), List.of(BOAVIZTA, ESTIMATOR.name()), true)
+            new FeaturePrecedence(Feature.impact, List.of(ESTIMATOR.name(), BOAVIZTA), List.of(BOAVIZTA, ESTIMATOR.name()), true),
+            new FeaturePrecedence(Feature.cost, List.of(METRICS), List.of(), true)
         ), precedence.families().getFirst().features());
     }
 

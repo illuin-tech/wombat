@@ -10,15 +10,21 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.persistence.WombatPersistenceException;
 import tech.illuin.wombat.core.source.persistence.micrometer.mapped.KubernetesMapper;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.LLMMapper;
 import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
@@ -96,11 +102,11 @@ class WombatStepMeterRegistryTest
         persister.persist(identity, type, List.of(new KubernetesData("api", "asset", "shop", "pod", 100.0, 0.0, PowerDraw.of(
             PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 10.0),
             PowerDraw.Part.of(PowerComponent.CPU, PowerState.IDLE_ONLY, 4.0)
-        ))));
+        ), Money.NONE)));
         persister.persist(identity, type, List.of(new KubernetesData("api", "asset", "shop", "pod", 300.0, 0.0, PowerDraw.of(
             PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 20.0),
             PowerDraw.Part.of(PowerComponent.CPU, PowerState.IDLE_ONLY, 8.0)
-        ))));
+        ), Money.NONE)));
 
         this.closeWindow();
 
@@ -118,6 +124,21 @@ class WombatStepMeterRegistryTest
         this.closeWindow();
 
         assertEquals(PowerDraw.NONE, this.captureKubernetesRow().data().power());
+    }
+
+    /* Through the core's persister, as the power: each sample is what was spent since the previous one */
+    @Test
+    void publish_sumsTheSpendOfTheWindow_perCurrency() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new LLMMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "llm-openrouter", ActivityRegime.MEASURED, ServiceFamily.LLM);
+        AssetIdentity identity = AssetIdentity.of("asset", "env", type);
+        persister.persist(identity, type, List.of(spent(Money.of(0.5, "USD"))));
+        persister.persist(identity, type, List.of(spent(Money.of(0.25, "USD").plus(Money.of(1.0, "EUR")))));
+
+        this.closeWindow();
+
+        assertEquals(Money.of(0.75, "USD").plus(Money.of(1.0, "EUR")), this.captureLLMRow().data().spend());
     }
 
     /** Each sample is the tokens produced since the previous one, so the window holds their total. */
@@ -239,6 +260,11 @@ class WombatStepMeterRegistryTest
     private MetricSample<KubernetesData> captureKubernetesRow()
     {
         return captureSingle(this.kubernetesStore);
+    }
+
+    private static LLMData spent(Money spend)
+    {
+        return new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, TokenUsage.of(OUTPUT, 10L), 1L, spend);
     }
 
     private MetricSample<LLMData> captureLLMRow()

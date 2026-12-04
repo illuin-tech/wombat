@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.persistence.backend.api.store.MetricSample;
 import tech.illuin.wombat.persistence.database.LLMDatabaseStore;
@@ -53,7 +54,7 @@ class LLMModelMetricRepositoryTest
         repository.save(row(1000L, "p-llm", "mistral-large-latest", 42L));
 
         LLMMetricEntity persisted = repository.listAll().get(0);
-        assertEquals(new LLMData("mistral-large-latest", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 42L), 1L), persisted.data);
+        assertEquals(new LLMData("mistral-large-latest", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 42L), 1L, Money.NONE), persisted.data);
         assertEquals(42L, persisted.outputTokens);
         assertEquals(1L, persisted.requestCount);
     }
@@ -245,8 +246,8 @@ class LLMModelMetricRepositoryTest
     {
         AssetIdentity asset = new AssetIdentity("p-llm", "env", "tech.illuin.wombat-module.llm-prometheus");
         new LLMDatabaseStore(repository).save(List.of(
-            MetricSample.of(asset, 0L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 500L), 3L)),
-            MetricSample.of(asset, 60_000L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 700L), 4L))
+            MetricSample.of(asset, 0L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 500L), 3L, Money.NONE)),
+            MetricSample.of(asset, 60_000L, 60_000L, new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, 700L), 4L, Money.NONE))
         ));
 
         repository.compactBucket(0L, HOUR_MS);
@@ -285,6 +286,24 @@ class LLMModelMetricRepositoryTest
         assertEquals(5000L, folded.inputTokens);
         assertNull(folded.cachedInputTokens);
         assertEquals(150L, folded.outputTokens);
+    }
+
+    /* Spend sums per currency through the fold and the read, and a service whose source reports none has none */
+    @Test
+    void compactBucket_sumsTheSpend_whichServiceActivitiesPerBucketReadsBack()
+    {
+        repository.save(List.of(
+            spent(sampled(0L, "p-llm", "m", 10L), Money.of(0.5, "USD")),
+            spent(sampled(1000L, "p-llm", "m", 10L), Money.of(0.25, "USD").plus(Money.of(1.0, "EUR"))),
+            sampled(2000L, "p-llm", "m", 10L),
+            sampled(0L, "p-llm", "other", 10L)
+        ));
+
+        repository.compactBucket(0L, HOUR_MS);
+
+        Map<String, LLMServiceActivity> activities = repository.serviceActivitiesPerBucket(range(0L, HOUR_MS, HOUR_MS), "p-llm").get(0L);
+        assertEquals(Money.of(0.75, "USD").plus(Money.of(1.0, "EUR")), activities.get("m").spend());
+        assertEquals(Money.NONE, activities.get("other").spend());
     }
 
     @Test
@@ -333,9 +352,16 @@ class LLMModelMetricRepositoryTest
         LLMMetricEntity row = new LLMMetricEntity();
         row.instantMs = instantMs;
         row.assign(new AssetIdentity(assetId, "env", "tech.illuin.wombat-module.llm-prometheus"));
-        row.data = new LLMData(model, ModelProviderId.of("mistralai"), ModelId.of(model), FRANCE, tokens, requestCount);
+        row.data = new LLMData(model, ModelProviderId.of("mistralai"), ModelId.of(model), FRANCE, tokens, requestCount, Money.NONE);
         row.assignTokens(tokens);
         row.requestCount = requestCount;
+        return row;
+    }
+
+    private static LLMMetricEntity spent(LLMMetricEntity row, Money spend)
+    {
+        LLMData data = row.data;
+        row.data = new LLMData(data.serviceId(), data.provider(), data.model(), data.location(), data.tokens(), data.requests(), spend);
         return row;
     }
 

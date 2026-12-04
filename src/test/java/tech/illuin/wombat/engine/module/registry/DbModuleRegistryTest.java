@@ -281,7 +281,7 @@ class DbModuleRegistryTest
         assertEquals(1, modules.get(K8S).ordering());
         assertEquals(3, modules.get(BOAVIZTA).ordering());
         assertEquals(Set.of(Feature.impact, Feature.referential), modules.get(BOAVIZTA).provides());
-        assertEquals(Set.of(Feature.activity), modules.get(METRICS).provides());
+        assertEquals(Set.of(Feature.activity, Feature.cost), modules.get(METRICS).provides());
         assertEquals(4, modules.get(REMOVED_ESTIMATOR.name()).ordering());
         assertEquals(Set.of(), modules.get(REMOVED_ESTIMATOR.name()).provides(), "not detected here, so unknown");
     }

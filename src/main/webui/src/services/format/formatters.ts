@@ -42,6 +42,11 @@ export function asDecimal(value: number | null | undefined): string {
   return value.toFixed(2).replace(/\.?0+$/, '')
 }
 
+/** An amount per currency as shown, never converted, e.g. "12.5 EUR + 3 USD"; empty for none. */
+export function moneyText(money: Readonly<Record<string, number>>): string {
+  return Object.entries(money).map(([currency, value]) => `${asDecimal(value)} ${currency}`).join(' + ')
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** `MMM d, yyyy HH:mm 'UTC'`, as the users page displayed dates, or "—". */

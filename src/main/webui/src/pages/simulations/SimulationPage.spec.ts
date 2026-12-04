@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { EnvironmentInfo } from '@/domain/environment'
 import type { ModuleMetadata } from '@/domain/module'
 import type { Footprint } from '@/domain/impact'
-import type { Money, SimulationAssetInfo, SimulationEvaluation, SimulationInfo } from '@/domain/simulation'
+import type { SimulationAssetInfo, SimulationEvaluation, SimulationInfo } from '@/domain/simulation'
 import { fetchEnvironments } from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
 import {
@@ -65,8 +65,8 @@ function footprint(gwp: number): Footprint {
 /* As the server scales the chatbot's one service */
 const scaled = (perDay: number) => Object.fromEntries(([['DAY', 1], ['WEEK', 7], ['MONTH', 30], ['YEAR', 365]] as const).map(([period, days]) => [period, {
   impact: footprint(perDay * days),
-  cost: [] as Money[],
-  services: [{ serviceId: 'mistral-large', assetType: llmStatic.type, impact: footprint(perDay * days), cost: [] as Money[] }],
+  cost: {},
+  services: [{ serviceId: 'mistral-large', assetType: llmStatic.type, impact: footprint(perDay * days), cost: {} }],
 }])) as SimulationEvaluation['totals']
 /* The chatbot's impact over the month-long window: 60 kgCO2eq */
 const chatbotImpact = {

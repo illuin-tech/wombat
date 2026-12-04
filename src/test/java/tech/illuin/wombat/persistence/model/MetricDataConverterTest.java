@@ -3,6 +3,7 @@ package tech.illuin.wombat.persistence.model;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
@@ -33,7 +34,7 @@ class MetricDataConverterTest
     @Test
     void llmData_survivesARoundTrip()
     {
-        LLMData data = new LLMData("mistral-large-latest", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 1234L), 2L);
+        LLMData data = new LLMData("mistral-large-latest", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 1234L), 2L, Money.NONE);
         assertEquals(data, this.llm.convertToEntityAttribute(this.llm.convertToDatabaseColumn(data)));
     }
 
@@ -48,7 +49,7 @@ class MetricDataConverterTest
         assertContainsKey(kubernetesJson, "cluster");
         assertContainsKey(kubernetesJson, "namespace");
 
-        String llmJson = this.llm.convertToDatabaseColumn(new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("model"), FRANCE, TokenUsage.of(OUTPUT, 500L), 1L));
+        String llmJson = this.llm.convertToDatabaseColumn(new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("model"), FRANCE, TokenUsage.of(OUTPUT, 500L), 1L, Money.NONE));
         assertContainsKey(llmJson, "serviceId");
         assertContainsKey(llmJson, "provider");
         assertContainsKey(llmJson, "model");
@@ -64,7 +65,7 @@ class MetricDataConverterTest
     void storedJson_carriesNoAssetIdentity()
     {
         String kubernetesJson = this.kubernetes.convertToDatabaseColumn(new KubernetesData("svc", "cluster-1", "ns", "pod", 1.0, 2.0));
-        String llmJson = this.llm.convertToDatabaseColumn(new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("model"), FRANCE, TokenUsage.of(OUTPUT, 500L), 1L));
+        String llmJson = this.llm.convertToDatabaseColumn(new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("model"), FRANCE, TokenUsage.of(OUTPUT, 500L), 1L, Money.NONE));
 
         for (String json : new String[] { kubernetesJson, llmJson })
         {
@@ -99,7 +100,7 @@ class MetricDataConverterTest
         KubernetesData actualK8s = this.kubernetes.convertToEntityAttribute(k8sWithExtra);
         assertEquals(expectedK8s, actualK8s);
 
-        LLMData expectedLlm = new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 100L), 5L);
+        LLMData expectedLlm = new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 100L), 5L, Money.NONE);
         String baseLlm = this.llm.convertToDatabaseColumn(expectedLlm);
         String llmWithExtra = baseLlm.substring(0, baseLlm.lastIndexOf('}')) + ",\"unknownField\":999}";
         LLMData actualLlm = this.llm.convertToEntityAttribute(llmWithExtra);

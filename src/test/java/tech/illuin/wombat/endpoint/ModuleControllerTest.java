@@ -366,7 +366,7 @@ class ModuleControllerTest
             .then()
             .statusCode(200)
             .body("payload.changed", is(false))
-            .body("payload.families.find { it.family == 'KUBERNETES_CONTAINER' }.features.feature", contains("activity", "impact"))
+            .body("payload.families.find { it.family == 'KUBERNETES_CONTAINER' }.features.feature", contains("activity", "impact", "cost"))
             .body("payload.families.find { it.family == 'KUBERNETES_CONTAINER' }.features.find { it.feature == 'impact' }.deployed", contains(BOAVIZTA_ID));
     }
 

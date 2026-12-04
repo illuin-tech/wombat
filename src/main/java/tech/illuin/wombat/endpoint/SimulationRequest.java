@@ -14,6 +14,7 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedAsset;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedProfile;
@@ -78,7 +79,8 @@ public record SimulationRequest(
                     profile.model(),
                     profile.location(),
                     TokenUsage.of(TokenKind.OUTPUT, this.outputTokenPerRequest * this.requestCount),
-                    this.requestCount
+                    this.requestCount,
+                    Money.NONE
                 );
                 return new LLMActivityData(
                     ActivityRegime.MODELED,

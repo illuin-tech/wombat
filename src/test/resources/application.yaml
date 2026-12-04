@@ -71,5 +71,7 @@ wombat:
         proxy-url: "http://proxy.example.com:3128"
       tech.illuin.wombat-module.ecologits:
         uri: "http://localhost:0/ecologits/"
+      tech.illuin.wombat-module.llm-openrouter:
+        api-url: "http://localhost:0/openrouter"
     extension:
       path: "/target/extensions"

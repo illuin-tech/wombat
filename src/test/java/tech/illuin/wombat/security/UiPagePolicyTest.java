@@ -34,6 +34,8 @@ class UiPagePolicyTest
         assertEquals(tech.illuin.wombat.security.Permission.UI_SIMULATIONS_READ, UiPagePolicy.requiredFor("/simulations"));
         assertEquals(tech.illuin.wombat.security.Permission.UI_SIMULATIONS_READ, UiPagePolicy.requiredFor("/simulations/what-if"));
         assertEquals(tech.illuin.wombat.security.Permission.UI_SIMULATIONS_MANAGE, UiPagePolicy.requiredFor("/simulations/new"));
+        assertEquals(tech.illuin.wombat.security.Permission.UI_ENCYCLOPAEDIA_READ, UiPagePolicy.requiredFor("/encyclopaedia"));
+        assertEquals(tech.illuin.wombat.security.Permission.UI_ENCYCLOPAEDIA_READ, UiPagePolicy.requiredFor("/encyclopaedia/model-id"));
     }
 
     @Test

@@ -16,6 +16,8 @@ import SimulationsView from '@/pages/simulations/SimulationsPage.vue'
 import NewSimulationView from '@/pages/simulations/NewSimulationPage.vue'
 import SimulationView from '@/pages/simulations/SimulationPage.vue'
 import ModuleView from '@/pages/modules/ModulePage.vue'
+import EncyclopaediaView from '@/pages/encyclopaedia/EncyclopaediaPage.vue'
+import TermTypeView from '@/pages/encyclopaedia/TermTypePage.vue'
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -75,6 +77,18 @@ export const routes: RouteRecordRaw[] = [
         name: 'simulation',
         component: SimulationView,
         meta: {permission: 'ui.simulations.read'},
+    },
+    {
+        path: '/encyclopaedia',
+        name: 'encyclopaedia',
+        component: EncyclopaediaView,
+        meta: {permission: 'ui.encyclopaedia.read'},
+    },
+    {
+        path: '/encyclopaedia/:format',
+        name: 'encyclopaedia-type',
+        component: TermTypeView,
+        meta: {permission: 'ui.encyclopaedia.read'},
     },
     {
         path: '/modules',

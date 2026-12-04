@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
@@ -190,7 +191,7 @@ class MetricCompactorTest
         LLMMetricEntity row = new LLMMetricEntity();
         row.instantMs = instantMs;
         row.assign(new AssetIdentity("p-llm", "env", "tech.illuin.wombat-module.llm-prometheus"));
-        row.data = new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, tokens), requests);
+        row.data = new LLMData("m", ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, TokenUsage.of(OUTPUT, tokens), requests, Money.NONE);
         row.outputTokens = tokens;
         row.requestCount = requests;
         return row;

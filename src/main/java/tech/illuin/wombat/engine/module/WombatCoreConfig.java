@@ -2,6 +2,7 @@ package tech.illuin.wombat.engine.module;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Singleton;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.context.WombatContextProvider;
@@ -13,11 +14,11 @@ import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
-import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentFactory;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetEvaluator;
 import tech.illuin.wombat.engine.module.settings.ModuleSettingsReader;
+import tech.illuin.wombat.engine.term.CatalogTermResolver;
 import tech.illuin.wombat.engine.term.TermCatalog;
 
 import java.time.Duration;
@@ -38,16 +39,18 @@ public class WombatCoreConfig
 
     /**
      * The services handed to the modules: the secrets they read credentials from, the metric store sourced metrics are
-     * read back from, and their own settings, read once here.
+     * read back from, the terms the catalog holds, and their own settings, read once here. The catalog is built with
+     * these services, so it is looked up on use.
      */
     @Singleton
     public WombatServices provideWombatServices(
         SecretResolver secrets,
         KubernetesMetricResolver kubernetesMetrics,
         LLMMetricResolver llmMetrics,
-        ModuleSettingsReader settings
+        ModuleSettingsReader settings,
+        Instance<TermCatalog> catalog
     ) {
-        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), TermResolver.DIRECT, settings.read());
+        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), new CatalogTermResolver(catalog::get), settings.read());
     }
 
     @ApplicationScoped

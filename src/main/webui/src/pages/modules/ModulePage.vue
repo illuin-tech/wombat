@@ -48,6 +48,7 @@ const outline = computed(() => schema.value ? schemaOutline(schema.value) : [])
 const rawSchema = computed(() => JSON.stringify(schema.value, null, 2))
 
 const canManage = computed(() => can(appInfo.value?.user, 'ui.modules.manage') && can(appInfo.value?.user, 'api.module.manage'))
+const canReadEncyclopaedia = computed(() => can(appInfo.value?.user, 'ui.encyclopaedia.read'))
 const coreId = computed(() => deployment.value ? shortDeploymentId(deployment.value.latest.id) : '')
 
 async function load(): Promise<void> {
@@ -161,7 +162,13 @@ onMounted(load)
               <template v-else>Unknown</template>
             </dd>
             <template v-if="module.vocabulary">
-              <dt>Vocabulary</dt><dd><span class="vocabulary-tag">{{ module.vocabulary }}</span></dd>
+              <dt>Vocabulary</dt>
+              <dd>
+                <RouterLink v-if="canReadEncyclopaedia" class="vocabulary-link" :to="{ name: 'encyclopaedia', query: { vocabulary: module.vocabulary } }" title="See its terms in the Encyclopaedia">
+                  <span class="vocabulary-tag">{{ module.vocabulary }}</span>
+                </RouterLink>
+                <span v-else class="vocabulary-tag">{{ module.vocabulary }}</span>
+              </dd>
             </template>
             <dt>Source</dt>
             <dd>

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule;
@@ -50,6 +51,7 @@ class SimulationSandboxAssetControllerTest
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
+    @Inject AssetProfileHistoryRepository profileHistory;
     @Inject SimulationAssetService service;
     @Inject JsonMapper mapper;
 
@@ -65,7 +67,7 @@ class SimulationSandboxAssetControllerTest
     void clean()
     {
         SimulationSandboxControllerTest.clean(this.simulations, this.simulationAssets, List.of(SIMULATION, OTHER_SIMULATION));
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT), List.of(SOURCE));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, this.profileHistory, List.of(ENVIRONMENT), List.of(SOURCE));
     }
 
     @Test

@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.time.Duration;
@@ -33,6 +34,7 @@ class CachedActivityResolverTest
 
     private TimeRange timeRange;
     private Asset asset;
+    private AssetProfile profile;
     private Optional<AssetActivity> activity;
 
     @BeforeEach
@@ -47,6 +49,7 @@ class CachedActivityResolverTest
         AssetIdentity identity = new AssetIdentity("anthropic.org", "env1", "tech.illuin.wombat-module.llm-anthropic");
         this.asset = mock(Asset.class);
         when(this.asset.identity()).thenReturn(identity);
+        this.profile = mock(AssetProfile.class);
 
         this.activity = Optional.of(new AssetActivity(identity, List.of()));
     }
@@ -55,24 +58,24 @@ class CachedActivityResolverTest
     void identicalRequestsInvokeDelegateOnce() throws WombatActivityException
     {
         AssetFilter filter = AssetFilter.none();
-        when(this.delegate.resolve(this.asset, this.timeRange, filter)).thenReturn(this.activity);
+        when(this.delegate.resolve(this.asset, this.profile, this.timeRange, filter)).thenReturn(this.activity);
 
-        assertSame(this.activity, this.resolver.resolve(this.asset, this.timeRange, filter));
-        assertSame(this.activity, this.resolver.resolve(this.asset, this.timeRange, filter));
-        verify(this.delegate, times(1)).resolve(this.asset, this.timeRange, filter);
+        assertSame(this.activity, this.resolver.resolve(this.asset, this.profile, this.timeRange, filter));
+        assertSame(this.activity, this.resolver.resolve(this.asset, this.profile, this.timeRange, filter));
+        verify(this.delegate, times(1)).resolve(this.asset, this.profile, this.timeRange, filter);
     }
 
     @Test
     void filtersScopingOtherAssetsShareTheSameEntry() throws WombatActivityException
     {
         AssetFilter otherEnvironment = AssetFilter.of("env2", List.of("other"));
-        when(this.delegate.resolve(any(), any(), any())).thenReturn(this.activity);
+        when(this.delegate.resolve(any(), any(), any(), any())).thenReturn(this.activity);
 
-        this.resolver.resolve(this.asset, this.timeRange, AssetFilter.none());
-        this.resolver.resolve(this.asset, this.timeRange, otherEnvironment);
-        this.resolver.resolve(this.asset, this.timeRange, null);
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, AssetFilter.none());
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, otherEnvironment);
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, null);
 
-        verify(this.delegate, times(1)).resolve(any(), any(), any());
+        verify(this.delegate, times(1)).resolve(any(), any(), any(), any());
     }
 
     @Test
@@ -80,26 +83,39 @@ class CachedActivityResolverTest
     {
         AssetFilter modelFilter = new AssetFilter(Set.of(new AssetFilter.Environment("env1", Set.of(new AssetFilter.Asset("anthropic.org", Set.of("claude-opus-5-5"))))));
         TimeRange otherRange = new TimeRange(this.timeRange.start(), this.timeRange.end(), Duration.ofDays(1));
-        when(this.delegate.resolve(any(), any(), any())).thenReturn(this.activity);
+        when(this.delegate.resolve(any(), any(), any(), any())).thenReturn(this.activity);
 
-        this.resolver.resolve(this.asset, this.timeRange, AssetFilter.none());
-        this.resolver.resolve(this.asset, this.timeRange, modelFilter);
-        this.resolver.resolve(this.asset, otherRange, AssetFilter.none());
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, AssetFilter.none());
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, modelFilter);
+        this.resolver.resolve(this.asset, this.profile, otherRange, AssetFilter.none());
 
-        verify(this.delegate, times(3)).resolve(any(), any(), any());
+        verify(this.delegate, times(3)).resolve(any(), any(), any(), any());
+    }
+
+    @Test
+    void differingProfilesMissTheCache() throws WombatActivityException
+    {
+        AssetProfile previous = mock(AssetProfile.class);
+        when(this.delegate.resolve(any(), any(), any(), any())).thenReturn(this.activity);
+
+        this.resolver.resolve(this.asset, this.profile, this.timeRange, AssetFilter.none());
+        this.resolver.resolve(this.asset, previous, this.timeRange, AssetFilter.none());
+
+        verify(this.delegate).resolve(this.asset, this.profile, this.timeRange, AssetFilter.none());
+        verify(this.delegate).resolve(this.asset, previous, this.timeRange, AssetFilter.none());
     }
 
     @Test
     void failuresAreNotCached() throws WombatActivityException
     {
         AssetFilter filter = AssetFilter.none();
-        when(this.delegate.resolve(this.asset, this.timeRange, filter))
+        when(this.delegate.resolve(this.asset, this.profile, this.timeRange, filter))
             .thenThrow(new WombatActivityException("rate limited"))
             .thenReturn(this.activity);
 
-        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, this.timeRange, filter));
-        assertEquals(this.activity, this.resolver.resolve(this.asset, this.timeRange, filter));
-        verify(this.delegate, times(2)).resolve(this.asset, this.timeRange, filter);
+        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, this.profile, this.timeRange, filter));
+        assertEquals(this.activity, this.resolver.resolve(this.asset, this.profile, this.timeRange, filter));
+        verify(this.delegate, times(2)).resolve(this.asset, this.profile, this.timeRange, filter);
     }
 
     private record TestCacheProperties() implements ResolverCacheProperties

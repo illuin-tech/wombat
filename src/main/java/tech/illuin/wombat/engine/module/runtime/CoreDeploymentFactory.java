@@ -1,6 +1,7 @@
 package tech.illuin.wombat.engine.module.runtime;
 
 import tech.illuin.wombat.core.WombatCore;
+import tech.illuin.wombat.core.context.ProfileHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -21,14 +22,15 @@ import java.util.stream.Collectors;
 /**
  * Builds a {@link CoreDeployment} out of the beans the app provides: the context to resolve, the services modules draw
  * on (the secrets they read credentials from, the metric store sourced metrics are read back from, and their own
- * settings), the persister sourced metrics are written through, and the requested modules among those detected on this
- * instance.
+ * settings), the persister sourced metrics are written through, the profiles assets declared over time, and the requested
+ * modules among those detected on this instance.
  */
 public class CoreDeploymentFactory
 {
     private final WombatContextProvider contextProvider;
     private final WombatServices services;
     private final WombatMetricPersister persister;
+    private final ProfileHistory profileHistory;
     private final Map<String, WombatModule> modules;
     private final CachedAssetEvaluatorProperties cacheProperties;
 
@@ -36,12 +38,14 @@ public class CoreDeploymentFactory
         WombatContextProvider contextProvider,
         WombatServices services,
         WombatMetricPersister persister,
+        ProfileHistory profileHistory,
         List<WombatModule> modules,
         CachedAssetEvaluatorProperties cacheProperties
     ) {
         this.contextProvider = contextProvider;
         this.services = services;
         this.persister = persister;
+        this.profileHistory = profileHistory;
         this.modules = modules.stream().collect(Collectors.toMap(
             module -> module.type().name(),
             Function.identity()
@@ -68,11 +72,12 @@ public class CoreDeploymentFactory
            and never closed */
         WombatCore core = this.createCore(deployed);
         AssetMonitor monitor = core.createMonitor();
-        AssetEvaluator uncached = core.createEvaluator();
+        AssetEvaluator uncached = core.createEvaluator(this.profileHistory);
         AssetEvaluator evaluator = this.cacheProperties.enabled()
             ? new CachedAssetEvaluator(uncached, this.cacheProperties)
             : uncached;
 
+        /* Evaluators for asset definitions (simulations) evaluate them as defined: they have no history */
         return new CoreDeployment(version, id, deployed, missing, monitor, evaluator, core::createEvaluator, Instant.now());
     }
 

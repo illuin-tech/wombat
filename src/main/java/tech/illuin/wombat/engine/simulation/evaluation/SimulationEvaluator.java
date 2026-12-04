@@ -128,7 +128,7 @@ public class SimulationEvaluator
             Asset evaluated = this.assets.asset(asset);
             Asset resolved = this.assets.activityAsset(asset);
 
-            Optional<AssetActivity> activity = evaluator.computeActivity(resolved, new TimeRange(window.start(), window.end()), null);
+            Optional<AssetActivity> activity = evaluator.computeActivity(resolved, resolved.profile(), new TimeRange(window.start(), window.end()), null);
             if (activity.isEmpty())
                 return failed(asset, AssetStatus.NO_DATA, "No activity between " + window.start() + " and " + window.end());
 
@@ -136,9 +136,9 @@ public class SimulationEvaluator
             for (ActivityData data : activity.get().activity())
             {
                 if (scopes.contains(IMPACT))
-                    evaluator.computeImpact(evaluated, data).ifPresent(result::add);
+                    evaluator.computeImpact(evaluated, evaluated.profile(), data).ifPresent(result::add);
                 if (scopes.contains(COST))
-                    evaluator.computeCost(evaluated, data).ifPresent(result::add);
+                    evaluator.computeCost(evaluated, evaluated.profile(), data).ifPresent(result::add);
             }
             return new AssetResult(asset.id, AssetStatus.OK, null, coverage(evaluator, resolved, window), result, scale(result, window.period(), scopes));
         }
@@ -156,7 +156,7 @@ public class SimulationEvaluator
     {
         Duration resolution = window.period() == SimulationPeriod.DAY ? Duration.ofHours(1) : Duration.ofDays(1);
         long slots = window.period().duration().dividedBy(resolution);
-        long covered = evaluator.computeActivity(resolved, new TimeRange(window.start(), window.end(), resolution), null)
+        long covered = evaluator.computeActivity(resolved, resolved.profile(), new TimeRange(window.start(), window.end(), resolution), null)
             .map(activity -> activity.activity().stream()
                 .map(data -> data.range().start())
                 .distinct()

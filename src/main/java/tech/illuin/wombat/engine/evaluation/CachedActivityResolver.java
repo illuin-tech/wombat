@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.util.Optional;
@@ -37,14 +38,18 @@ public class CachedActivityResolver implements WombatActivityResolver
     }
 
     @Override @SuppressWarnings("RedundantThrows")
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(Asset asset, AssetProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
         return this.cache.get(
-            new ActivityCacheKey(asset.identity(), range, serviceIds),
-            uncheck(_ -> this.delegate.resolve(asset, range, filter))
+            new ActivityCacheKey(asset.identity(), profile, range, serviceIds),
+            uncheck(_ -> this.delegate.resolve(asset, profile, range, filter))
         );
     }
 
-    public record ActivityCacheKey(AssetIdentity identity, TimeRange range, Set<String> serviceIds) {}
+    /**
+     * @param profile the profile the asset declared over {@code range}: the asset's activity over a range is resolved
+     *                anew once its history tells another profile for it
+     */
+    public record ActivityCacheKey(AssetIdentity identity, AssetProfile profile, TimeRange range, Set<String> serviceIds) {}
 }

@@ -137,7 +137,7 @@ function notesOf(asset: T | null): string {
 /* Without the permission, secret names are not checked rather than refused */
 if (props.canCheckSecrets) provide(SECRET_CHECKER_KEY, async key => (await checkSecretKey(key)).exists)
 /* Suggestions only: a failed search offers none, and the field still takes any term */
-provide(TERM_SUGGESTER_KEY, (format, query) => searchTerms(format, query).catch(() => []))
+provide(TERM_SUGGESTER_KEY, (format, query) => searchTerms(format, query).then(page => page.entries).catch(() => []))
 
 watch(() => [props.open, props.asset] as const, ([open, asset]) => {
   if (!open) return

@@ -18,6 +18,8 @@ quarkus:
             - /api-keys/*
             - /environments
             - /environments/*
+            - /encyclopaedia
+            - /encyclopaedia/*
   quinoa:
     ui-dir: src/main/webui
     build-dir: dist

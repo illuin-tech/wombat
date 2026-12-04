@@ -55,6 +55,8 @@ public class UiPagePolicy implements HttpSecurityPolicy
             return Permission.UI_SIMULATIONS_MANAGE;
         if (path.equals("/simulations") || path.startsWith("/simulations/"))
             return Permission.UI_SIMULATIONS_READ;
+        if (path.equals("/encyclopaedia") || path.startsWith("/encyclopaedia/"))
+            return Permission.UI_ENCYCLOPAEDIA_READ;
         return Permission.UI_DASHBOARD_READ;
     }
 }

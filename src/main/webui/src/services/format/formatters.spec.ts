@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asDecimal, asIsoUtc, asLocalDateTime, asPercent, asUserDate, formatUtcDayRange } from '@/services/format/formatters'
+import { asDecimal, asIsoUtc, asLocalDateTime, asPercent, asUserDate, formatUtcDayRange, moneyText } from '@/services/format/formatters'
 
 describe('formatters (TemplateFormattersTest)', () => {
   it('formats local date times in UTC', () => {
@@ -36,5 +36,12 @@ describe('formatters (TemplateFormattersTest)', () => {
   it('formats inclusive UTC day ranges from an exclusive end instant', () => {
     expect(formatUtcDayRange('2026-06-04T00:00:00Z', '2026-06-07T00:00:00Z')).toBe('Jun 4, 2026 → Jun 6, 2026 (UTC)')
     expect(formatUtcDayRange(null, null)).toBe('— → — (UTC)')
+  })
+})
+
+describe('moneyText', () => {
+  it('shows each currency\'s amount, never converted, and nothing for none', () => {
+    expect(moneyText({ EUR: 12.5, USD: 3 })).toBe('12.5 EUR + 3 USD')
+    expect(moneyText({})).toBe('')
   })
 })

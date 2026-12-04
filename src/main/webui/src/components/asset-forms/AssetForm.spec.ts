@@ -451,7 +451,7 @@ describe('term control', () => {
     required: ['provider'],
   }
   /* As GET /api/terms serves it */
-  const entry = (vocabulary: string, key: string): TermEntry => ({ term: `${vocabulary}:${key}`, vocabulary, key })
+  const entry = (vocabulary: string, key: string): TermEntry => ({ format: 'model-id', term: `${vocabulary}:${key}`, vocabulary, key, name: null, metadata: {} })
 
   it('suggests the known terms of its format as the user types, and accepts any other', async () => {
     vi.useFakeTimers()

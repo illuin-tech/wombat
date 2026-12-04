@@ -1,0 +1,46 @@
+/* The Encyclopaedia: the landing's cards and vocabularies, a type's list and its details panel */
+.encyclopaedia-search { display: grid; gap: 6px; min-width: 240px; }
+.encyclopaedia-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.encyclopaedia-card { display: flex; flex-direction: column; gap: 10px; min-height: 150px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); color: var(--text); text-decoration: none; transition: border-color 0.15s; }
+.encyclopaedia-card:hover, .encyclopaedia-card:focus-visible { border-color: var(--accent-indigo); }
+.encyclopaedia-card-label { font-size: 15px; font-weight: 600; }
+.encyclopaedia-card-total { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+.encyclopaedia-card-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+.encyclopaedia-breadcrumb { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-muted); }
+.encyclopaedia-breadcrumb a { color: var(--accent-indigo); text-decoration: none; }
+.encyclopaedia-breadcrumb a:hover { text-decoration: underline; }
+.encyclopaedia-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; font-size: 13px; }
+.encyclopaedia-facts dt { color: var(--text-muted); }
+.encyclopaedia-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.vocabulary-module { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.vocabulary-link { display: inline-flex; text-decoration: none; }
+.vocabulary-link:hover .vocabulary-tag { box-shadow: 0 0 0 1.5px var(--accent-indigo); }
+.vocabulary-dialog { display: grid; gap: 18px; min-width: min(480px, 80vw); }
+.vocabulary-types { display: grid; gap: 8px; }
+.vocabulary-type-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 10px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-weight: 500; }
+.vocabulary-type-link:hover, .vocabulary-type-link:focus-visible { border-color: var(--accent-indigo); }
+.vocabulary-type-count { color: var(--text-muted); font-weight: 400; }
+
+/* A type's list and its details: the panel stays in view as the list scrolls */
+.encyclopaedia-browse { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.encyclopaedia-browse > .table-card { flex: 999 1 560px; min-width: 0; overflow-x: auto; }
+.record-table tr.selected td, .record-table .record-row.selected:hover td { background: var(--accent-indigo-soft); }
+.term-key { font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
+.metadata-tags { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; white-space: nowrap; }
+.metadata-tag { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; padding: 1px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text-muted); font-size: 12px; }
+.metadata-more { font-size: 12px; color: var(--text-muted); }
+.encyclopaedia-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+.encyclopaedia-pager-buttons { display: flex; gap: 8px; }
+.term-details { flex: 1 1 340px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.term-details-empty { margin: 0; }
+.term-details-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.term-details-title { display: grid; gap: 6px; min-width: 0; }
+.term-details-key { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.term-details-metadata { display: grid; gap: 8px; }
+.term-details-value { white-space: pre-line; }
+.term-details-item { display: block; }
+/* Stacked under the list on a narrow screen, the panel would be out of view: it is a sheet at the bottom instead */
+@media (max-width: 900px) {
+  .term-details { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; max-height: 65vh; z-index: 50; box-shadow: var(--shadow); }
+  .term-details-empty { display: none; }
+}

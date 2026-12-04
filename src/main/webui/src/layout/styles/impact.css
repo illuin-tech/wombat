@@ -53,14 +53,34 @@
 body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
 
 /* ── Header ── */
-.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 32px; display: flex; align-items: center; gap: 12px; }
+.header { position: relative; background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 32px; display: flex; align-items: center; gap: 12px; }
 .header-home { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: var(--radius-sm); }
 .header-home:hover h1 { color: var(--accent-green); }
 .header-home:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(22,163,74,0.18); }
 .header-logo { height: 64px; width: auto; }
 .header h1 { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
-.header h1 span { color: var(--accent-green); }
-.header-nav { display: flex; align-items: center; gap: 4px; margin-left: 24px; }
+.header-tagline span { color: var(--accent-green); }
+/* useHeaderFit spots an overflow only while nothing shrinks or wraps */
+.header > * { flex-shrink: 0; }
+.header.no-range .header-meta { display: none; }
+.header.no-tagline .header-tagline { display: none; }
+.header.no-name .header-user-name { display: none; }
+.header.no-name .header-user-trigger { padding: 6px 10px; }
+.header-nav-bar { margin-left: 24px; }
+.header-nav { display: flex; align-items: center; gap: 4px; }
+.header-nav-burger { display: none; background: var(--surface2); border: 1px solid var(--border); color: var(--text-muted); width: 34px; height: 34px; border-radius: 50%; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: color 0.15s, border-color 0.15s; }
+.header-nav-burger:hover, .header-nav-bar.open .header-nav-burger { color: var(--accent-green); border-color: var(--accent-green); }
+.header-nav-burger:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(22,163,74,0.18); }
+/* Collapsed, the nav drops below the header as a column, its menus unfolded in place */
+/* order: the menu button sits with the other buttons, on the right */
+.header.collapsed .header-nav-bar { order: 1; margin-left: 0; }
+.header.collapsed .header-nav-burger { display: inline-flex; }
+.header.collapsed .header-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 100; flex-direction: column; align-items: stretch; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); padding: 8px 16px 12px; }
+.header.collapsed .header-nav-bar.open .header-nav { display: flex; }
+.header.collapsed .header-nav-link { width: 100%; border-radius: 8px; }
+.header.collapsed .header-nav-dropdown { position: static; min-width: 0; border: none; box-shadow: none; padding: 0 0 0 20px; }
+.header.collapsed .header-nav-hover .header-nav-dropdown { display: flex; }
+.header.collapsed .header-nav-hover .header-nav-chevron, .header.collapsed .header-nav-hover .header-nav-dropdown::before { display: none; }
 .header-nav-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-muted); text-decoration: none; padding: 6px 12px; border-radius: 20px; transition: color 0.15s, background 0.15s; white-space: nowrap; }
 .header-nav-link:hover { color: var(--accent-green); background: var(--surface2); }
 .header-nav-link[aria-current="page"], .header-nav-trigger.current { color: var(--accent-green); background: var(--surface2); }
@@ -85,9 +105,10 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .theme-toggle:hover { color: var(--accent-green); border-color: var(--accent-green); }
 .theme-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(22,163,74,0.18); }
 .header-meta-length { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--border); color: var(--text-muted); font-weight: 600; }
-.header-meta + .theme-toggle { margin-left: 12px; }
+/* Hidden, the date range no longer takes the auto margin that pushes the buttons right */
+.header:not(.no-range) .header-meta + .theme-toggle { margin-left: 12px; }
 .header-user { position: relative; margin-left: auto; }
-.header-meta + .header-user { margin-left: 12px; }
+.header:not(.no-range) .header-meta + .header-user { margin-left: 12px; }
 .header-user + .theme-toggle { margin-left: 12px; }
 .header-user-trigger { display: inline-flex; align-items: center; gap: 8px; max-width: 320px; font: inherit; font-size: 12px; color: var(--text-dim); background: var(--surface2); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
 .header-user-trigger:hover, .header-user.open .header-user-trigger { color: var(--text-muted); border-color: var(--accent-green); }
@@ -237,16 +258,11 @@ body.modal-open { overflow: hidden; }
 .overview-row .kpi-card { display: flex; flex-direction: column; overflow: hidden; }
 .metrics-row  { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
 .chart-card, .kpi-card, .table-card { min-width: 0; }
-.table-card { overflow-x: auto; }
 table { min-width: 600px; }
 @media (max-width: 1100px) { .metrics-row { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 900px)  { .overview-row, .metrics-row { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
-  .header { flex-wrap: wrap; padding: 12px 16px; }
-  .header-nav { order: 10; width: 100%; margin-left: 0; }
-  .header-meta { display: none; }
-  .header-user-trigger { padding: 6px 10px; }
-  .header-user-name { display: none; }
+  .header { padding: 12px 16px; }
   .main { padding: 16px; }
   .filter-bar { padding: 12px 16px; gap: 12px; }
   .filter-group { width: 100%; }
@@ -283,7 +299,7 @@ table { min-width: 600px; }
 }
 
 /* ── Table ── */
-.table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); position: relative; }
+.table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow-sm); position: relative; }
 .table-head { padding: 16px 26px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--text); }
 table { width: 100%; border-collapse: collapse; }
 thead th { background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 10px 20px; text-align: left; }

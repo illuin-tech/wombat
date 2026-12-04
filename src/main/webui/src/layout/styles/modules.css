@@ -51,6 +51,7 @@
 @media (max-width: 720px) {
   .precedence-panels.changed { grid-template-columns: minmax(0, 1fr); }
   .precedence-arrow { justify-self: center; transform: rotate(90deg); }
+  .module-row-name .tech-name { display: none; }
 }
 
 .core-status { display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 20px; box-shadow: var(--shadow-sm); font-size: 13px; }

@@ -20,7 +20,8 @@
 .sim-copy-option:disabled { cursor: not-allowed; opacity: 0.6; }
 
 /* Results */
-.sim-results { display: flex; flex-direction: column; gap: 14px; }
+/* min-width: its tables scroll in their card, rather than widening the page */
+.sim-results { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .sim-results .chart-head { margin-bottom: 0; }
 .sim-results-body { position: relative; display: flex; flex-direction: column; gap: 16px; }
 .sim-results-window { margin-top: 0; }

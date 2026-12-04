@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useTheme } from '@/layout/theme/useTheme'
 import { lastDashboardLocation } from '@/pages/impact/model/useDashboardQuery'
+import { useHeaderFit } from '@/layout/useHeaderFit'
 
 const { isDark, toggleTheme } = useTheme()
+const header = ref<HTMLElement | null>(null)
+useHeaderFit(header)
 </script>
 
 <template>
-  <div class="header">
+  <div ref="header" class="header">
     <RouterLink class="header-home" :to="lastDashboardLocation" title="Back to the report">
       <img src="/icons/wombat-large-mask.png" alt="Wombat" class="header-logo" />
-      <h1>Wombat — <span>Environmental Impact</span></h1>
+      <h1>Wombat<span class="header-tagline"> — <span>Environmental Impact</span></span></h1>
     </RouterLink>
     <slot name="nav" />
     <slot name="headerExtra" />

@@ -52,7 +52,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 <template>
   <div class="main">
     <div class="list-head">
-      <PageHead title="Encyclopaedia" description="What Wombat's modules know about models, model providers and cloud servers, each in its own vocabulary." />
+      <PageHead title="Encyclopaedia" description="What Wombat knows about the things it models, in one place. It gathers reference data from registered modules, each under its own vocabulary, and covers models, model providers, cloud providers and cloud instance types." />
       <label class="encyclopaedia-search">
         <span class="filter-label">Search all terms</span>
         <input v-model="search" type="search" class="search-input" placeholder="claude, qwen3, m5.large…" id="encyclopaediaSearch" />

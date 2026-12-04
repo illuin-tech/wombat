@@ -82,11 +82,11 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           </select>
         </template>
         <table class="record-table">
-          <thead><tr><th>Key</th><th>Vocabulary</th><th>Name</th><th>Metadata</th></tr></thead>
+          <thead><tr><th>Key</th><th>Vocabulary</th><th>Name</th><th class="term-metadata">Metadata</th></tr></thead>
           <tbody>
             <template v-if="listing.loading.value && !listing.data.value">
               <tr v-for="row in skeletonRows" :key="row">
-                <td v-for="cell in 4" :key="cell"><SkeletonBlock :width="cell === 1 ? '160px' : '64px'" height="12px" /></td>
+                <td v-for="cell in 4" :key="cell" :class="{ 'term-metadata': cell === 4 }"><SkeletonBlock :width="cell === 1 ? '160px' : '64px'" height="12px" /></td>
               </tr>
             </template>
             <tr
@@ -103,7 +103,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <td><span class="term-key">{{ entry.key }}</span></td>
               <td><span class="vocabulary-tag">{{ entry.vocabulary }}</span></td>
               <td>{{ entry.name }}</td>
-              <td><MetadataTags :metadata="entry.metadata" /></td>
+              <td class="term-metadata"><MetadataTags :metadata="entry.metadata" /></td>
             </tr>
           </tbody>
         </table>

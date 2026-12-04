@@ -38,12 +38,27 @@ async function render(permissions: string[], path = '/'): Promise<void> {
 afterEach(() => wrapper.unmount())
 
 describe('HeaderNav', () => {
-  it('links to the Encyclopaedia after Simulations, current on its pages', async () => {
-    await render(['ui.apikeys.manage', 'ui.simulations.read', 'ui.encyclopaedia.read'], '/encyclopaedia/model-id')
+  it('reads Monitor, Simulate, Encyclopaedia, Settings, the Encyclopaedia current on its pages', async () => {
+    await render(['ui.apikeys.manage', 'ui.environments.read', 'ui.simulations.read', 'ui.encyclopaedia.read'], '/encyclopaedia/model-id')
 
-    const links = wrapper.findAll('.header-nav > a').map(link => link.text())
-    expect(links.slice(links.indexOf('Simulations'))).toEqual(['Simulations', 'Encyclopaedia'])
+    const entries = wrapper.findAll('.header-nav > .header-nav-link, .header-nav > .header-nav-menu > .header-nav-trigger').map(entry => entry.text())
+    expect(entries).toEqual(['Monitor', 'Simulate', 'Encyclopaedia', 'Settings'])
     expect(wrapper.find('#encyclopaediaLink').attributes('aria-current')).toBe('page')
+  })
+
+  it('lists the Environments under Monitor, which is current on them', async () => {
+    await render(['ui.apikeys.manage', 'ui.environments.read'], '/environments')
+
+    expect(wrapper.find('#monitorMenu .header-nav-dropdown #environmentsLink').text()).toBe('Environments')
+    expect(wrapper.find('#monitorLink').classes()).toContain('current')
+  })
+
+  it('makes Monitor a plain link without the Environments permission', async () => {
+    await render(['ui.apikeys.manage'])
+
+    expect(wrapper.find('#monitorMenu').exists()).toBe(false)
+    expect(wrapper.find('#environmentsLink').exists()).toBe(false)
+    expect(wrapper.find('#monitorLink').attributes('aria-current')).toBe('page')
   })
 
   it('leaves the Encyclopaedia out without its permission', async () => {

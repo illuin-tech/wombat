@@ -61,15 +61,21 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .header h1 { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
 .header h1 span { color: var(--accent-green); }
 .header-nav { display: flex; align-items: center; gap: 4px; margin-left: 24px; }
-.header-nav-link { font-size: 13px; font-weight: 500; color: var(--text-muted); text-decoration: none; padding: 6px 12px; border-radius: 20px; transition: color 0.15s, background 0.15s; white-space: nowrap; }
+.header-nav-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-muted); text-decoration: none; padding: 6px 12px; border-radius: 20px; transition: color 0.15s, background 0.15s; white-space: nowrap; }
 .header-nav-link:hover { color: var(--accent-green); background: var(--surface2); }
 .header-nav-link[aria-current="page"], .header-nav-trigger.current { color: var(--accent-green); background: var(--surface2); }
 .header-nav-trigger { display: inline-flex; align-items: center; gap: 6px; font-family: inherit; border: none; background: none; cursor: pointer; }
 .header-nav-chevron { transition: transform 0.15s; }
+.header-nav-icon { flex-shrink: 0; }
 .header-nav-menu { position: relative; }
 .header-nav-menu.open .header-nav-chevron { transform: rotate(180deg); }
 .header-nav-dropdown { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 100; min-width: 180px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 6px; flex-direction: column; }
 .header-nav-menu.open .header-nav-dropdown { display: flex; }
+/* A menu whose trigger is a page of its own opens on hover, or on focus from the keyboard */
+.header-nav-hover:hover .header-nav-dropdown, .header-nav-hover:focus-within .header-nav-dropdown { display: flex; }
+.header-nav-hover:hover .header-nav-chevron, .header-nav-hover:focus-within .header-nav-chevron { transform: rotate(180deg); }
+/* Bridges the gap above the dropdown, so that moving the pointer to it keeps it open */
+.header-nav-hover .header-nav-dropdown::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
 .header-nav-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--text-muted); text-decoration: none; transition: color 0.15s, background 0.15s; }
 .header-nav-item:hover, .header-nav-item[aria-current="page"] { color: var(--accent-green); background: var(--surface2); }
 .header-nav-item:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(22,163,74,0.18); }

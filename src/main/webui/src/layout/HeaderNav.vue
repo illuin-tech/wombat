@@ -9,8 +9,8 @@ import { lastDashboardLocation } from '@/pages/impact/model/useDashboardQuery'
 const { appInfo } = useAppInfo()
 const route = useRoute()
 const links = computed(() => settingsLinks(appInfo.value?.user))
-const onReport = computed(() => route.name === 'home' || route.name === 'impact')
 const onEnvironments = computed(() => typeof route.name === 'string' && route.name.startsWith('environment'))
+const onMonitor = computed(() => route.name === 'home' || route.name === 'impact' || onEnvironments.value)
 const showEnvironments = computed(() => can(appInfo.value?.user, 'ui.environments.read'))
 const onSimulations = computed(() => typeof route.name === 'string' && route.name.startsWith('simulation'))
 const showSimulations = computed(() => can(appInfo.value?.user, 'ui.simulations.read'))
@@ -22,10 +22,37 @@ const { open, root } = useDropdown()
 
 <template>
   <nav v-if="links.length > 0" class="header-nav" aria-label="Main">
-    <RouterLink class="header-nav-link" :to="lastDashboardLocation" :aria-current="onReport ? 'page' : undefined">Report</RouterLink>
-    <RouterLink v-if="showEnvironments" class="header-nav-link" :to="{ name: 'environments' }" :aria-current="onEnvironments ? 'page' : undefined" id="environmentsLink">Environments</RouterLink>
-    <RouterLink v-if="showSimulations" class="header-nav-link" :to="{ name: 'simulations' }" :aria-current="onSimulations ? 'page' : undefined" id="simulationsLink">Simulations</RouterLink>
-    <RouterLink v-if="showEncyclopaedia" class="header-nav-link" :to="{ name: 'encyclopaedia' }" :aria-current="onEncyclopaedia ? 'page' : undefined" id="encyclopaediaLink">Encyclopaedia</RouterLink>
+    <div v-if="showEnvironments" class="header-nav-menu header-nav-hover" id="monitorMenu">
+      <RouterLink class="header-nav-link header-nav-trigger" :class="{ current: onMonitor }" :to="lastDashboardLocation" id="monitorLink">
+        <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+        Monitor
+        <svg class="header-nav-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </RouterLink>
+      <div class="header-nav-dropdown">
+        <RouterLink class="header-nav-item" :to="{ name: 'environments' }" :aria-current="onEnvironments ? 'page' : undefined" id="environmentsLink">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 2 7l10 5 10-5-10-5z" />
+            <path d="m2 17 10 5 10-5" />
+            <path d="m2 12 10 5 10-5" />
+          </svg>
+          Environments
+        </RouterLink>
+      </div>
+    </div>
+    <RouterLink v-else class="header-nav-link" :to="lastDashboardLocation" :aria-current="onMonitor ? 'page' : undefined" id="monitorLink">
+      <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+      Monitor
+    </RouterLink>
+    <RouterLink v-if="showSimulations" class="header-nav-link" :to="{ name: 'simulations' }" :aria-current="onSimulations ? 'page' : undefined" id="simulationsLink">
+      <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6" /><path d="M10 3v6l-5.5 10a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3" /><path d="M7.5 15h9" /></svg>
+      Simulate
+    </RouterLink>
+    <RouterLink v-if="showEncyclopaedia" class="header-nav-link" :to="{ name: 'encyclopaedia' }" :aria-current="onEncyclopaedia ? 'page' : undefined" id="encyclopaediaLink">
+      <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>
+      Encyclopaedia
+    </RouterLink>
     <div ref="root" class="header-nav-menu" :class="{ open }" id="settingsMenu">
       <button
         class="header-nav-link header-nav-trigger"
@@ -37,6 +64,7 @@ const { open, root } = useDropdown()
         aria-controls="settingsMenuDropdown"
         @click="open = !open"
       >
+        <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
         Settings
         <svg class="header-nav-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 9l6 6 6-6" />

@@ -23,7 +23,7 @@
 
 /* A type's list and its details: the panel stays in view as the list scrolls */
 .encyclopaedia-browse { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.encyclopaedia-browse > .table-card { flex: 999 1 560px; min-width: 0; overflow-x: auto; }
+.encyclopaedia-browse > .table-card { flex: 2 1 520px; min-width: 0; overflow-x: auto; container-type: inline-size; }
 .record-table tr.selected td, .record-table .record-row.selected:hover td { background: var(--accent-indigo-soft); }
 .term-key { font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
 .metadata-tags { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; white-space: nowrap; }
@@ -31,7 +31,7 @@
 .metadata-more { font-size: 12px; color: var(--text-muted); }
 .encyclopaedia-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
 .encyclopaedia-pager-buttons { display: flex; gap: 8px; }
-.term-details { flex: 1 1 340px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.term-details { flex: 1 1 380px; max-width: 560px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .term-details-empty { margin: 0; }
 .term-details-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .term-details-title { display: grid; gap: 6px; min-width: 0; }
@@ -39,8 +39,12 @@
 .term-details-metadata { display: grid; gap: 8px; }
 .term-details-value { white-space: pre-line; }
 .term-details-item { display: block; }
+/* Under its width, the list keeps its key and name readable rather than squeezing them; the details show the metadata in full */
+@container (max-width: 1000px) {
+  .term-metadata { display: none; }
+}
 /* Stacked under the list on a narrow screen, the panel would be out of view: it is a sheet at the bottom instead */
 @media (max-width: 900px) {
-  .term-details { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; max-height: 65vh; z-index: 50; box-shadow: var(--shadow); }
+  .term-details { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; max-width: none; max-height: 65vh; z-index: 50; box-shadow: var(--shadow); }
   .term-details-empty { display: none; }
 }

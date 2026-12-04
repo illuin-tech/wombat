@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VocabularyState } from '@/domain/term'
-import type { MetadataValue } from '@/domain/term'
-import { metadataTags, metadataText, pageText, queryValue, typeCards, vocabularyTypes } from './encyclopaedia'
+import type { GlossaryKey, MetadataValue } from '@/domain/term'
+import { metadataEntries, metadataTags, metadataText, pageText, queryValue, typeCards, vocabularyTypes } from './encyclopaedia'
 
 const vocabulary = (name: string, counts: Record<string, number>): VocabularyState => ({
   vocabulary: name, module: `tech.illuin.wombat-module.${name}`, total: Object.values(counts).reduce((a, b) => a + b, 0), counts,
@@ -73,6 +73,32 @@ describe('metadataTags', () => {
 
   it('shows one tag however long', () => {
     expect(metadataTags({ warnings: { type: 'items', items: [text('The model architecture has not been released, expect lower precision.')] } }).tags).toHaveLength(1)
+  })
+
+  it('shows the keys of the glossary first, their description in the title', () => {
+    const { tags } = metadataTags({ warnings: text('w'), architecture: text('moe') }, glossary)
+
+    expect(tags.map(tag => tag.text)).toEqual(['architecture: moe', 'warnings: w'])
+    expect(tags[0].title).toBe('architecture: moe\nHow its parameters are used per token')
+  })
+})
+
+const glossary: GlossaryKey[] = [
+  { format: 'model-id', key: 'architecture', description: 'How its parameters are used per token', choices: [] },
+  { format: 'model-id', key: 'context-length', description: 'Its context window', choices: [] },
+  { format: 'model-id', key: 'input-price', description: 'The list price of a million uncached input tokens', choices: [] },
+]
+
+describe('metadataEntries', () => {
+  it('lists the keys of the glossary first in its order, then the others in theirs', () => {
+    const entries = metadataEntries({ variant: text('batch'), 'input-price': text('3'), router: text('no'), 'context-length': text('1') }, glossary)
+
+    expect(entries.map(entry => entry.key)).toEqual(['context-length', 'input-price', 'variant', 'router'])
+    expect(entries.map(entry => entry.description)).toEqual(['Its context window', 'The list price of a million uncached input tokens', null, null])
+  })
+
+  it('keeps the vocabulary order without a glossary', () => {
+    expect(metadataEntries({ b: text('1'), a: text('2') }).map(entry => entry.key)).toEqual(['b', 'a'])
   })
 })
 

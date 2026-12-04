@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
-import type { TermEntry, VocabularyState } from '@/domain/term'
-import { browseTerms, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import type { GlossaryKey, TermEntry, VocabularyState } from '@/domain/term'
+import { browseTerms, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
 import TermTypePage from './TermTypePage.vue'
 
-vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchVocabularies: vi.fn() }))
+vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchVocabularies: vi.fn(), fetchGlossary: vi.fn() }))
+
+const glossary: GlossaryKey[] = [
+  { format: 'model-id', key: 'base-model', description: 'The model this entry is a form of', choices: [] },
+  { format: 'model-id', key: 'architecture', description: 'How its parameters are used per token', choices: [] },
+  { format: 'cloud-instance-id', key: 'warnings', description: 'Not a model key', choices: [] },
+]
 
 const vocabularies: VocabularyState[] = [
   { vocabulary: 'openrouter', module: 'tech.illuin.wombat-module.llm-openrouter', total: 428, counts: { 'model-id': 369, 'model-provider-id': 59 }, refreshedAt: null, failedAt: null, error: null },
@@ -50,6 +56,7 @@ beforeEach(() => {
   vi.mocked(fetchVocabularies).mockResolvedValue(vocabularies)
   vi.mocked(browseTerms).mockResolvedValue({ total: 120, entries: [fable, sonnet] })
   vi.mocked(fetchTermEntry).mockResolvedValue(fable)
+  vi.mocked(fetchGlossary).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -116,6 +123,18 @@ describe('TermTypePage', () => {
       '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B',
       '/encyclopaedia/model-id?term=hf:Qwen/Qwen3-14B-Base',
     ])
+  })
+
+  it('shows the metadata keys the glossary defines for its type first, with their description', async () => {
+    vi.mocked(fetchGlossary).mockResolvedValue(glossary)
+    await render('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
+
+    const keys = wrapper.findAll('.term-details dt code')
+    expect(keys.map(key => key.text())).toEqual(['base-model', 'architecture', 'warnings'])
+    expect(keys[0].attributes('title')).toBe('The model this entry is a form of')
+    expect(keys[0].classes()).toContain('glossary-key')
+    expect(keys[2].attributes('title')).toBeUndefined()
+    expect(wrapper.find('.metadata-tag').text()).toMatch(/^base-model: /)
   })
 
   it('selects a term from its row, and closes its details', async () => {

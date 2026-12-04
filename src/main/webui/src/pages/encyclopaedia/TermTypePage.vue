@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { errorText } from '@/services/api/client'
-import { browseTerms, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import { browseTerms, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
 import { useAsync } from '@/services/tools/useAsync'
 import DataTable from '@/components/DataTable.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -16,8 +16,11 @@ const router = useRouter()
 const listing = useAsync(browseTerms)
 const vocabularies = useAsync(fetchVocabularies)
 const details = useAsync(fetchTermEntry)
+/* Without the glossary, metadata keeps its vocabulary's order and no key has a description */
+const glossary = useAsync(fetchGlossary)
 
 const format = computed(() => String(route.params.format))
+const glossaryKeys = computed(() => (glossary.data.value ?? []).filter(key => key.format === format.value))
 const type = computed(() => termType(format.value))
 const query = computed(() => queryValue(route.query, 'q'))
 const vocabulary = computed(() => queryValue(route.query, 'vocabulary'))
@@ -51,7 +54,10 @@ watch([format, selected], () => {
   if (selected.value) void details.run(format.value, selected.value)
 }, { immediate: true })
 
-onMounted(() => vocabularies.run())
+onMounted(() => {
+  void vocabularies.run()
+  void glossary.run()
+})
 onBeforeUnmount(() => clearTimeout(searchTimer))
 </script>
 
@@ -103,7 +109,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <td><span class="term-key">{{ entry.key }}</span></td>
               <td><span class="vocabulary-tag">{{ entry.vocabulary }}</span></td>
               <td>{{ entry.name }}</td>
-              <td class="term-metadata"><MetadataTags :metadata="entry.metadata" /></td>
+              <td class="term-metadata"><MetadataTags :metadata="entry.metadata" :glossary="glossaryKeys" /></td>
             </tr>
           </tbody>
         </table>
@@ -124,6 +130,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         :module="selectedModule"
         :loading="details.loading.value"
         :error="details.error.value"
+        :glossary="glossaryKeys"
         @close="navigate({ term: null })"
       />
       <p v-else class="term-details term-details-empty page-desc">Select a key to see what its vocabulary says about it.</p>

@@ -1,5 +1,5 @@
 import type { LocationQuery } from 'vue-router'
-import type { MetadataValue, VocabularyState } from '@/domain/term'
+import type { GlossaryKey, MetadataValue, VocabularyState } from '@/domain/term'
 import { asUserDate, moneyText } from '@/services/format/formatters'
 
 /** A type of term, by the format of the properties holding it. */
@@ -84,16 +84,35 @@ export function metadataText(value: MetadataValue): string {
   }
 }
 
+/** A metadata key and value, with what the glossary says the key means: none for a key only its vocabulary has. */
+export interface MetadataEntry {
+  key: string
+  value: MetadataValue
+  description: string | null
+}
+
+/** A term's metadata, the keys the glossary of its format defines first, in the glossary's order, then the others, in theirs. */
+export function metadataEntries(metadata: Readonly<Record<string, MetadataValue>>, glossary: readonly GlossaryKey[] = []): MetadataEntry[] {
+  const defined = glossary
+    .filter(entry => Object.hasOwn(metadata, entry.key))
+    .map(entry => ({ key: entry.key, value: metadata[entry.key], description: entry.description }))
+  const keys = new Set(defined.map(entry => entry.key))
+  const others = Object.entries(metadata)
+    .filter(([key]) => !keys.has(key))
+    .map(([key, value]) => ({ key, value, description: null }))
+  return [...defined, ...others]
+}
+
 /** A list's metadata on one line: at most 3 `key: value` tags of 28 characters within 56, the rest counted apart. */
-export function metadataTags(metadata: Readonly<Record<string, MetadataValue>>): { tags: MetadataTag[]; more: number } {
-  const entries = Object.entries(metadata)
+export function metadataTags(metadata: Readonly<Record<string, MetadataValue>>, glossary: readonly GlossaryKey[] = []): { tags: MetadataTag[]; more: number } {
+  const entries = metadataEntries(metadata, glossary)
   const tags: MetadataTag[] = []
   let used = 0
-  for (const [key, value] of entries) {
+  for (const { key, value, description } of entries) {
     const flat = `${key}: ${metadataText(value)}`
     const text = flat.length > TAG_LENGTH ? `${flat.slice(0, TAG_LENGTH - 1)}…` : flat
     if (tags.length === TAGS || (tags.length > 0 && used + text.length > TAGS_LENGTH)) break
-    tags.push({ text, title: flat })
+    tags.push({ text, title: description ? `${flat}\n${description}` : flat })
     used += text.length
   }
   return { tags, more: entries.length - tags.length }

@@ -94,6 +94,18 @@ public class TermController
         return Response.success(this.catalog.vocabularies());
     }
 
+    @GET
+    @Path("glossary")
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = GlossaryKeyResponse.class)
+    })))
+    public Response<List<GlossaryKeyResponse>> glossary()
+    {
+        return Response.success(GlossaryKeyResponse.all());
+    }
+
     private static TermFormat termFormat(String format)
     {
         return TermFormat.of(format).orElseThrow(() -> new BadRequestException("Unknown term format: " + format));

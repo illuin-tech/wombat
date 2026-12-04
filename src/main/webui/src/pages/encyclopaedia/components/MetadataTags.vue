@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { MetadataValue } from '@/domain/term'
+import type { GlossaryKey, MetadataValue } from '@/domain/term'
 import { metadataTags } from '@/pages/encyclopaedia/model/encyclopaedia'
 
-const props = defineProps<{ metadata: Readonly<Record<string, MetadataValue>> }>()
-const shown = computed(() => metadataTags(props.metadata))
+const props = defineProps<{ metadata: Readonly<Record<string, MetadataValue>>; glossary?: readonly GlossaryKey[] }>()
+const shown = computed(() => metadataTags(props.metadata, props.glossary))
 </script>
 
 <template>

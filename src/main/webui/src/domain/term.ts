@@ -60,3 +60,14 @@ export function termParts(value: string): { vocabulary: string | null; key: stri
   const prefix = value.slice(0, colon)
   return colon > 0 && VOCABULARY_PREFIX.test(prefix) ? { vocabulary: prefix, key: value.slice(colon + 1) } : { vocabulary: null, key: value }
 }
+
+/** A metadata key the glossary defines for the terms of a format, whatever the vocabulary: what `api/terms/glossary` serves. */
+export interface GlossaryKey {
+  /** The format of the terms it describes, e.g. `model-id`. */
+  format: string
+  /** The metadata key, e.g. `input-price`. */
+  key: string
+  description: string
+  /** The values it takes, empty when it isn't one of a known set. */
+  choices: { key: string; description: string }[]
+}

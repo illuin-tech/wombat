@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.connector.ConnectorClientMocks;
 import tech.illuin.wombat.module.boavizta.BoaviztaSettings;
 import tech.illuin.wombat.module.ecologits.EcologitsSettings;
+import tech.illuin.wombat.module.huggingface.HuggingFaceSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
+import tech.illuin.wombat.module.models_dev.ModelsDevSettings;
+import tech.illuin.wombat.module.openmodels.OpenModelsSettings;
 
 import java.util.Set;
 
@@ -30,7 +33,10 @@ class ModuleSettingsConfigTest
             Set.of(
                 new BoaviztaSettings("http://localhost:0/boavizta/v1/", "http://proxy.example.com:3128"),
                 new EcologitsSettings("http://localhost:0/ecologits/", null),
-                new LLMOpenRouterSettings("http://localhost:0/openrouter", null)
+                new LLMOpenRouterSettings("http://localhost:0/openrouter", null),
+                new ModelsDevSettings("http://localhost:0/models-dev/", null),
+                new OpenModelsSettings("http://localhost:0/openmodels/", null),
+                new HuggingFaceSettings("http://localhost:0/huggingface/", null, null)
             ),
             Set.copyOf(this.reader.read())
         );

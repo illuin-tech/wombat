@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 
@@ -32,7 +33,7 @@ class MetricStoreContainerTest
             ServiceFamily.LLM, (MetricStore<LLMData>) this.llm::addAll
         ));
         MetricSample<KubernetesData> container = MetricSample.of(ASSET, 0, 1000, new KubernetesData("svc", "cluster", "ns", "pod", 1.0, 2.0));
-        MetricSample<LLMData> model = MetricSample.of(ASSET, 0, 1000, new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, TokenUsage.of(OUTPUT, 10L), 1L));
+        MetricSample<LLMData> model = MetricSample.of(ASSET, 0, 1000, new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, TokenUsage.of(OUTPUT, 10L), 1L, Money.NONE));
 
         stores.save(List.of(container, model));
 
@@ -47,7 +48,7 @@ class MetricStoreContainerTest
             ServiceFamily.KUBERNETES_CONTAINER, (MetricStore<KubernetesData>) this.kubernetes::addAll
         ));
         MetricSample<KubernetesData> container = MetricSample.of(ASSET, 0, 1000, new KubernetesData("svc", "cluster", "ns", "pod", 1.0, 2.0));
-        MetricSample<LLMData> model = MetricSample.of(ASSET, 0, 1000, new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, TokenUsage.of(OUTPUT, 10L), 1L));
+        MetricSample<LLMData> model = MetricSample.of(ASSET, 0, 1000, new LLMData("svc", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, TokenUsage.of(OUTPUT, 10L), 1L, Money.NONE));
 
         assertThrows(IllegalStateException.class, () -> stores.save(List.of(container, model)));
         assertTrue(this.kubernetes.isEmpty());

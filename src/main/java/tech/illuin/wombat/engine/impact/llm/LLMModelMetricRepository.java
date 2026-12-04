@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.persistence.dialect.JsonPathDialect;
 import tech.illuin.wombat.core.source.data.LLMData;
@@ -21,6 +22,7 @@ import tech.illuin.wombat.persistence.model.LLMMetricEntity;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,7 +137,7 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
             row.assignTokens(tokens);
             row.requestCount = samples.stream().mapToLong(sample -> sample.requestCount).sum();
             row.assign(key.asset());
-            row.data = key.toData(tokens, row.requestCount);
+            row.data = key.toData(tokens, row.requestCount, Money.sum(samples.stream().map(sample -> sample.data.spend()).toList()));
             row.compacted = true;
             folded.add(row);
         });
@@ -187,6 +189,7 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
         @SuppressWarnings("unchecked")
         List<Object[]> rows = query.getResultList();
 
+        Map<Long, Map<String, Money>> spend = this.spendPerBucket(startMs, endMs, stepMs, assetId);
         Map<Long, Map<String, LLMServiceActivity>> perBucket = new LinkedHashMap<>();
         for (Object[] row : rows)
         {
@@ -198,16 +201,46 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
             Country locationCountry = Country.ofCode(location).orElseThrow(() -> new IllegalArgumentException("Cannot determine country from location: " + location));
             double requests = row[5] != null ? ((Number) row[5]).doubleValue() : 1.0;
             TokenUsage tokens = tokens(row[6], row[7], row[8]);
+            /* A service's spend is summed apart, over all its rows: the first of them takes it */
+            Money serviceSpend = spend.getOrDefault(bucketStart, new LinkedHashMap<>()).remove(serviceId);
 
-            perBucket.computeIfAbsent(bucketStart, b -> new LinkedHashMap<>()).merge(serviceId, new LLMServiceActivity(provider, model, locationCountry, tokens, requests),
+            perBucket.computeIfAbsent(bucketStart, b -> new LinkedHashMap<>()).merge(serviceId, new LLMServiceActivity(provider, model, locationCountry, tokens, requests, serviceSpend),
                 (oldVal, newVal) -> new LLMServiceActivity(
                     newVal.provider() != null ? newVal.provider() : oldVal.provider(),
                     newVal.model() != null ? newVal.model() : oldVal.model(),
                     newVal.location() != null ? newVal.location() : oldVal.location(),
                     oldVal.tokens().plus(newVal.tokens()),
-                    oldVal.requestCount() + newVal.requestCount()
+                    oldVal.requestCount() + newVal.requestCount(),
+                    oldVal.spend().plus(newVal.spend())
                 )
             );
+        }
+        return perBucket;
+    }
+
+    /*
+     * What each service cost per bucket. The amounts are in each row's data, so the rows are read rather than aggregated
+     * in SQL; data leaves out an empty spend.
+     */
+    private Map<Long, Map<String, Money>> spendPerBucket(long startMs, long endMs, long stepMs, String assetId)
+    {
+        @SuppressWarnings("unchecked")
+        List<LLMMetricEntity> rows = this.getEntityManager()
+            .createNativeQuery(
+                "SELECT * FROM model_metrics WHERE compacted = 1 AND " + this.dialect.text("data", "spend") + " IS NOT NULL"
+                + " AND instant_ms >= :start AND instant_ms < :end AND asset_id = :assetId",
+                LLMMetricEntity.class
+            )
+            .setParameter("start", startMs)
+            .setParameter("end", endMs)
+            .setParameter("assetId", assetId)
+            .getResultList();
+
+        Map<Long, Map<String, Money>> perBucket = new HashMap<>();
+        for (LLMMetricEntity row : rows)
+        {
+            long bucket = startMs + ((row.instantMs - startMs) / stepMs) * stepMs;
+            perBucket.computeIfAbsent(bucket, b -> new HashMap<>()).merge(row.data.serviceId(), row.data.spend(), Money::plus);
         }
         return perBucket;
     }
@@ -238,9 +271,9 @@ public class LLMModelMetricRepository extends Repository<LLMMetricEntity, Long> 
             return new ModelKey(row.identity(), data.serviceId(), data.provider(), data.model(), data.location());
         }
 
-        private LLMData toData(TokenUsage tokens, long requests)
+        private LLMData toData(TokenUsage tokens, long requests, Money spend)
         {
-            return new LLMData(this.serviceId, this.provider, this.model, this.location, tokens, requests);
+            return new LLMData(this.serviceId, this.provider, this.model, this.location, tokens, requests, spend);
         }
     }
 }

@@ -6,6 +6,7 @@ import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.engine.connector.boavizta.BoaviztaTestData;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -103,7 +104,7 @@ class ImpactControllerTest
     void getImpact_withMeasuredPowerOnCloudInstances_warnsThatItIsNotUsed()
     {
         KubernetesMetricEntity row = metricRow(1_000L, "podB", "api", 100.0);
-        row.data = new KubernetesData("api", "test-cluster", "test-ns", "podB", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.0)));
+        row.data = new KubernetesData("api", "test-cluster", "test-ns", "podB", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.0)), Money.NONE);
         row.powerWatts = 12.0;
         datapointRepository.save(row);
         String body = """

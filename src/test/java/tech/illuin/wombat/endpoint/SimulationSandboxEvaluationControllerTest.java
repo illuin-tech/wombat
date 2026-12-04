@@ -95,8 +95,8 @@ class SimulationSandboxEvaluationControllerTest
             /* One day of thirty; JSON numbers are read as floats */
             .body("payload.assets[0].coverage", is((float) (1.0 / 30)))
             .body("payload.assets[0].result[0].provider", is("BOAVIZTA"))
-            /* No module provides a cost-resolver: there is no cost evaluation */
-            .body("payload.assets[0].result.type", is(List.of("IMPACT")))
+            /* kubernetes-metrics sums the measured spend: a cost evaluation, with no amount since none was reported */
+            .body("payload.assets[0].result.type", is(List.of("IMPACT", "COST")))
             .body("payload.assets[0].result[0]", not(hasKey("assetIdentity")))
             .body("payload.assets[0].scaled.YEAR.impact.gwp", notNullValue())
             /* Evaluated, but priced by no module yet */

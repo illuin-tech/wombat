@@ -9,6 +9,7 @@ import tech.illuin.wombat.persistence.compaction.BucketCompactor;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.engine.impact.commons.MetricBuckets;
@@ -26,6 +27,7 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
 {
     private static final String DATA = "data";
     private static final String SERVICE_ID = "serviceId";
+    private static final String SPEND = "spend";
 
     private final JsonPathDialect dialect;
 
@@ -254,6 +256,31 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
         return perBucket;
     }
 
+    /* The amounts are in each row's data, so the rows are read rather than aggregated in SQL; data leaves out an empty spend */
+    @Override @Transactional
+    public Map<Long, Map<String, Money>> spendPerBucket(TimeRange range, List<String> assetIds)
+    {
+        List<TimeRange> slots = range.split();
+        long startMs = toEpochMs(range.start());
+        long endMs = toEpochMs(slots.getLast().end());
+        long stepMs = range.resolution().toMillis();
+        StringBuilder sql = new StringBuilder(
+            "SELECT * FROM server_metrics WHERE compacted = 1 AND " + this.dialect.text(DATA, SPEND) + " IS NOT NULL AND instant_ms >= :start AND instant_ms < :end");
+        appendAssetFilter(sql, assetIds);
+
+        Query query = bind(getEntityManager().createNativeQuery(sql.toString(), KubernetesMetricEntity.class), startMs, endMs, assetIds);
+        @SuppressWarnings("unchecked")
+        List<KubernetesMetricEntity> rows = query.getResultList();
+
+        Map<Long, Map<String, Money>> perBucket = new TreeMap<>();
+        for (KubernetesMetricEntity row : rows)
+        {
+            long bucket = startMs + ((row.instantMs - startMs) / stepMs) * stepMs;
+            perBucket.computeIfAbsent(bucket, b -> new LinkedHashMap<>()).merge(row.data.serviceId(), row.data.spend(), Money::plus);
+        }
+        return perBucket;
+    }
+
     @Override @Transactional
     public List<Long> uncompactedBuckets(long stepMs, long beforeMs)
     {
@@ -294,7 +321,7 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
             PowerDraw power = weightedPower(samples);
             row.powerWatts = power.isEmpty() ? null : power.totalWatts();
             row.assign(key.asset());
-            row.data = key.toData(row.cpuNanocores, row.ramBytes, power);
+            row.data = key.toData(row.cpuNanocores, row.ramBytes, power, Money.sum(samples.stream().map(sample -> sample.data.spend()).toList()));
             row.compacted = true;
             folded.add(row);
         });
@@ -368,9 +395,9 @@ public class KubernetesMetricRepository extends Repository<KubernetesMetricEntit
             return new ContainerKey(row.identity(), data.serviceId(), data.cluster(), data.namespace(), data.pod());
         }
 
-        private KubernetesData toData(double cpuNanocores, double ramBytes, PowerDraw power)
+        private KubernetesData toData(double cpuNanocores, double ramBytes, PowerDraw power, Money spend)
         {
-            return new KubernetesData(this.serviceId, this.cluster, this.namespace, this.pod, cpuNanocores, ramBytes, power);
+            return new KubernetesData(this.serviceId, this.cluster, this.namespace, this.pod, cpuNanocores, ramBytes, power, spend);
         }
     }
 }

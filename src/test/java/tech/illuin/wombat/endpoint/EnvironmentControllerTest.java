@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -184,6 +185,29 @@ class EnvironmentControllerTest
     {
         given()
             .when().get("/api/environments/does-not-exist/assets/whatever/history")
+            .then()
+            .statusCode(404);
+    }
+
+    @Test
+    void profileHistory_returnsTheDeclaredPeriodOfAReconciledAsset()
+    {
+        given()
+            .when().get("/api/environments/test/assets/test-cluster/profile-history")
+            .then()
+            .statusCode(200)
+            .body("payload.assetId", everyItem(is("test-cluster")))
+            .body("payload[0].kind", is("DECLARED"))
+            .body("payload[0].profile.instanceType", is("c5.large"))
+            .body("payload[0].validFrom", notNullValue())
+            .body("payload[0].validTo", nullValue());
+    }
+
+    @Test
+    void profileHistory_unknownEnvironment_returns404()
+    {
+        given()
+            .when().get("/api/environments/does-not-exist/assets/whatever/profile-history")
             .then()
             .statusCode(404);
     }

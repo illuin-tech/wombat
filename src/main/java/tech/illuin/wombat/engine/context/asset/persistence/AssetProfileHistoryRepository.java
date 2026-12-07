@@ -38,6 +38,19 @@ public class AssetProfileHistoryRepository extends Repository<AssetProfileHistor
     }
 
     /**
+     * @return every period of an asset of an environment, declared and inferred, oldest first
+     */
+    @Transactional
+    public List<AssetProfileHistory> findByAsset(String assetId, String environmentId)
+    {
+        return getEntityManager()
+            .createQuery("FROM AssetProfileHistory WHERE assetId = :assetId AND environmentId = :environmentId ORDER BY validFrom, id", AssetProfileHistory.class)
+            .setParameter("assetId", assetId)
+            .setParameter("environmentId", environmentId)
+            .getResultList();
+    }
+
+    /**
      * @return the periods inferred from one of the {@code declared} periods overlapping {@code [start, end)}, oldest first
      */
     @Transactional

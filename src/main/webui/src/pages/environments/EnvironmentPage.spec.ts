@@ -5,7 +5,14 @@ import type { EnvironmentInfo } from '@/domain/environment'
 import type { ModuleMetadata } from '@/domain/module'
 import { createAsset, updateAsset } from '@/services/api/assets'
 import { ApiError } from '@/services/api/client'
-import { createEnvironment, fetchEnvironment, fetchLiveEnvironments, updateEnvironment } from '@/services/api/environments'
+import {
+  createEnvironment,
+  fetchAssetConfigHistory,
+  fetchAssetProfileHistory,
+  fetchEnvironment,
+  fetchLiveEnvironments,
+  updateEnvironment,
+} from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
 import { checkSecretKey } from '@/services/api/secrets'
 import EnvironmentPage from './EnvironmentPage.vue'
@@ -21,7 +28,7 @@ vi.mock('@/services/auth/session', async () => {
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/environments', () => ({
-  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
+  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetProfileHistory: vi.fn(), fetchAssetConfigHistory: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
 }))
 vi.mock('@/services/api/assets', () => ({ createAsset: vi.fn(), updateAsset: vi.fn(), deleteAsset: vi.fn() }))
 vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn(), fetchModuleSchema: vi.fn() }))
@@ -97,6 +104,8 @@ beforeEach(() => {
   vi.mocked(fetchLiveEnvironments).mockResolvedValue([{ id: 'lab', assets: [] }])
   vi.mocked(checkSecretKey).mockImplementation(async key => ({ key, exists: true }))
   vi.mocked(fetchEnvironment).mockImplementation(async id => [lab, empty, provisioned].find(env => env.id === id)!)
+  vi.mocked(fetchAssetProfileHistory).mockResolvedValue([])
+  vi.mocked(fetchAssetConfigHistory).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -118,6 +127,46 @@ describe('EnvironmentPage', () => {
     expect(wrapper.find('.asset-card-add').exists()).toBe(false)
     expect(wrapper.findAll('.asset-card')).toHaveLength(1)
     expect(wrapper.find('.asset-card .tech-name').text()).toBe('tech.illuin.wombat-module.llm-anthropic')
+  })
+
+  it('opens the history of an asset from its card, without opening the asset', async () => {
+    vi.mocked(fetchAssetProfileHistory).mockResolvedValue([
+      {
+        id: 1, assetId: 'claude', assetType: anthropic.type.name, kind: 'DECLARED', profile: { location: 'FRA' },
+        profileClass: null, declaredId: null, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z',
+      },
+      {
+        id: 2, assetId: 'claude', assetType: anthropic.type.name, kind: 'DECLARED', profile: { location: 'USA' },
+        profileClass: null, declaredId: null, validFrom: '2026-11-02T00:00:00Z', validTo: null,
+      },
+    ])
+    vi.mocked(fetchAssetConfigHistory).mockResolvedValue([
+      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: { id: 'claude', name: 'Claude', data: { profile: { location: 'FRA' } } } },
+      {
+        action: 'UPDATE', changedAt: '2026-11-02T00:00:00Z',
+        snapshot: { id: 'claude', name: 'Claude usage', disabled: true, data: { profile: { location: 'USA' } } },
+      },
+    ])
+    await render('/environments/lab', READER)
+
+    await wrapper.find('.asset-card-history').trigger('click')
+    await flushPromises()
+
+    expect(fetchAssetProfileHistory).toHaveBeenCalledWith('lab', 'claude')
+    expect(fetchAssetConfigHistory).toHaveBeenCalledWith('lab', 'claude')
+    expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
+    const modal = document.querySelector('.asset-history')!
+    expect([...modal.querySelectorAll('summary')].map(summary => summary.textContent)).toEqual(['location: USA', 'location: FRA'])
+    expect(modal.querySelector('.status-chip.good')!.textContent!.trim()).toBe('Declared · current')
+    expect([...modal.querySelectorAll('.asset-history-fields li')].map(field => [...field.children].map(part => part.textContent!.trim()).join(' '))).toEqual([
+      'disabled false → true',
+      'name Claude → Claude usage',
+      'profile.location FRA → USA',
+    ])
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.querySelector('.asset-history')!.closest<HTMLElement>('.asset-modal-overlay')!.hidden).toBe(true)
   })
 
   it('locks provisioned environments, even for admins', async () => {
@@ -318,11 +367,11 @@ describe('EnvironmentPage', () => {
 
   it('labels each of its dialogs by its own title', async () => {
     await render('/environments/lab', ADMIN)
-    // The asset's deletion is confirmed by a second confirmation dialog
+    // The asset's deletion is confirmed by a second confirmation dialog; an asset's history is a dialog too
     await wrapper.find('.asset-card').trigger('click')
     await flushPromises()
     const dialogs = [...document.querySelectorAll('[role="dialog"]')]
-    expect(dialogs).toHaveLength(4)
+    expect(dialogs).toHaveLength(5)
 
     const labels = dialogs.map(dialog => dialog.getAttribute('aria-labelledby')!)
     expect(new Set(labels).size).toBe(labels.length)

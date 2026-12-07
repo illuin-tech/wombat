@@ -121,7 +121,7 @@ public class AssetHistoryRecorder
     private static String snapshot(AssetEntity entity)
     {
         try {
-            return MAPPER.writeValueAsString(new AssetSnapshot(entity.id, entity.name, entity.type, entity.properties));
+            return MAPPER.writeValueAsString(new AssetSnapshot(entity.id, entity.name, entity.type, entity.disabledAt != null, entity.properties));
         }
         catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize asset config snapshot for " + entity.id, e);
@@ -132,6 +132,7 @@ public class AssetHistoryRecorder
         String id,
         String name,
         String type,
+        boolean disabled,
         Asset data
     ) {}
 }

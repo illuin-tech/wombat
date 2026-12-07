@@ -39,6 +39,42 @@ export function fetchEnvironment(id: string): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>(environmentPath(id), { messages: ENVIRONMENT_MESSAGES })
 }
 
+/** A period over which an asset had one profile; `validTo` is null while it is open. */
+export interface AssetProfilePeriod {
+  id: number
+  assetId: string
+  assetType: string
+  kind: 'DECLARED' | 'INFERRED'
+  profile: unknown
+  /** The class an inferred profile is read as, null for a declared one. */
+  profileClass: string | null
+  /** The declared period an inferred one was inferred from. */
+  declaredId: number | null
+  validFrom: string
+  validTo: string | null
+}
+
+/** A recorded change of an asset, with the asset as it was after it: its name, type, whether disabled, and its definition. */
+export interface AssetConfigChange {
+  action: 'CREATE' | 'UPDATE' | 'DELETE'
+  changedAt: string
+  snapshot: Record<string, unknown>
+}
+
+function assetHistoryPath(environmentId: string, assetId: string): string {
+  return `${environmentPath(environmentId)}/assets/${encodeURIComponent(assetId)}`
+}
+
+/** The profile periods of an asset, declared and inferred, oldest first. */
+export function fetchAssetProfileHistory(environmentId: string, assetId: string): Promise<AssetProfilePeriod[]> {
+  return request<AssetProfilePeriod[]>(`${assetHistoryPath(environmentId, assetId)}/profile-history`, { messages: ENVIRONMENT_MESSAGES })
+}
+
+/** The recorded changes of an asset, oldest first. */
+export function fetchAssetConfigHistory(environmentId: string, assetId: string): Promise<AssetConfigChange[]> {
+  return request<AssetConfigChange[]>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
+}
+
 export function createEnvironment(body: EnvironmentCreation): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>('/api/environments', {
     method: 'POST',

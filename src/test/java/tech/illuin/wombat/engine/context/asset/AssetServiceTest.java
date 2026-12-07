@@ -156,9 +156,24 @@ class AssetServiceTest
     {
         this.create("user-llm", ENVIRONMENT);
 
-        this.service.update("user-llm", "User LLM", "Other", true, this.properties());
+        this.service.update("user-llm", "User LLM", "Other", false, this.properties());
 
         assertEquals(List.of(AssetConfigAction.CREATE), this.actions("user-llm"));
+    }
+
+    @Test
+    void update_historizesDisablingAndEnabling()
+    {
+        this.create("user-llm", ENVIRONMENT);
+
+        this.service.update("user-llm", "User LLM", "Described", true, this.properties());
+        this.service.update("user-llm", "User LLM", "Described", true, this.properties());
+        this.service.update("user-llm", "User LLM", "Described", false, this.properties());
+
+        assertEquals(List.of(AssetConfigAction.CREATE, AssetConfigAction.UPDATE, AssetConfigAction.UPDATE), this.actions("user-llm"));
+        assertEquals(List.of(false, true, false), QuarkusTransaction.requiringNew().call(() -> this.historyRepository.findByAsset("user-llm")).stream()
+            .map(history -> history.snapshot.contains("\"disabled\":true"))
+            .toList());
     }
 
     @Test

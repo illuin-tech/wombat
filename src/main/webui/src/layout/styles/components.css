@@ -180,10 +180,15 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Wide enough for a card's tags on one row: its family, its regime and a simulation badge; never wider than the page */
 .asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; }
 .asset-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow-sm); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; min-height: 140px; }
-.asset-card:hover, .asset-card:focus-visible { border-color: var(--accent-green); box-shadow: var(--shadow); outline: none; }
+.asset-card:hover, .asset-card:focus-visible, .asset-card:has(.asset-card-open:focus-visible) { border-color: var(--accent-green); box-shadow: var(--shadow); outline: none; }
 .asset-card.disabled { opacity: 0.65; }
 .asset-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
 .asset-card-name { font-size: 14px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.asset-card-open { background: none; border: none; padding: 0; font-family: inherit; text-align: left; cursor: pointer; }
+.asset-card-open:focus-visible { outline: none; }
+.asset-card-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.asset-card-history { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid transparent; color: var(--text-dim); padding: 3px; border-radius: var(--radius-sm); cursor: pointer; transition: color 0.15s, border-color 0.15s, background 0.15s; }
+.asset-card-history:hover, .asset-card-history:focus-visible { color: var(--accent-green); border-color: var(--border); background: var(--surface2); outline: none; }
 .asset-card-id { font-family: monospace; font-size: 11px; color: var(--text-dim); }
 .asset-card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .asset-card-type { font-size: 12px; color: var(--text-muted); }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { VocabularyState } from '@/domain/term'
+import type { Equivalent, TermEntry, VocabularyState } from '@/domain/term'
 import type { GlossaryKey, MetadataValue } from '@/domain/term'
-import { metadataEntries, metadataTags, metadataText, pageText, queryValue, typeCards, vocabularyTypes } from './encyclopaedia'
+import { equivalentGroups, metadataEntries, metadataText, pageText, queryValue, sortOptions, typeCards, vocabularyTypes } from './encyclopaedia'
 
 const vocabulary = (name: string, counts: Record<string, number>): VocabularyState => ({
   vocabulary: name, module: `tech.illuin.wombat-module.${name}`, total: Object.values(counts).reduce((a, b) => a + b, 0), counts,
@@ -50,40 +50,6 @@ describe('metadataText', () => {
   })
 })
 
-describe('metadataTags', () => {
-  it('writes each tag as key: value, on one line', () => {
-    expect(metadataTags({ provider: { type: 'term', term: 'boavizta:aws', format: 'server-provider-id' } }))
-      .toEqual({ tags: [{ text: 'provider: boavizta:aws', title: 'provider: boavizta:aws', description: null }], more: 0 })
-  })
-
-  it('cuts a tag at 28 characters, keeping the whole of it as its title', () => {
-    const { tags } = metadataTags({ 'hugging-face-id': text('meta-llama/Llama-3.1-405B-Instruct') })
-
-    expect(tags[0].text).toHaveLength(28)
-    expect(tags[0].text.endsWith('…')).toBe(true)
-    expect(tags[0].title).toBe('hugging-face-id: meta-llama/Llama-3.1-405B-Instruct')
-  })
-
-  it('shows 3 tags at most within 56 characters, counting the others', () => {
-    expect(metadataTags({ a: text('1'), b: text('2'), c: text('3'), d: text('4'), e: text('5') })).toMatchObject({ more: 2 })
-    const price = (usd: number): MetadataValue => ({ type: 'price', money: { USD: usd } })
-    expect(metadataTags({ 'context-length': { type: 'numeric', value: 1000000, unit: null }, 'input-price': price(3), 'cached-input-price': price(0.3), 'output-price': price(15) }))
-      .toMatchObject({ tags: [{ text: 'context-length: 1,000,000' }, { text: 'input-price: 3 USD' }], more: 2 })
-  })
-
-  it('shows one tag however long', () => {
-    expect(metadataTags({ warnings: { type: 'items', items: [text('The model architecture has not been released, expect lower precision.')] } }).tags).toHaveLength(1)
-  })
-
-  it('shows the keys of the glossary first, with their description', () => {
-    const { tags } = metadataTags({ warnings: text('w'), architecture: text('moe') }, glossary)
-
-    expect(tags.map(tag => tag.text)).toEqual(['architecture: moe', 'warnings: w'])
-    expect(tags[0]).toMatchObject({ title: 'architecture: moe', description: 'How its parameters are used per token' })
-    expect(tags[1].description).toBeNull()
-  })
-})
-
 const glossary: GlossaryKey[] = [
   { format: 'model-id', key: 'architecture', description: 'How its parameters are used per token', choices: [] },
   { format: 'model-id', key: 'context-length', description: 'Its context window', choices: [] },
@@ -115,5 +81,32 @@ describe('queryValue', () => {
     expect(queryValue({ q: 'claude', v: ['a', 'b'] }, 'q')).toBe('claude')
     expect(queryValue({ v: ['a', 'b'] }, 'v')).toBe('a')
     expect(queryValue({}, 'q')).toBe('')
+  })
+})
+
+describe('sortOptions', () => {
+  it('offers the key, name and vocabulary, then the glossary keys of the format', () => {
+    const options = sortOptions([{ format: 'model-id', key: 'input-price', description: '', choices: [] }])
+
+    expect(options.map(option => option.value)).toEqual(['key', 'name', 'vocabulary', 'metadata.input-price'])
+  })
+})
+
+describe('equivalentGroups', () => {
+  const entry = (term: string): TermEntry => ({ format: 'model-id', term, vocabulary: term.split(':')[0], key: term.split(':')[1], name: null, head: 'qwen3-32b', metadata: {} })
+  const equivalent = (term: string, match: Equivalent['match'], relation: string | null = null): Equivalent => ({ entry: entry(term), match, relation })
+
+  it('sets the term itself aside, then the same terms, then the variants, a group only when it has some', () => {
+    const groups = equivalentGroups([
+      equivalent('modelsdev:alibaba/qwen3-32b', 'EXACT'),
+      equivalent('hf:Qwen/Qwen3-32B', 'TRANSLATED'),
+      equivalent('openmodels:groq/qwen3-32b', 'APPROXIMATED', 'offering'),
+    ])
+
+    expect(groups.map(group => [group.label, group.equivalents.map(e => e.entry.term)])).toEqual([
+      ['Same as', ['hf:Qwen/Qwen3-32B']],
+      ['Variants', ['openmodels:groq/qwen3-32b']],
+    ])
+    expect(equivalentGroups([equivalent('hf:x', 'EXACT')])).toEqual([])
   })
 })

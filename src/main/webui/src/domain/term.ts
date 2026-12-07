@@ -12,6 +12,8 @@ export interface TermEntry {
   key: string
   /** A name to show, when the vocabulary gives one. */
   name: string | null
+  /** The `wombat` term it links to, e.g. `wombat:qwen3-32b`; null when it links to none. */
+  head: string | null
   /** What the vocabulary says about it, by the keys its module documents. */
   metadata: Record<string, MetadataValue>
 }
@@ -28,6 +30,24 @@ export type MetadataValue =
   | { type: 'term'; term: string; format: string }
   | { type: 'items'; items: MetadataValue[] }
 
+/** How an equivalent was found: the term itself, the same thing, or a variant of it one link away. */
+export type EquivalentMatch = 'EXACT' | 'TRANSLATED' | 'APPROXIMATED'
+
+/** A term naming the same model or thing as another, or a variant of it. */
+export interface Equivalent {
+  entry: TermEntry
+  match: EquivalentMatch
+  /** For a variant, how it relates, e.g. `snapshot`, `offering`; null otherwise. */
+  relation: string | null
+}
+
+/** What `api/terms/equivalents` serves: the term, its `wombat` term, and its equivalents, the term itself first. */
+export interface Equivalents {
+  term: TermEntry
+  head: string | null
+  equivalents: Equivalent[]
+}
+
 /** A page of the terms matching a search, with how many match in all. */
 export interface TermPage {
   total: number
@@ -37,8 +57,8 @@ export interface TermPage {
 /** A vocabulary a module declares, with what the catalog holds of it: what `api/terms/vocabularies` serves. */
 export interface VocabularyState {
   vocabulary: string
-  /** The full name of the module declaring it. */
-  module: string
+  /** The full name of the module declaring it; null for `wombat`, which the reconciliation generates. */
+  module: string | null
   /** How many terms it lists, none before its first listing. */
   total: number
   /** How many terms it lists of each term format, e.g. `model-id`. */
@@ -70,4 +90,9 @@ export interface GlossaryKey {
   description: string
   /** The values it takes, empty when it isn't one of a known set. */
   choices: { key: string; description: string }[]
+}
+
+/** Whether a vocabulary, or a term as written, is Wombat's own: the terms the reconciliation generates. */
+export function isWombat(value: string): boolean {
+  return value === 'wombat' || value.startsWith('wombat:')
 }

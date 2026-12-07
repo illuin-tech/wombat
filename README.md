@@ -39,6 +39,7 @@ API hubs include:
 * `api/environments` is for getting information about active environments
 * `api/metrics` is for pushing sampled metrics from worker instances to an aggregator, see [distributed setup](doc/distributed.md)
 * `api/secrets` provides admin-only management of the optional encrypted database secret store; see [secret management](doc/secret-management.md)
+* `api/terms` is for finding the terms the modules know, e.g. models and providers, and what names the same thing in other vocabularies: see [term reconciliation](doc/term-reconciliation.md)
 
 Wombat exposes an OpenAPI and Swagger at the following paths:
 
@@ -225,6 +226,7 @@ More information on each of these modules can be found [in the `wombat-core` doc
 * [Access control (OpenID Connect)](doc/access-control.md): how to configure access control on the app through user credentials and API keys
 * [Secret management](doc/secret-management.md): how to provide necessary credentials to Wombat connectors
 * [Metric compaction](doc/compaction.md): how sourced metrics are folded before being served, and the effects of tuning the compaction window
+* [Term reconciliation](doc/term-reconciliation.md): how the vocabularies of the modules are linked through Wombat's own, and how modules translate terms through them
 * [Distributed setup](doc/distributed.md): the standalone, aggregator and worker modes, for workers sampling remote environments and pushing their metrics to an aggregator
 * [Modules and core deployments](doc/modules.md): enabling modules from Settings > Modules, redeploying the core, and how replicas converge on it
 * [Simulations](doc/simulations.md): what-if copies of real assets or definitions from scratch, how they are evaluated over a reference window and scaled to a period, and their permissions

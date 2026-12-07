@@ -28,4 +28,11 @@ class JsonPathDialectTest
         assertEquals("payload ->> 'profileId'", JsonPathDialect.SQLITE.text("payload", "profileId"));
         assertEquals("payload::jsonb ->> 'profileId'", JsonPathDialect.POSTGRESQL.text("payload", "profileId"));
     }
+
+    @Test
+    void text_reachesAKeyWithinAKey()
+    {
+        assertEquals("metadata ->> '$.\"input-price\".\"money\".\"USD\"'", JsonPathDialect.SQLITE.text("metadata", "input-price", "money", "USD"));
+        assertEquals("metadata::jsonb #>> '{input-price,money,USD}'", JsonPathDialect.POSTGRESQL.text("metadata", "input-price", "money", "USD"));
+    }
 }

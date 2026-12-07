@@ -21,13 +21,13 @@ describe('ServiceActivity', () => {
   it('shows the tokens and requests of an LLM service', () => {
     expect(params(render(LLM))).toEqual([
       ['Model', 'mistral-large-latest'], ['Provider', 'mistralai'], ['Location', 'FRA'],
-      ['Output tokens', '5000'], ['Output tokens / day', '500'], ['Requests', '20'], ['Requests / day', '2'], ['Output tokens / request', '250'],
+      ['Output tokens', '5\u202F000'], ['Output tokens / day', '500'], ['Requests', '20'], ['Requests / day', '2'], ['Output tokens / request', '250'],
     ])
   })
 
   it('shows the input tokens of an LLM service whose source measures them', () => {
     expect(params(render({ ...LLM, inputTokenCount: 80000, cachedInputTokenCount: 60000 }))).toEqual(expect.arrayContaining([
-      ['Input tokens', '80000'], ['Cached input tokens', '60000'],
+      ['Input tokens', '80\u202F000'], ['Cached input tokens', '60\u202F000'],
     ]))
     expect(params(render(LLM)).map(([key]) => key)).not.toContain('Input tokens')
   })

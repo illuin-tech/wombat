@@ -1,0 +1,249 @@
+ecologits:claude-sonnet-4-5	claude-sonnet-4-5	same		L4
+ecologits:claude-sonnet-4-5-20250929	claude-sonnet-4-5 > claude-sonnet-4-5-20250929	same	snapshot	L3
+ecologits:claude-sonnet-4-6	claude-sonnet-4-6	same		L4
+ecologits:command-a-03-2025	command-a > command-a-20250313	same	snapshot	L3
+ecologits:command-a-plus-05-2026	command-a-plus > command-a-plus-20260520	same	snapshot	L3
+ecologits:command-a-reasoning-08-2025	command-a-reasoning-08-2025	same		L2
+ecologits:command-a-translate-08-2025	command-a-translate-08-2025	same		L2
+ecologits:command-a-vision-07-2025	command-a-vision-07-2025	same		L2
+ecologits:gemma-4-31b-it	gemma-4-31b-it	same		L4
+ecologits:google/codegemma-1.1-2b	codegemma-1.1-2b	same		L4
+ecologits:google/codegemma-1.1-2b-GGUF	codegemma-1.1-2b > codegemma-1.1-2b-gguf	same	quantized	L5
+ecologits:google/codegemma-1.1-2b-pytorch	codegemma-1.1-2b	variant	packaging	L5
+ecologits:google/codegemma-1.1-7b-it	codegemma-1.1-7b-it	same		L4
+ecologits:google/codegemma-1.1-7b-it-GGUF	codegemma-1.1-7b-it > codegemma-1.1-7b-it-gguf	same	quantized	L5
+ecologits:google/codegemma-1.1-7b-it-pytorch	codegemma-1.1-7b-it	variant	packaging	L5
+ecologits:google/codegemma-2b	codegemma-2b	same		L4
+ecologits:google/codegemma-2b-GGUF	codegemma-2b > codegemma-2b-gguf	same	quantized	L5
+ecologits:google/codegemma-2b-keras	codegemma-2b > codegemma-2b-keras	same	packaging	L5
+ecologits:google/codegemma-2b-pytorch	codegemma-2b	variant	packaging	L5
+ecologits:google/codegemma-7b	codegemma-7b	same		L4
+ecologits:google/codegemma-7b-GGUF	codegemma-7b > codegemma-7b-gguf	same	quantized	L5
+ecologits:google/codegemma-7b-it	codegemma-7b-it	same		L4
+ecologits:google/codegemma-7b-it-GGUF	codegemma-7b-it > codegemma-7b-it-gguf	same	quantized	L5
+ecologits:google/codegemma-7b-it-keras	codegemma-7b-it > codegemma-7b-it-keras	same	packaging	L5
+ecologits:google/codegemma-7b-it-pytorch	codegemma-7b-it	variant	packaging	L5
+ecologits:google/codegemma-7b-keras	codegemma-7b > codegemma-7b-keras	same	packaging	L5
+ecologits:google/codegemma-7b-pytorch	codegemma-7b	variant	packaging	L5
+ecologits:google/gemma-7b	gemma-7b	same		L4
+ecologits:google/gemma-7b-GGUF	gemma-7b > gemma-7b-gguf	same	quantized	L5
+ecologits:google/gemma-7b-cpp	gemma-7b-cpp	same		L4
+ecologits:google/gemma-7b-flax	gemma-7b > gemma-7b-flax	same	packaging	L5
+ecologits:google/gemma-7b-it	gemma-7b-it	same		L4
+ecologits:google/gemma-7b-it-GGUF	gemma-7b-it > gemma-7b-it-gguf	same	quantized	L5
+ecologits:google/gemma-7b-it-cpp	gemma-7b-it-cpp	same		L4
+ecologits:google/gemma-7b-it-flax	gemma-7b-it	variant	packaging	L5
+ecologits:google/gemma-7b-it-keras	gemma-7b-it > gemma-7b-it-keras	same	packaging	L5
+ecologits:google/gemma-7b-it-pytorch	gemma-7b-it > gemma-7b-it-pytorch	same	packaging	L5
+ecologits:google/gemma-7b-it-quant-pytorch	gemma-7b-it-quant-pytorch	same		L5
+ecologits:google/gemma-7b-it-sfp-cpp	gemma-7b-it-sfp-cpp	same		L4
+ecologits:google/gemma-7b-keras	gemma-7b > gemma-7b-keras	same	packaging	L5
+ecologits:google/gemma-7b-pytorch	gemma-7b > gemma-7b-pytorch	same	packaging	L5
+ecologits:google/gemma-7b-quant-pytorch	gemma-7b-quant-pytorch	same		L5
+ecologits:google/gemma-7b-sfp-cpp	gemma-7b-sfp-cpp	same		L4
+ecologits:gpt-3.5-turbo	gpt-3.5-turbo	same		L4
+ecologits:gpt-3.5-turbo-0125	gpt-3.5-turbo	variant	snapshot	L3
+ecologits:gpt-3.5-turbo-1106	gpt-3.5-turbo	variant	snapshot	L3
+ecologits:gpt-3.5-turbo-16k	gpt-3.5-turbo-16k	same		L4
+ecologits:gpt-35-turbo	gpt-3.5-turbo	same		L4
+ecologits:gpt-35-turbo-0125	gpt-3.5-turbo	variant	snapshot	L3
+ecologits:gpt-35-turbo-1106	gpt-3.5-turbo	variant	snapshot	L3
+ecologits:gpt-35-turbo-16k	gpt-3.5-turbo-16k	same		L4
+ecologits:meta-llama/Meta-Llama-3.1-8B	llama-3.1-8b	same		L4
+ecologits:meta-llama/Meta-Llama-3.1-8B-Instruct	llama-3.1-8b-instruct	same		L4
+ecologits:microsoft/Phi-3-medium-128k-instruct	phi-3-medium-128k-instruct	same		L4
+ecologits:microsoft/Phi-3-medium-128k-instruct-onnx-cpu	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-cpu	same	packaging	L5
+ecologits:microsoft/Phi-3-medium-128k-instruct-onnx-cuda	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-cuda	same	packaging	L5
+ecologits:microsoft/Phi-3-medium-128k-instruct-onnx-directml	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-directml	same	packaging	L5
+ecologits:microsoft/Phi-3-medium-4k-instruct	phi-3-medium-4k-instruct	same		L4
+ecologits:microsoft/Phi-3-medium-4k-instruct-onnx-cpu	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-cpu	same	packaging	L5
+ecologits:microsoft/Phi-3-medium-4k-instruct-onnx-cuda	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-cuda	same	packaging	L5
+ecologits:microsoft/Phi-3-medium-4k-instruct-onnx-directml	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-directml	same	packaging	L5
+ecologits:ministral-3b-2512	ministral-3b > ministral-3b-20251202	same	snapshot	L3
+ecologits:ministral-3b-latest	ministral-3b	same		L6
+ecologits:mistral-large-2512	mistral-large > mistral-large-20251202	same	snapshot	L3
+ecologits:mistral-large-4	mistral-large-4	same		L4
+ecologits:mistral-large-4-0	mistral-large-4-0	same		L4
+ecologits:mistral-large-latest	mistral-large	same		L6
+ecologits:mistralai/Mistral-Large-Instruct-2407	mistral-large > mistral-large-20240724	same	snapshot	L3
+hf:CohereLabs/command-a-plus-05-2026-bf16	command-a-plus	same		L4
+hf:CohereLabs/command-a-plus-05-2026-fp8	command-a-plus	variant	quantized	L7
+hf:CohereLabs/command-a-plus-05-2026-w4a4	command-a-plus	variant	quantized	L7
+hf:CohereLabs/command-a-reasoning-08-2025	command-a-reasoning-08-2025	same		L2
+hf:CohereLabs/command-a-translate-08-2025	command-a-translate-08-2025	same		L2
+hf:CohereLabs/command-a-vision-07-2025	command-a-vision-07-2025	same		L2
+hf:Qwen/Qwen3-235B-A22B	qwen3-235b-a22b	same		L4
+hf:Qwen/Qwen3-235B-A22B-FP8	qwen3-235b-a22b	variant	quantized	L7
+hf:Qwen/Qwen3-235B-A22B-GGUF	qwen3-235b-a22b	variant	quantized	L7
+hf:Qwen/Qwen3-235B-A22B-GPTQ-Int4	qwen3-235b-a22b	variant	quantized	L7
+hf:Qwen/Qwen3-235B-A22B-Instruct-2507	qwen3-235b-a22b > qwen3-235b-a22b-20250721	same	snapshot	L3
+hf:Qwen/Qwen3-235B-A22B-Instruct-2507-FP8	qwen3-235b-a22b > qwen3-235b-a22b-20250721	variant	quantized	L7
+hf:Qwen/Qwen3-235B-A22B-MLX-4bit	qwen3-235b-a22b	variant	quantized	L5
+hf:Qwen/Qwen3-235B-A22B-MLX-6bit	qwen3-235b-a22b	variant	quantized	L5
+hf:Qwen/Qwen3-235B-A22B-MLX-8bit	qwen3-235b-a22b	variant	quantized	L5
+hf:Qwen/Qwen3-235B-A22B-MLX-bf16	qwen3-235b-a22b	variant	quantized	L5
+hf:Qwen/Qwen3-235B-A22B-Thinking-2507	qwen3-235b-a22b-thinking-2507	same		L2
+hf:Qwen/Qwen3-235B-A22B-Thinking-2507-FP8	qwen3-235b-a22b-thinking-2507	variant	quantized	L7
+hf:Qwen/Qwen3-32B	qwen3-32b	same		L4
+hf:Qwen/Qwen3-32B-AWQ	qwen3-32b	variant	quantized	L7
+hf:Qwen/Qwen3-32B-FP8	qwen3-32b	variant	quantized	L7
+hf:Qwen/Qwen3-32B-GGUF	qwen3-32b	variant	quantized	L7
+hf:Qwen/Qwen3-32B-MLX-4bit	qwen3-32b	variant	quantized	L5
+hf:Qwen/Qwen3-32B-MLX-6bit	qwen3-32b	variant	quantized	L5
+hf:Qwen/Qwen3-32B-MLX-8bit	qwen3-32b	variant	quantized	L5
+hf:Qwen/Qwen3-32B-MLX-bf16	qwen3-32b	variant	quantized	L5
+hf:deepseek-ai/DeepSeek-V3	deepseek-v3	same		L4
+hf:deepseek-ai/DeepSeek-V3-0324	deepseek-v3 > deepseek-v3-20250324	same	snapshot	L3
+hf:deepseek-ai/DeepSeek-V3.1	deepseek-chat-v3.1	same		L4
+hf:deepseek-ai/DeepSeek-V3.1-Terminus	deepseek-v3.1-terminus	same		L4
+hf:deepseek-ai/DeepSeek-V3.2	deepseek-v3.2	same		L4
+hf:deepseek-ai/DeepSeek-V3.2-Exp	deepseek-v3.2-exp	same		L4
+hf:google/codegemma-1.1-2b	codegemma-1.1-2b	same		L4
+hf:google/codegemma-1.1-2b-GGUF	codegemma-1.1-2b > codegemma-1.1-2b-gguf	same	quantized	L5
+hf:google/codegemma-1.1-2b-keras	codegemma-1.1-2b	variant	packaging	L5
+hf:google/codegemma-1.1-7b-it	codegemma-1.1-7b-it	same		L4
+hf:google/codegemma-1.1-7b-it-GGUF	codegemma-1.1-7b-it > codegemma-1.1-7b-it-gguf	same	quantized	L5
+hf:google/codegemma-2b	codegemma-2b	same		L4
+hf:google/codegemma-2b-GGUF	codegemma-2b > codegemma-2b-gguf	same	quantized	L5
+hf:google/codegemma-2b-keras	codegemma-2b > codegemma-2b-keras	same	packaging	L5
+hf:google/codegemma-7b	codegemma-7b	same		L4
+hf:google/codegemma-7b-GGUF	codegemma-7b > codegemma-7b-gguf	same	quantized	L5
+hf:google/codegemma-7b-it	codegemma-7b-it	same		L4
+hf:google/codegemma-7b-it-GGUF	codegemma-7b-it > codegemma-7b-it-gguf	same	quantized	L5
+hf:google/codegemma-7b-it-keras	codegemma-7b-it > codegemma-7b-it-keras	same	packaging	L5
+hf:google/codegemma-7b-keras	codegemma-7b > codegemma-7b-keras	same	packaging	L5
+hf:google/gemma-4-31B-it	gemma-4-31b-it	same		L4
+hf:google/gemma-7b	gemma-7b	same		L4
+hf:google/gemma-7b-AWQ	gemma-7b	variant	quantized	L5
+hf:google/gemma-7b-GGUF	gemma-7b > gemma-7b-gguf	same	quantized	L5
+hf:google/gemma-7b-cpp	gemma-7b-cpp	same		L4
+hf:google/gemma-7b-flax	gemma-7b > gemma-7b-flax	same	packaging	L5
+hf:google/gemma-7b-it	gemma-7b-it	same		L4
+hf:google/gemma-7b-it-GGUF	gemma-7b-it > gemma-7b-it-gguf	same	quantized	L5
+hf:google/gemma-7b-it-cpp	gemma-7b-it-cpp	same		L4
+hf:google/gemma-7b-it-keras	gemma-7b-it > gemma-7b-it-keras	same	packaging	L5
+hf:google/gemma-7b-it-pytorch	gemma-7b-it > gemma-7b-it-pytorch	same	packaging	L5
+hf:google/gemma-7b-it-quant-pytorch	gemma-7b-it-quant-pytorch	same		L5
+hf:google/gemma-7b-it-sfp-cpp	gemma-7b-it-sfp-cpp	same		L4
+hf:google/gemma-7b-keras	gemma-7b > gemma-7b-keras	same	packaging	L5
+hf:google/gemma-7b-pytorch	gemma-7b > gemma-7b-pytorch	same	packaging	L5
+hf:google/gemma-7b-quant-pytorch	gemma-7b-quant-pytorch	same		L5
+hf:google/gemma-7b-sfp-cpp	gemma-7b-sfp-cpp	same		L4
+hf:meta-llama/Llama-3.1-8B	llama-3.1-8b	same		L4
+hf:meta-llama/Llama-3.1-8B-Instruct	llama-3.1-8b-instruct	same		L4
+hf:microsoft/Phi-3-medium-128k-instruct	phi-3-medium-128k-instruct	same		L4
+hf:microsoft/Phi-3-medium-128k-instruct-onnx-cpu	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-cpu	same	packaging	L5
+hf:microsoft/Phi-3-medium-128k-instruct-onnx-cuda	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-cuda	same	packaging	L5
+hf:microsoft/Phi-3-medium-128k-instruct-onnx-directml	phi-3-medium-128k-instruct > phi-3-medium-128k-instruct-onnx-directml	same	packaging	L5
+hf:microsoft/Phi-3-medium-4k-instruct	phi-3-medium-4k-instruct	same		L4
+hf:microsoft/Phi-3-medium-4k-instruct-onnx-cpu	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-cpu	same	packaging	L5
+hf:microsoft/Phi-3-medium-4k-instruct-onnx-cuda	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-cuda	same	packaging	L5
+hf:microsoft/Phi-3-medium-4k-instruct-onnx-directml	phi-3-medium-4k-instruct > phi-3-medium-4k-instruct-onnx-directml	same	packaging	L5
+hf:mistralai/Ministral-3-3B-Instruct-2512	ministral-3b > ministral-3b-20251202	same	snapshot	L3
+hf:mistralai/Ministral-3-3B-Instruct-2512-GGUF	ministral-3b > ministral-3b-20251202	variant	quantized	L7
+hf:mistralai/Ministral-3-3B-Instruct-2512-ONNX	ministral-3b > ministral-3b-20251202	variant	quantized	L7
+hf:mistralai/Mistral-Large-3-675B-Instruct-2512	mistral-large > mistral-large-20251202	same	snapshot	L3
+hf:mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4	mistral-large > mistral-large-20251202	variant	quantized	L5
+hf:mistralai/Mistral-Large-4-1T-A52B	mistral-large-4-0	same		L4
+hf:mistralai/Mistral-Large-4-1T-A52B-NVFP4	mistral-large-4-0	variant	quantized	L7
+hf:mistralai/Mistral-Large-Instruct-2407	mistral-large > mistral-large-20240724	same	snapshot	L3
+hf:mistralai/Mistral-Large-Instruct-2411	mistral-large > mistral-large-20241118	same	snapshot	L3
+hf:mistralai/Mistral-Small-3.1-24B-Instruct-2503	mistral-small-3.1-24b-instruct > mistral-small-3.1-24b-instruct-20250317	same	snapshot	L3
+hf:mistralai/Mistral-Small-3.2-24B-Instruct-2506	mistral-small-3.2-24b-instruct > mistral-small-3.2-24b-instruct-20250620	same	snapshot	L3
+hf:nvidia/DeepSeek-V3-0324-NVFP4	deepseek-v3 > deepseek-v3-20250324	variant	quantized	L5
+hf:nvidia/DeepSeek-V3.1-NVFP4	deepseek-chat-v3.1	variant	quantized	L5
+hf:nvidia/DeepSeek-V3.2-NVFP4	deepseek-v3.2	variant	quantized	L5
+hf:nvidia/Gemma-4-31B-IT-NVFP4	gemma-4-31b-it	variant	quantized	L7
+hf:nvidia/Llama-3.1-8B-Instruct-FP8	llama-3.1-8b-instruct	variant	quantized	L5
+hf:nvidia/Llama-3.1-8B-Instruct-NVFP4	llama-3.1-8b-instruct	variant	quantized	L7
+hf:nvidia/Meta-Llama-3.1-8B-Instruct-ONNX-INT4	llama-3.1-8b-instruct	variant	quantized	L7
+hf:nvidia/Qwen3-235B-A22B-FP8	qwen3-235b-a22b	variant	quantized	L5
+hf:nvidia/Qwen3-235B-A22B-Instruct-2507-NVFP4	qwen3-235b-a22b > qwen3-235b-a22b-20250721	variant	quantized	L7
+hf:nvidia/Qwen3-235B-A22B-NVFP4	qwen3-235b-a22b	variant	quantized	L5
+hf:nvidia/Qwen3-235B-A22B-Thinking-2507-NVFP4	qwen3-235b-a22b-thinking-2507	variant	quantized	L7
+hf:nvidia/Qwen3-32B-NVFP4	qwen3-32b	variant	quantized	L7
+modelsdev:aion-labs/aion-rp-llama-3.1-8b	aion-rp-llama-3.1-8b	same		L4
+modelsdev:alibaba/qwen3-235b-a22b	qwen3-235b-a22b	same		L4
+modelsdev:alibaba/qwen3-235b-a22b-instruct-2507	qwen3-235b-a22b > qwen3-235b-a22b-20250721	same	snapshot	L3
+modelsdev:alibaba/qwen3-235b-a22b-thinking-2507	qwen3-235b-a22b-thinking-2507	same		L2
+modelsdev:alibaba/qwen3-32b	qwen3-32b	same		L4
+modelsdev:anthropic/claude-sonnet-4-5	claude-sonnet-4-5	same		L4
+modelsdev:anthropic/claude-sonnet-4-5-20250929	claude-sonnet-4-5 > claude-sonnet-4-5-20250929	same	snapshot	L3
+modelsdev:anthropic/claude-sonnet-4-6	claude-sonnet-4-6	same		L4
+modelsdev:cohere/command-a	command-a	same		L4
+modelsdev:cohere/command-a-03-2025	command-a > command-a-20250313	same	snapshot	L3
+modelsdev:cohere/command-a-plus-05-2026	command-a-plus > command-a-plus-20260520	same	snapshot	L3
+modelsdev:cohere/command-a-reasoning-08-2025	command-a-reasoning-08-2025	same		L2
+modelsdev:cohere/command-a-translate-08-2025	command-a-translate-08-2025	same		L2
+modelsdev:cohere/command-a-vision-07-2025	command-a-vision-07-2025	same		L2
+modelsdev:deepseek/deepseek-chat-v3-0324	deepseek-v3 > deepseek-v3-20250324	same	snapshot	L3
+modelsdev:deepseek/deepseek-chat-v3.1	deepseek-chat-v3.1	same		L4
+modelsdev:deepseek/deepseek-v3	deepseek-v3	same		L4
+modelsdev:deepseek/deepseek-v3-0324	deepseek-v3 > deepseek-v3-20250324	same	snapshot	L3
+modelsdev:deepseek/deepseek-v3.1	deepseek-chat-v3.1	same		L4
+modelsdev:deepseek/deepseek-v3.1-terminus	deepseek-v3.1-terminus	same		L4
+modelsdev:deepseek/deepseek-v3.2	deepseek-v3.2	same		L4
+modelsdev:deepseek/deepseek-v3.2-exp	deepseek-v3.2-exp	same		L4
+modelsdev:google/gemma-4-31b-it	gemma-4-31b-it	same		L4
+modelsdev:meta/llama-3.1-8b-instruct	llama-3.1-8b-instruct	same		L4
+modelsdev:mistral/ministral-3-3b-instruct-2512	ministral-3b > ministral-3b-20251202	same	snapshot	L3
+modelsdev:mistral/ministral-3b	ministral-3b	same		L4
+modelsdev:mistral/ministral-3b-2512	ministral-3b > ministral-3b-20251202	same	snapshot	L3
+modelsdev:mistral/mistral-large	mistral-large	same		L4
+modelsdev:mistral/mistral-large-2407	mistral-large > mistral-large-20240724	same	snapshot	L3
+modelsdev:mistral/mistral-large-2411	mistral-large > mistral-large-20241118	same	snapshot	L3
+modelsdev:mistral/mistral-large-2512	mistral-large > mistral-large-20251202	same	snapshot	L3
+modelsdev:mistral/mistral-large-4	mistral-large-4	same		L4
+modelsdev:mistral/mistral-large-latest	mistral-large	same		L6
+modelsdev:mistral/mistral-small-3-1-24b-instruct-2503	mistral-small-3.1-24b-instruct > mistral-small-3.1-24b-instruct-20250317	same	snapshot	L3
+modelsdev:mistral/mistral-small-3.1-24b-instruct	mistral-small-3.1-24b-instruct	same		L4
+modelsdev:mistral/mistral-small-3.2-24b-instruct	mistral-small-3.2-24b-instruct	same		L4
+modelsdev:openai/gpt-3.5-turbo	gpt-3.5-turbo	same		L4
+openmodels:alibaba-model-studio/qwen3-32b	qwen3-32b	variant	offering	L7
+openmodels:amazon-bedrock/claude-sonnet-4-6	claude-sonnet-4-6	variant	offering	L7
+openmodels:anthropic/claude-sonnet-4-5	claude-sonnet-4-5	variant	offering	L7
+openmodels:anthropic/claude-sonnet-4-6	claude-sonnet-4-6	variant	offering	L7
+openmodels:claude-sonnet-4-5	claude-sonnet-4-5	same		L4
+openmodels:claude-sonnet-4-6	claude-sonnet-4-6	same		L4
+openmodels:cohere/command-a	command-a	variant	offering	L7
+openmodels:cohere/command-a-plus	command-a-plus	variant	offering	L7
+openmodels:command-a	command-a	same		L4
+openmodels:command-a-plus	command-a-plus	same		L4
+openmodels:deepseek-v3	deepseek-v3	same		L4
+openmodels:deepseek/deepseek-v3	deepseek-v3	variant	offering	L7
+openmodels:fireworks/qwen3-32b	qwen3-32b	variant	offering	L7
+openmodels:gemma-4-31b	gemma-4-31b-it	same		L4
+openmodels:groq/qwen3-32b	qwen3-32b	variant	offering	L7
+openmodels:hugging-face/qwen3-32b	qwen3-32b	variant	offering	L7
+openmodels:mistral-large-4	mistral-large-4	same		L4
+openmodels:mistral/mistral-large-4	mistral-large-4	variant	offering	L7
+openmodels:openrouter/mistral-large-4	mistral-large-4	variant	offering	L7
+openmodels:qwen3-32b	qwen3-32b	same		L4
+openmodels:raindragon/gemma-4-31b	gemma-4-31b-it	variant	offering	L7
+openmodels:siliconflow/qwen3-32b	qwen3-32b	variant	offering	L7
+openmodels:together-ai/deepseek-v3	deepseek-v3	variant	offering	L7
+openrouter:aion-labs/aion-rp-llama-3.1-8b	aion-rp-llama-3.1-8b	same		L4
+openrouter:anthropic/claude-4.5-sonnet-20250929	claude-sonnet-4-5 > claude-sonnet-4-5-20250929	same	snapshot	L3
+openrouter:cohere/command-a-03-2025	command-a > command-a-20250313	same	snapshot	L3
+openrouter:cohere/command-a-plus-05-2026	command-a-plus > command-a-plus-20260520	same	snapshot	L3
+openrouter:deepseek/deepseek-chat-v3	deepseek-v3	same		L4
+openrouter:deepseek/deepseek-chat-v3-0324	deepseek-v3 > deepseek-v3-20250324	same	snapshot	L3
+openrouter:deepseek/deepseek-chat-v3.1	deepseek-chat-v3.1	same		L4
+openrouter:deepseek/deepseek-v3.1-terminus	deepseek-v3.1-terminus	same		L4
+openrouter:deepseek/deepseek-v3.2-20251201	deepseek-v3.2	variant	snapshot	L3
+openrouter:deepseek/deepseek-v3.2-exp	deepseek-v3.2-exp	same		L4
+openrouter:google/gemma-4-31b-it-20260402	gemma-4-31b-it	variant	snapshot	L3
+openrouter:google/gemma-4-31b-it-20260402:free	gemma-4-31b-it	variant	tier	L7
+openrouter:meta-llama/llama-3.1-8b-instruct	llama-3.1-8b-instruct	same		L4
+openrouter:mistralai/ministral-3b-2512	ministral-3b > ministral-3b-20251202	same	snapshot	L3
+openrouter:mistralai/mistral-large	mistral-large	same		L4
+openrouter:mistralai/mistral-large-2407	mistral-large > mistral-large-20240724	same	snapshot	L3
+openrouter:mistralai/mistral-large-2512	mistral-large > mistral-large-20251202	same	snapshot	L3
+openrouter:mistralai/mistral-large-2512:batch	mistral-large > mistral-large-20251202	variant	tier	L7
+openrouter:mistralai/mistral-large-4-0-20261006	mistral-large-4-0	variant	snapshot	L3
+openrouter:mistralai/mistral-small-3.1-24b-instruct-2503	mistral-small-3.1-24b-instruct > mistral-small-3.1-24b-instruct-20250317	same	snapshot	L3
+openrouter:mistralai/mistral-small-3.2-24b-instruct-2506	mistral-small-3.2-24b-instruct > mistral-small-3.2-24b-instruct-20250620	same	snapshot	L3
+openrouter:openai/gpt-3.5-turbo-0613	gpt-3.5-turbo	variant	snapshot	L3
+openrouter:openai/gpt-3.5-turbo-16k	gpt-3.5-turbo-16k	same		L4
+openrouter:qwen/qwen3-235b-a22b-07-25	qwen3-235b-a22b > qwen3-235b-a22b-20250721	same	snapshot	L3
+openrouter:qwen/qwen3-32b-04-28	qwen3-32b	variant	snapshot	L3

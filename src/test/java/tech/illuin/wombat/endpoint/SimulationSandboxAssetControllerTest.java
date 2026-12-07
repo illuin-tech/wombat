@@ -91,7 +91,7 @@ class SimulationSandboxAssetControllerTest
             .statusCode(200)
             .body("payload.name", is("Renamed"))
             .body("payload.notes", nullValue())
-            .body("payload.profile.models[0].model", is("mistral-small-latest"));
+            .body("payload.profile.models[0].model", is("wombat:mistral-small-latest"));
 
         given().when().get(this.path("scratch")).then().statusCode(200).body("payload.name", is("Renamed"));
         given().when().get(this.path("")).then().statusCode(200).body("payload.id", is(List.of("scratch")));
@@ -161,7 +161,7 @@ class SimulationSandboxAssetControllerTest
             .body("payload.source.environmentId", is("test"))
             .body("payload.source.status", is("in-sync"))
             .body("payload.source.syncedAt", notNullValue())
-            .body("payload.profile.models[0].model", is("mistral-large-latest"));
+            .body("payload.profile.models[0].model", is("wombat:mistral-large-latest"));
 
         this.copy(Map.of("sourceAssetId", "test-llm")).then().statusCode(201).body("payload.id", is("test-llm-2"));
         this.copy(Map.of("sourceAssetId", "test-llm", "id", "test-llm")).then().statusCode(409);
@@ -174,7 +174,7 @@ class SimulationSandboxAssetControllerTest
             .then()
             .statusCode(201)
             .body("payload.source.status", is("diverged"))
-            .body("payload.profile.models[0].model", is("mistral-small-latest"));
+            .body("payload.profile.models[0].model", is("wombat:mistral-small-latest"));
     }
 
     @Test
@@ -207,7 +207,7 @@ class SimulationSandboxAssetControllerTest
             .then()
             .statusCode(200)
             .body("payload.source.status", is("in-sync"))
-            .body("payload.profile.models[0].model", is("mistral-large-latest"))
+            .body("payload.profile.models[0].model", is("wombat:mistral-large-latest"))
             .extract().path("payload.source.syncedAt");
 
         given().contentType(ContentType.JSON)
@@ -221,7 +221,7 @@ class SimulationSandboxAssetControllerTest
         given().when().delete("/api/assets/" + SOURCE).then().statusCode(204);
         given().when().get(this.path(SOURCE)).then().statusCode(200)
             .body("payload.source.status", is("source-removed"))
-            .body("payload.profile.models[0].model", is("mistral-large-latest"));
+            .body("payload.profile.models[0].model", is("wombat:mistral-large-latest"));
         given().when().post(this.path(SOURCE + "/sync")).then().statusCode(409);
     }
 

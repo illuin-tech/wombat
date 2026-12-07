@@ -20,6 +20,10 @@ import tech.illuin.wombat.engine.module.runtime.RuntimeAssetEvaluator;
 import tech.illuin.wombat.engine.module.settings.ModuleSettingsReader;
 import tech.illuin.wombat.engine.term.CatalogTermResolver;
 import tech.illuin.wombat.engine.term.TermCatalog;
+import tech.illuin.wombat.engine.term.TermGraph;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
+import tech.illuin.wombat.engine.term.reconciliation.evidence.TermEvidence;
+import tech.illuin.wombat.engine.term.reconciliation.tools.ModelKeyParser;
 
 import java.time.Duration;
 import java.util.List;
@@ -48,9 +52,11 @@ public class WombatCoreConfig
         KubernetesMetricResolver kubernetesMetrics,
         LLMMetricResolver llmMetrics,
         ModuleSettingsReader settings,
-        Instance<TermCatalog> catalog
+        Instance<TermCatalog> catalog,
+        TermGraph graph
     ) {
-        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), new CatalogTermResolver(catalog::get), settings.read());
+        CatalogTermResolver terms = new CatalogTermResolver(catalog::get, graph, ModelKeyParser.DEFAULT, TermEvidence.DEFAULT);
+        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), terms, settings.read());
     }
 
     @ApplicationScoped
@@ -74,9 +80,9 @@ public class WombatCoreConfig
      * The terms the modules know: listed apart from the running core, since a redeploy would otherwise lose them.
      */
     @Singleton
-    public TermCatalog provideTermCatalog(List<WombatModule> modules, WombatServices services)
+    public TermCatalog provideTermCatalog(List<WombatModule> modules, WombatServices services, TermRepository repository)
     {
-        return TermCatalog.of(modules, services);
+        return TermCatalog.of(modules, services, repository);
     }
 
     public void closeTermCatalog(@Disposes TermCatalog catalog)

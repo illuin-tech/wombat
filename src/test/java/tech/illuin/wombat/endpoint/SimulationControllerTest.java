@@ -97,7 +97,7 @@ class SimulationControllerTest
             .body("payload[0].footprint.adp", notNullValue())
             .body("payload[0].serviceImpacts.size()", greaterThan(0))
             .body("payload[0].serviceImpacts[0].assetType.name", is("tech.illuin.wombat-module.llm-simulated"))
-            .body("payload[0].serviceImpacts[0].profile.model", is("mistral-large-latest"));
+            .body("payload[0].serviceImpacts[0].profile.model", is("wombat:mistral-large-latest"));
     }
 
     @Test
@@ -115,7 +115,7 @@ class SimulationControllerTest
             .body("payload[0].footprint.gwp", notNullValue())
             .body("payload[0].serviceImpacts.size()", greaterThan(0))
             .body("payload[0].serviceImpacts[0].assetType.name", is("tech.illuin.wombat-module.kubernetes-simulated"))
-            .body("payload[0].serviceImpacts[0].profile.instanceType", is("c5.large"));
+            .body("payload[0].serviceImpacts[0].profile.instanceType", is("wombat:c5.large"));
     }
 
     @Test

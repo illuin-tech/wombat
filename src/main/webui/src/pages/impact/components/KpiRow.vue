@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {totalValue, type DashboardModel} from '@/pages/impact/model/aggregate'
-import {asDecimal} from '@/services/format/formatters'
+import {asQuantity} from '@/services/format/formatters'
 import KpiCard from '@/components/KpiCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 
@@ -16,16 +16,16 @@ const cards = computed(() => props.model ? [
 function sideValues(metric: 'gwp' | 'pe' | 'adp') {
   if (!props.model) return []
   return [
-    {label: 'Docker', value: asDecimal(totalValue(props.model.dockerImpact[metric])), icon: '/icons/docker.svg', alt: 'container'},
-    {label: 'LLM', value: asDecimal(totalValue(props.model.llmImpact[metric])), icon: '/icons/llm.svg', alt: 'llm'},
+    {label: 'Docker', value: asQuantity(totalValue(props.model.dockerImpact[metric])), icon: '/icons/docker.svg', alt: 'container'},
+    {label: 'LLM', value: asQuantity(totalValue(props.model.llmImpact[metric])), icon: '/icons/llm.svg', alt: 'llm'},
   ]
 }
 
 function splitValues(metric: 'gwp' | 'pe' | 'adp') {
   const impact = props.model?.globalImpact[metric]
   return [
-    {label: 'Embedded', value: asDecimal(impact?.embedded.value)},
-    {label: 'Use', value: asDecimal(impact?.use.value)},
+    {label: 'Embedded', value: asQuantity(impact?.embedded.value)},
+    {label: 'Use', value: asQuantity(impact?.use.value)},
   ]
 }
 </script>
@@ -42,6 +42,6 @@ function splitValues(metric: 'gwp' | 'pe' | 'adp') {
         <div class="kpi-split"><div v-for="split in 2" :key="split" class="kpi-split-item"><SkeletonBlock width="54px" height="12px"/><SkeletonBlock width="48px" height="12px"/></div></div>
       </div>
     </template>
-    <KpiCard v-else v-for="card in cards" :key="card.metric" :label="card.label" :value="asDecimal(card.value)" :unit="card.unit" :tone="card.tone" :side-values="sideValues(card.metric)" :split-values="splitValues(card.metric)" />
+    <KpiCard v-else v-for="card in cards" :key="card.metric" :label="card.label" :value="asQuantity(card.value)" :unit="card.unit" :tone="card.tone" :side-values="sideValues(card.metric)" :split-values="splitValues(card.metric)" />
   </div>
 </template>

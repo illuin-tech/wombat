@@ -18,6 +18,7 @@ import SimulationView from '@/pages/simulations/SimulationPage.vue'
 import ModuleView from '@/pages/modules/ModulePage.vue'
 import EncyclopaediaView from '@/pages/encyclopaedia/EncyclopaediaPage.vue'
 import TermTypeView from '@/pages/encyclopaedia/TermTypePage.vue'
+import ReconciliationView from '@/pages/encyclopaedia/ReconciliationPage.vue'
 
 declare module 'vue-router' {
     interface RouteMeta {
@@ -82,6 +83,12 @@ export const routes: RouteRecordRaw[] = [
         path: '/encyclopaedia',
         name: 'encyclopaedia',
         component: EncyclopaediaView,
+        meta: {permission: 'ui.encyclopaedia.read'},
+    },
+    {
+        path: '/encyclopaedia/reconciliation',
+        name: 'encyclopaedia-reconciliation',
+        component: ReconciliationView,
         meta: {permission: 'ui.encyclopaedia.read'},
     },
     {

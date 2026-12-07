@@ -204,7 +204,7 @@ class ImpactControllerTest
             .then()
             .statusCode(200)
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile", notNullValue())
-            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile.instanceType", is("c5.large"))
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile.instanceType", is("wombat:c5.large"))
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].serverSpecification", notNullValue())
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].location.namespace", is("test-ns"))
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].footprint.energy.use.value", notNullValue())

@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { VocabularyState } from '@/domain/term'
 import { browseTerms, fetchVocabularies } from '@/services/api/terms'
+import { fetchReconciliationHistory } from '@/services/api/termReconciliation'
 import EncyclopaediaPage from './EncyclopaediaPage.vue'
 
 const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
@@ -16,6 +17,7 @@ vi.mock('@/services/auth/session', async () => {
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchVocabularies: vi.fn() }))
+vi.mock('@/services/api/termReconciliation', () => ({ fetchReconciliationHistory: vi.fn() }))
 
 /* As the catalog serves them, those listing the most terms first */
 const vocabularies: VocabularyState[] = [
@@ -34,6 +36,7 @@ async function render(path: string, permissions = ['ui.encyclopaedia.read', 'ui.
     history: createMemoryHistory(),
     routes: [
       { path: '/encyclopaedia', name: 'encyclopaedia', component: EncyclopaediaPage },
+      { path: '/encyclopaedia/reconciliation', name: 'encyclopaedia-reconciliation', component: { template: '<div />' } },
       { path: '/encyclopaedia/:format', name: 'encyclopaedia-type', component: { template: '<div />' } },
       { path: '/modules/:type', name: 'module', component: { template: '<div />' } },
     ],
@@ -45,6 +48,10 @@ async function render(path: string, permissions = ['ui.encyclopaedia.read', 'ui.
 
 beforeEach(() => {
   vi.mocked(fetchVocabularies).mockResolvedValue(vocabularies)
+  vi.mocked(fetchReconciliationHistory).mockResolvedValue({ total: 1, runs: [{
+    startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 0, moved: 0, dropped: 0, retired: 0,
+    kpis: [{ format: 'model-id', terms: 6400, anchors: 480, variantAnchors: 102, unlinked: 3971, flags: 135, listed: 6300, matched: 2329, coverage: [] }],
+  }] })
 })
 
 afterEach(() => {
@@ -62,6 +69,9 @@ describe('EncyclopaediaPage', () => {
     expect(cards[0].find('.encyclopaedia-card-total').text()).toBe('720')
     expect(cards[0].findAll('.vocabulary-count .vocabulary-tag').map(tag => tag.text())).toEqual(['openrouter', 'ecologits'])
     expect(cards[0].attributes('href')).toBe('/encyclopaedia/model-id')
+    expect(wrapper.find('.reconciliation-card').attributes('href')).toBe('/encyclopaedia/reconciliation')
+    expect(wrapper.findAll('.reconciliation-card .encyclopaedia-card-total').map(total => total.text())).toEqual(['480', '2,329', '3,971'])
+    expect(fetchReconciliationHistory).toHaveBeenCalledWith(0, 1)
   })
 
   it('lists the vocabularies as served, with a failed refresh and a vocabulary listing nothing', async () => {
@@ -115,7 +125,7 @@ describe('EncyclopaediaPage', () => {
     vi.useFakeTimers()
     vi.mocked(browseTerms).mockResolvedValue({
       total: 1,
-      entries: [{ format: 'model-id', term: 'ecologits:claude-fable-5', vocabulary: 'ecologits', key: 'claude-fable-5', name: null, metadata: {} }],
+      entries: [{ format: 'model-id', term: 'ecologits:claude-fable-5', vocabulary: 'ecologits', key: 'claude-fable-5', name: null, head: null, metadata: {} }],
     })
     await render('/encyclopaedia')
 

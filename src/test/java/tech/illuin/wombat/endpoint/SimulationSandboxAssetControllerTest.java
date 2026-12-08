@@ -126,7 +126,6 @@ class SimulationSandboxAssetControllerTest
             "profile", Map.of("provider", "mistralai", "model", "mistral-large-latest", "location", "FRA"),
             "activity", Map.of(
                 "regime", "MODELED",
-                "serviceIds", List.of("mistral-large-latest"),
                 "range", Map.of("start", "2026-01-01T00:00:00Z", "end", "2026-01-02T00:00:00Z"),
                 "services", Map.of()
             )

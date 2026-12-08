@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
@@ -67,9 +68,12 @@ class TermReconciliationControllerTest
             .body("payload.run.kpis.find { it.format == 'model-id' }.anchors", equalTo(1))
             .body("payload.run.kpis.find { it.format == 'model-id' }.unlinked", equalTo(1))
             .body("payload.pipelines.format", hasItems("model-id", "model-provider-id"))
-            .body("payload.pipelines.find { it.format == 'model-id' }.rules[0].id", equalTo("S1"))
-            .body("payload.pipelines.find { it.format == 'model-id' }.rules.find { it.id == 'L4' }.applied", equalTo(2))
-            .body("payload.pipelines.find { it.format == 'model-id' }.rules.find { it.id == 'V2' }.settings.words", hasItems("instruct", "it"));
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.stage", contains("SORT", "GUARD", "GROUP", "ANCHOR", "LINK", "CHECK"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.find { it.stage == 'ANCHOR' }.rules.id", contains("A1", "A2"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages[0].label", equalTo("Sort"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages[0].rules[0].id", equalTo("S1"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.rules.flatten().find { it.id == 'L4' }.applied", equalTo(2))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.rules.flatten().find { it.id == 'V2' }.settings.words", hasItems("instruct", "it"));
     }
 
     /* a second repo of Qwen3 32B on Hugging Face: one anchor holding two same terms of a vocabulary, flagged (C1) */

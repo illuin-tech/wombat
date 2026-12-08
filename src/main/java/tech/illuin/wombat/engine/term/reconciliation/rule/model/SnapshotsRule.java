@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
@@ -30,7 +29,7 @@ public final class SnapshotsRule implements TermRule
 {
     private final int minVocabularies;
 
-    private static final RuleInfo INFO = new RuleInfo("L3", Stage.LINK, "Snapshots",
+    private static final RuleInfo INFO = new RuleInfo("L3", "Snapshots",
         "A dated term is a snapshot. Terms of one date, or joined by R1, are one snapshot: a variant anchor (snapshot) when enough vocabularies list it, otherwise snapshot variants of the model.");
 
     /**

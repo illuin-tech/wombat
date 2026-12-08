@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext.Placement;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelState.Structural;
@@ -17,7 +16,7 @@ import java.util.Optional;
  */
 public final class StructuralVariantsRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("L7", Stage.LINK, "Structural variants",
+    private static final RuleInfo INFO = new RuleInfo("L7", "Structural variants",
         "A tier, an offering or a declared quantization links as a variant to the anchor holding its base-model, a snapshot's included; a base with no anchor leaves it unlinked.");
 
     @Override

@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
@@ -13,7 +12,7 @@ import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
  */
 public final class UndatedRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("L4", Stage.LINK, "Undated terms are the model", "An undated term of the group is the same as the model.");
+    private static final RuleInfo INFO = new RuleInfo("L4", "Undated terms are the model", "An undated term of the group is the same as the model.");
 
     @Override
     public RuleInfo info()

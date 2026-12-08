@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -21,7 +20,7 @@ import java.util.function.Function;
  */
 public final class SpreadsRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("C2", Stage.CHECK, "Spreads",
+    private static final RuleInfo INFO = new RuleInfo("C2", "Spreads",
         "Flags an anchor whose same terms span a context length 2 times apart, prices 3 times apart, or release dates 60 days apart.");
 
     @Override

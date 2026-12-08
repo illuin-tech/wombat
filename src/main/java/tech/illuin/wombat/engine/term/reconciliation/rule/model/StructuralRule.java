@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelState.Structural;
 import tech.illuin.wombat.engine.term.reconciliation.tools.Facts;
@@ -34,13 +33,13 @@ public final class StructuralRule implements TermRule
 
     public static StructuralRule tiers()
     {
-        return new StructuralRule(new RuleInfo("S3", Stage.SORT, "Tiers",
+        return new StructuralRule(new RuleInfo("S3", "Tiers",
             "A term declaring base-model-relation tier (OpenRouter's :free, :batch) is a pricing condition of its base-model: set aside, linked as a variant (L7)."), VariantRelation.TIER);
     }
 
     public static StructuralRule offerings()
     {
-        return new StructuralRule(new RuleInfo("S4", Stage.SORT, "Offerings",
+        return new StructuralRule(new RuleInfo("S4", "Offerings",
             "A term declaring base-model-relation offering is its provider-id serving its base-model: set aside, linked as a variant (L7)."), VariantRelation.OFFERING);
     }
 

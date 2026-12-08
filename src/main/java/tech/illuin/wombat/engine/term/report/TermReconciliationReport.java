@@ -49,7 +49,7 @@ public class TermReconciliationReport
     }
 
     /**
-     * @return the latest run: its figures and the rules of each format in the order they ran, with what each applied
+     * @return the latest run: its figures and the rules of each format stage by stage, in the order they ran, with what each applied
      *         to; empty before any run
      */
     public Optional<ReconciliationResponse> latest()
@@ -57,7 +57,7 @@ public class TermReconciliationReport
         return this.runs.latest().map(run -> {
             Map<String, List<RuleTrace>> rules = this.runs.rules(run);
             List<Pipeline> pipelines = rules.entrySet().stream()
-                .map(format -> new Pipeline(format.getKey(), format.getValue().stream().map(Rule::of).toList()))
+                .map(format -> Pipeline.of(format.getKey(), format.getValue()))
                 .toList();
             return new ReconciliationResponse(RunResponse.of(run, this.runs.kpis(run)), pipelines);
         });

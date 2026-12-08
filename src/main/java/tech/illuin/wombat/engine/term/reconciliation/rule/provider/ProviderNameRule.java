@@ -4,7 +4,6 @@ import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext.Reason;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.HashMap;
@@ -16,7 +15,7 @@ import java.util.Map;
  */
 public final class ProviderNameRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("P4", Stage.GROUP, "Same name",
+    private static final RuleInfo INFO = new RuleInfo("P4", "Same name",
         "Providers with the same name, letters and digits only (\"Mistral AI\"), are one provider.");
 
     @Override

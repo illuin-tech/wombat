@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 
@@ -18,7 +17,7 @@ public final class ModelAnchorsRule implements TermRule
 {
     private final int minVocabularies;
 
-    private static final RuleInfo INFO = new RuleInfo("A1", Stage.ANCHOR, "Anchors",
+    private static final RuleInfo INFO = new RuleInfo("A1", "Anchors",
         "A group of models spanning the minimum vocabularies or more gets a wombat term, keyed by its most common written key and "
             + "named after the first vocabulary naming it. A group made only of copies waits for its model (L5).");
 

@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ReconciliationRule } from '@/domain/termReconciliation'
-import { coverageSegments, durationText, settingsText, shareText, stageGroups } from '@/pages/encyclopaedia/model/reconciliation'
-
-const rule = (id: string, stage: ReconciliationRule['stage']): ReconciliationRule => ({ id, stage, name: id, description: '', settings: {}, applied: 0 })
-
-describe('stageGroups', () => {
-  it('groups the rules by stage, in the stages\' order, keeping the order they ran in', () => {
-    const groups = stageGroups([rule('S1', 'SORT'), rule('S2', 'SORT'), rule('R2', 'GROUP'), rule('V1', 'GUARD')])
-
-    expect(groups.map(group => [group.stage, group.rules.map(rule => rule.id)])).toEqual([
-      ['SORT', ['S1', 'S2']],
-      ['GUARD', ['V1']],
-      ['GROUP', ['R2']],
-    ])
-  })
-})
+import { coverageSegments, durationText, settingsText, shareText } from '@/pages/encyclopaedia/model/reconciliation'
 
 describe('settingsText', () => {
   it('writes each setting in a line, lists and maps sorted', () => {

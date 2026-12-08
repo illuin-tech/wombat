@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -19,7 +18,7 @@ import java.util.stream.Collectors;
  */
 public final class KeyClashRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("A2", Stage.ANCHOR, "Key clash", "Anchors whose keys normalise alike (split by a veto) are keyed with their author.");
+    private static final RuleInfo INFO = new RuleInfo("A2", "Key clash", "Anchors whose keys normalise alike (split by a veto) are keyed with their author.");
 
     @Override
     public RuleInfo info()

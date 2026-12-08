@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.UnionGuard.Verdict;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -22,7 +21,7 @@ public final class VetoRule implements TermRule
 {
     private final boolean acrossSnapshots;
 
-    private static final RuleInfo INFO = new RuleInfo("V1", Stage.GUARD, "Vetoes",
+    private static final RuleInfo INFO = new RuleInfo("V1", "Vetoes",
         "Terms of one snapshot whose metadata disagree are never joined: modalities, architecture, open weights, "
             + "parameter counts beyond the tolerance. Terms of different snapshots join, the difference flagged.");
 

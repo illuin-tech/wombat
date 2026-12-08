@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.LinkedHashMap;
@@ -16,7 +15,7 @@ import java.util.stream.Collectors;
  */
 public final class SameKeyAndDateRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("R2a", Stage.GROUP, "Same key and date",
+    private static final RuleInfo INFO = new RuleInfo("R2a", "Same key and date",
         "Terms with the same normalised key and the same date join first, so a dated term joins its twins before an older model of its name.");
 
     @Override

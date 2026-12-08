@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.Facts;
 import tech.illuin.wombat.engine.term.reconciliation.tools.Quantizations;
@@ -19,7 +18,7 @@ import java.util.Locale;
  */
 public final class NamedReposRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("S5", Stage.SORT, "Named repos are models",
+    private static final RuleInfo INFO = new RuleInfo("S5", "Named repos are models",
         "A repo another term names as a model's weights (huggingface-id, provider-model-id) is that model, even when it declares itself a quantization of another repo.");
 
     @Override

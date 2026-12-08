@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -35,7 +34,7 @@ public final class MovingAliasLinkRule implements TermRule
 {
     private final int minVocabularies;
 
-    private static final RuleInfo INFO = new RuleInfo("L6", Stage.LINK, "Moving aliases",
+    private static final RuleInfo INFO = new RuleInfo("L6", "Moving aliases",
         "A moving alias joins the anchor of the model another term's provider-model-id says it names today; else the "
             + "one anchor named like it that it doesn't disagree with, against both its undated terms and its latest "
             + "snapshot; else, listed by enough vocabularies, a moving anchor of its own.");

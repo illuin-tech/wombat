@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelState.Structural;
 import tech.illuin.wombat.engine.term.reconciliation.tools.Quantizations;
@@ -17,7 +16,7 @@ import java.util.Optional;
  */
 public final class DeclaredQuantizationsRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("S7", Stage.SORT, "Declared quantizations",
+    private static final RuleInfo INFO = new RuleInfo("S7", "Declared quantizations",
         "A term declaring itself a quantization of a base-model, unless named as a model (S5) or not carrying its base's name (S6): set aside, linked as a variant (L7).");
 
     @Override

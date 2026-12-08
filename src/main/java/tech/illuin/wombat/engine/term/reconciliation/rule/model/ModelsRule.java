@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ import java.util.List;
  */
 public final class ModelsRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("S8", Stage.SORT, "Models", "The terms left are models, for the group rules.");
+    private static final RuleInfo INFO = new RuleInfo("S8", "Models", "The terms left are models, for the group rules.");
 
     @Override
     public RuleInfo info()

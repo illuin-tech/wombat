@@ -32,10 +32,10 @@ const reconciliation: Reconciliation = {
   run,
   pipelines: [{
     format: 'model-id',
-    rules: [
-      { id: 'S1', stage: 'SORT', name: 'Routers and moving entries', description: 'Never linked.', settings: {}, applied: 0 },
-      { id: 'V2', stage: 'GUARD', name: 'Tuned and base apart', description: 'Two models.', settings: { words: ['it', 'instruct'] }, applied: 0 },
-      { id: 'L4', stage: 'LINK', name: 'Undated terms are the model', description: 'Same as the model.', settings: {}, applied: 2 },
+    stages: [
+      { stage: 'SORT', label: 'Sort', description: 'Set aside.', rules: [{ id: 'S1', name: 'Routers and moving entries', description: 'Never linked.', settings: {}, applied: 0 }] },
+      { stage: 'GUARD', label: 'Guard', description: 'Keep apart.', rules: [{ id: 'V2', name: 'Tuned and base apart', description: 'Two models.', settings: { words: ['it', 'instruct'] }, applied: 0 }] },
+      { stage: 'LINK', label: 'Link', description: 'Match.', rules: [{ id: 'L4', name: 'Undated terms are the model', description: 'Same as the model.', settings: {}, applied: 2 }] },
     ],
   }],
 }
@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.mocked(fetchCoverage).mockResolvedValue([{ vocabulary: 'hf', terms: 2, same: 1, snapshot: 0, variant: 0, unlinked: 1 }])
   vi.mocked(fetchUnlinkedReasons).mockResolvedValue([{ reason: 'single-vocabulary group', count: 1 }])
   vi.mocked(fetchReconciliationHistory).mockResolvedValue({ total: 1, runs: [run] })
-  vi.mocked(fetchRuleTerms).mockResolvedValue({ rule: reconciliation.pipelines[0].rules[2], total: 2, targets: [{ target: 'hf:Qwen/Qwen3-32B', why: '' }, { target: 'modelsdev:alibaba/qwen3-32b', why: '' }] })
+  vi.mocked(fetchRuleTerms).mockResolvedValue({ rule: reconciliation.pipelines[0].stages[2].rules[0], total: 2, targets: [{ target: 'hf:Qwen/Qwen3-32B', why: '' }, { target: 'modelsdev:alibaba/qwen3-32b', why: '' }] })
   vi.mocked(fetchCoveredTerms).mockResolvedValue({ total: 1, terms: [{ term: 'hf:Qwen/Qwen3-8B', name: null, head: null, relation: null, placedBy: [] }] })
   vi.mocked(fetchUnlinkedTerms).mockResolvedValue({ reason: 'single-vocabulary group', total: 1, terms: [{ term: 'hf:Qwen/Qwen3-8B', group: [], rule: null, why: null }] })
 })

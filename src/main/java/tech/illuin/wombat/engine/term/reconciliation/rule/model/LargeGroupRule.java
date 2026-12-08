@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -15,7 +14,7 @@ import java.util.List;
  */
 public final class LargeGroupRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("C4", Stage.CHECK, "Large group", "Flags an anchor with 8 same terms or more.");
+    private static final RuleInfo INFO = new RuleInfo("C4", "Large group", "Flags an anchor with 8 same terms or more.");
 
     @Override
     public RuleInfo info()

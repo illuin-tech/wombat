@@ -45,10 +45,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The structure of the run: a pipeline per type of term, its rules in the order they run, read top to bottom as the
- * reconciliation report shows them. A rule's own settings default in its class; to change what the run does, move a
- * rule, drop it, or build it with other settings here; to add one, write a {@link TermRule} and put it in its place; to
- * reconcile another format, {@link #register} a pipeline for it. The review tool's {@code rules.mjs} is the
+ * The structure of the run: a pipeline per term format, its rules stage by stage, each stage's in the order they run,
+ * as the reconciliation report shows them. A rule's own settings default in its class; to change what the run does,
+ * move a rule, drop it, or build it with other settings here; to add one, write a {@link TermRule} and put it in its
+ * stage; to reconcile another format, {@link #register} a pipeline for it. The review tool's {@code rules.mjs} is the
  * reference these follow.
  */
 public final class ReconciliationPipelines
@@ -91,46 +91,56 @@ public final class ReconciliationPipelines
         ProviderKeys keys = new ProviderKeys(true);
         return new ReconciliationPipelines()
             .register(TermFormat.MODEL_PROVIDER_ID, new RulePipeline(
-                List.of(
-                    new HostingProductsRule(),
-                    new ProviderSynonymsRule(keys),
-                    new ProviderKeyRule(keys),
-                    new ProviderNameRule(),
-                    new ProviderAnchorsRule(keys, MIN_VOCABULARIES),
-                    new ProductVariantsRule()
+                Map.of(
+                    Stage.SORT, List.of(new HostingProductsRule()),
+                    Stage.GROUP, List.of(new ProviderSynonymsRule(keys), new ProviderKeyRule(keys), new ProviderNameRule()),
+                    Stage.ANCHOR, List.of(new ProviderAnchorsRule(keys, MIN_VOCABULARIES)),
+                    Stage.LINK, List.of(new ProductVariantsRule())
                 ),
                 List.of(entries -> new ProviderState())
             ))
             .register(TermFormat.MODEL_ID, new RulePipeline(
-                List.of(
-                    new ExcludedRule(),
-                    new MovingAliasesRule(),
-                    StructuralRule.tiers(),
-                    StructuralRule.offerings(),
-                    new NamedReposRule(),
-                    new QuantizationNamesRule(),
-                    new DeclaredQuantizationsRule(),
-                    new ModelsRule(),
-                    new VetoRule(),
-                    new TunedApartRule(),
-                    new DeclaredIdentityRule(),
-                    new SameKeyAndDateRule(),
-                    new NormalisedKeyRule(),
-                    new AuthorAsideRule(),
-                    new SameWordsRule(),
-                    new ModelAnchorsRule(MIN_VOCABULARIES),
-                    new CopiesInGroupRule(),
-                    new DatedOnlyGroupRule(),
-                    new SnapshotsRule(MIN_VOCABULARIES),
-                    new UndatedRule(),
-                    new KeyClashRule(),
-                    new CopiesUnderModelRule(MIN_VOCABULARIES),
-                    new MovingAliasLinkRule(MIN_VOCABULARIES),
-                    new StructuralVariantsRule(),
-                    new SeveralSameRule(),
-                    new SpreadsRule(),
-                    new NamesDisagreeRule(),
-                    new LargeGroupRule()
+                Map.of(
+                    Stage.SORT, List.of(
+                        new ExcludedRule(),
+                        new MovingAliasesRule(),
+                        StructuralRule.tiers(),
+                        StructuralRule.offerings(),
+                        new NamedReposRule(),
+                        new QuantizationNamesRule(),
+                        new DeclaredQuantizationsRule(),
+                        new ModelsRule()
+                    ),
+                    Stage.GUARD, List.of(
+                        new VetoRule(),
+                        new TunedApartRule()
+                    ),
+                    Stage.GROUP, List.of(
+                        new DeclaredIdentityRule(),
+                        new SameKeyAndDateRule(),
+                        new NormalisedKeyRule(),
+                        new AuthorAsideRule(),
+                        new SameWordsRule()
+                    ),
+                    Stage.ANCHOR, List.of(
+                        new ModelAnchorsRule(MIN_VOCABULARIES),
+                        new KeyClashRule()
+                    ),
+                    Stage.LINK, List.of(
+                        new CopiesInGroupRule(),
+                        new DatedOnlyGroupRule(),
+                        new SnapshotsRule(MIN_VOCABULARIES),
+                        new UndatedRule(),
+                        new CopiesUnderModelRule(MIN_VOCABULARIES),
+                        new MovingAliasLinkRule(MIN_VOCABULARIES),
+                        new StructuralVariantsRule()
+                    ),
+                    Stage.CHECK, List.of(
+                        new SeveralSameRule(),
+                        new SpreadsRule(),
+                        new NamesDisagreeRule(),
+                        new LargeGroupRule()
+                    )
                 ),
                 List.of(ModelState::standard)
             ));

@@ -1,30 +1,45 @@
 package tech.illuin.wombat.engine.term.reconciliation;
 
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * The rules of one term format, run in order over one context: a composite of {@link TermRule}s, with the states they
- * share beyond what every format's rules do, e.g. how model keys read.
+ * The rules of one term format, run stage after stage over one context, each stage's in order: a composite of
+ * {@link TermRule}s, with the states they share beyond what every format's rules do, e.g. how model keys read.
  */
 public final class RulePipeline
 {
+    private final Map<Stage, List<TermRule>> stages;
     private final List<TermRule> rules;
     private final List<PipelineState.Factory> states;
 
     /**
-     * @param rules  in the order they run
+     * @param stages the rules of each stage, in the order they run; the stages run in their own order
      * @param states what makes each state the rules share, at the start of each run
      */
-    public RulePipeline(List<TermRule> rules, List<PipelineState.Factory> states)
+    public RulePipeline(Map<Stage, List<TermRule>> stages, List<PipelineState.Factory> states)
     {
-        Objects.requireNonNull(rules, "rules cannot be null");
-        this.rules = List.copyOf(rules);
+        Objects.requireNonNull(stages, "stages cannot be null");
+        Map<Stage, List<TermRule>> ordered = new EnumMap<>(Stage.class);
+        stages.forEach((stage, rules) -> ordered.put(stage, List.copyOf(rules)));
+        this.stages = Collections.unmodifiableMap(ordered);
+        this.rules = ordered.values().stream().flatMap(List::stream).toList();
         this.states = List.copyOf(states);
-        if (rules.stream().map(rule -> rule.info().id()).distinct().count() != rules.size())
+        if (this.rules.stream().map(rule -> rule.info().id()).distinct().count() != this.rules.size())
             throw new IllegalArgumentException("rule ids must be unique in a pipeline");
     }
 
+    public Map<Stage, List<TermRule>> stages()
+    {
+        return this.stages;
+    }
+
+    /**
+     * @return every rule, in the order they run
+     */
     public List<TermRule> rules()
     {
         return this.rules;
@@ -36,7 +51,7 @@ public final class RulePipeline
     public void apply(RunContext context)
     {
         this.states.forEach(state -> context.attach(state.create(context.entries)));
-        context.register(this.rules);
+        context.register(this.stages);
         for (TermRule rule : this.rules)
             rule.apply(context);
     }

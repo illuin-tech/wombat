@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
@@ -16,7 +15,7 @@ import java.util.List;
  */
 public final class DatedOnlyGroupRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("L2", Stage.LINK, "Dated-only group is a snapshot",
+    private static final RuleInfo INFO = new RuleInfo("L2", "Dated-only group is a snapshot",
         "A group of dated terms with a single date is that snapshot, keyed with its date, rather than a model anchor named without it.");
 
     @Override

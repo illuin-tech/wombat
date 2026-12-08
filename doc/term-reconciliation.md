@@ -22,10 +22,11 @@ variant of the model's: one level only.
 
 ## Rules
 
-The rules run in order, in stages: *sort* (what each term is: a model, a moving alias like `-latest`, a router, a
+The rules run stage after stage: *sort* (what each term is: a model, a moving alias like `-latest`, a router, a
 variant), *guard* (what keeps terms apart), *group* (which terms are one model), *anchor* (which groups get a wombat
-term), *link* (how each term links to it), *check* (what looks off). The order and the parameters of each format's rules
-are registered in `ReconciliationPipelines`, one pipeline per term format; each rule is a class of
+term), *link* (how each term links to it), *check* (what looks off). Each format's pipeline is registered in
+`ReconciliationPipelines`: its rules stage by stage, in the order they run, with their parameters. A rule is in the
+stage its pipeline puts it in, and its id (`R2a`) only names it in link reasons and flags. Each rule is a class of
 `engine.term.reconciliation.rule`, its settings defaulting in the class. A pipeline also attaches what only its rules
 share, e.g. how model keys read (`ModelState`), next to the `RunContext` every pipeline has. The helpers the rules share are in `engine.term.reconciliation.tools`, what a run gives
 (anchors, links, flags) in `result`, and what each run keeps for the report in `run`.

@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.LinkedHashMap;
@@ -18,7 +17,7 @@ import java.util.stream.Collectors;
  */
 public final class AuthorAsideRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("R2c", Stage.GROUP, "Author's name aside",
+    private static final RuleInfo INFO = new RuleInfo("R2c", "Author's name aside",
         "A model whose name starts with its author's name joins the model named without the author's leading words (meta-llama/Meta-Llama-3-8B, Llama-3-8B).");
 
     @Override

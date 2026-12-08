@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.engine.term.reconciliation.UnionGuard.Verdict;
+import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,16 +24,20 @@ class RulePipelineTest
         List<String> ran = new ArrayList<>();
         RunContext context = context("hf:Qwen/Qwen3-32B", "modelsdev:alibaba/qwen3-32b");
 
-        new RulePipeline(List.of(
-            rule("A", context1 -> {
-                ran.add("A");
-                context1.hit("A", "hf:Qwen/Qwen3-32B", "first");
-                context1.hit("A", "hf:Qwen/Qwen3-32B", "kept once");
-            }),
-            rule("B", context1 -> ran.add("B"))
+        new RulePipeline(Map.of(
+            Stage.LINK, List.of(rule("C", context1 -> ran.add("C"))),
+            Stage.GROUP, List.of(
+                rule("A", context1 -> {
+                    ran.add("A");
+                    context1.hit("A", "hf:Qwen/Qwen3-32B", "first");
+                    context1.hit("A", "hf:Qwen/Qwen3-32B", "kept once");
+                }),
+                rule("B", context1 -> ran.add("B"))
+            )
         ), List.of()).apply(context);
 
-        assertEquals(List.of("A", "B"), ran);
+        assertEquals(List.of("A", "B", "C"), ran);
+        assertEquals(List.of(Stage.GROUP, Stage.GROUP, Stage.LINK), context.traces().stream().map(RuleTrace::stage).toList());
         assertEquals(Map.of("hf:Qwen/Qwen3-32B", "first"), context.traces().getFirst().targets());
         assertEquals(0, context.traces().get(1).applied());
     }
@@ -43,7 +48,7 @@ class RulePipelineTest
         RunContext context = context("hf:Qwen/Qwen3-32B", "modelsdev:alibaba/qwen3-32b", "openrouter:qwen/qwen3-32b");
         context.roots = new ArrayList<>(context.entries);
         context.entries.forEach(term -> context.members.put(term.term(), new ArrayList<>(List.of(term))));
-        context.register(List.of(rule("G", ignored -> {})));
+        context.register(Map.of(Stage.GROUP, List.of(rule("G", ignored -> {}))));
         context.guards.add((a, b, label) -> a.stream().anyMatch(term -> term.vocabulary().equals("openrouter")) || b.stream().anyMatch(term -> term.vocabulary().equals("openrouter")) ? Verdict.REFUSE : Verdict.ALLOW);
 
         assertTrue(context.union(context.byTerm.get("hf:Qwen/Qwen3-32B"), context.byTerm.get("modelsdev:alibaba/qwen3-32b"), "G", "same"));
@@ -59,7 +64,7 @@ class RulePipelineTest
         RunContext context = context("hf:Qwen/Qwen3-32B");
         List<Integer> seen = new ArrayList<>();
 
-        new RulePipeline(List.of(rule("A", context1 -> seen.add(context1.state(Counted.class).terms()))), List.of(entries -> new Counted(entries.size()))).apply(context);
+        new RulePipeline(Map.of(Stage.GROUP, List.of(rule("A", context1 -> seen.add(context1.state(Counted.class).terms())))), List.of(entries -> new Counted(entries.size()))).apply(context);
 
         assertEquals(List.of(1), seen);
         assertThrows(IllegalStateException.class, () -> context.state(Unattached.class));
@@ -68,7 +73,7 @@ class RulePipelineTest
     @Test
     void rulePipeline_rejectsTwoRulesOfOneId()
     {
-        assertThrows(IllegalArgumentException.class, () -> new RulePipeline(List.of(rule("A", ignored -> {}), rule("A", ignored -> {})), List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new RulePipeline(Map.of(Stage.GROUP, List.of(rule("A", ignored -> {})), Stage.LINK, List.of(rule("A", ignored -> {}))), List.of()));
     }
 
     private static RunContext context(String... terms)
@@ -86,7 +91,7 @@ class RulePipelineTest
             @Override
             public RuleInfo info()
             {
-                return new RuleInfo(id, Stage.GROUP, "Rule " + id, "");
+                return new RuleInfo(id, "Rule " + id, "");
             }
 
             @Override

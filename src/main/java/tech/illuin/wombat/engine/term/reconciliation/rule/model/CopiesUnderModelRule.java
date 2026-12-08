@@ -5,7 +5,6 @@ import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext.Placement;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -28,7 +27,7 @@ public final class CopiesUnderModelRule implements TermRule
 {
     private final int minVocabularies;
 
-    private static final RuleInfo INFO = new RuleInfo("L5", Stage.LINK, "Copies under their model",
+    private static final RuleInfo INFO = new RuleInfo("L5", "Copies under their model",
         "A group made only of copies goes under its model, found by a declared base-model or by its key cut at the "
             + "first copy word: a variant anchor under the model's top anchor when enough vocabularies list it, otherwise "
             + "variant terms of the anchor holding the base. A copy whose model has no anchor is an anchor of its own.");

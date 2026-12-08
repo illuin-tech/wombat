@@ -46,7 +46,7 @@ public class TermReconciliation
     private final String instanceId;
     private final Clock clock;
 
-    /** How long a run may hold the lock: a node dying mid-run blocks the next ones no longer */
+    /** How long a run may hold the lock */
     public static final Duration LOCK = Duration.ofHours(1);
 
     private static final Logger logger = LoggerFactory.getLogger(TermReconciliation.class);

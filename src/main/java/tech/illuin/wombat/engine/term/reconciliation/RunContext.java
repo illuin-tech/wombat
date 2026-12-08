@@ -70,6 +70,7 @@ public final class RunContext
     /* what one pipeline's rules share, e.g. the models' key reading: by its type */
     private final Map<Class<?>, PipelineState> states;
     private final Map<String, RuleInfo> rules;
+    private final Map<String, Stage> stages;
     private final Map<String, Map<String, Object>> settings;
     private final Map<String, Map<Object, String>> traces;
 
@@ -94,6 +95,7 @@ public final class RunContext
         this.flags = new ArrayList<>();
         this.states = new HashMap<>();
         this.rules = new LinkedHashMap<>();
+        this.stages = new HashMap<>();
         this.settings = new LinkedHashMap<>();
         this.traces = new LinkedHashMap<>();
     }
@@ -115,14 +117,14 @@ public final class RunContext
         this.states.put(state.getClass(), state);
     }
 
-    void register(List<TermRule> pipeline)
+    void register(Map<Stage, List<TermRule>> pipeline)
     {
-        for (TermRule rule : pipeline)
-        {
+        pipeline.forEach((stage, rules) -> rules.forEach(rule -> {
             this.rules.put(rule.info().id(), rule.info());
+            this.stages.put(rule.info().id(), stage);
             this.settings.put(rule.info().id(), rule.settings());
             this.traces.put(rule.info().id(), new LinkedHashMap<>());
-        }
+        }));
     }
 
     /**
@@ -279,7 +281,7 @@ public final class RunContext
             .map(info -> {
                 Map<String, String> targets = new LinkedHashMap<>();
                 this.traces.get(info.id()).forEach((target, why) -> targets.putIfAbsent(target.toString(), why));
-                return new RuleTrace(info, this.settings.get(info.id()), targets);
+                return new RuleTrace(info, this.stages.get(info.id()), this.settings.get(info.id()), targets);
             })
             .toList();
     }

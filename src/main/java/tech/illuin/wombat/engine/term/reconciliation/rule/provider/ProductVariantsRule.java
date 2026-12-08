@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
 
@@ -16,7 +15,7 @@ import java.util.Map;
  */
 public final class ProductVariantsRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("P6", Stage.LINK, "Products as variants",
+    private static final RuleInfo INFO = new RuleInfo("P6", "Products as variants",
         "A hosting product links to its provider's anchor as a variant (product).");
 
     @Override

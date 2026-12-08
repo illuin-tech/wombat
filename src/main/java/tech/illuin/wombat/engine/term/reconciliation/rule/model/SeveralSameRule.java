@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -19,7 +18,7 @@ import java.util.stream.Collectors;
  */
 public final class SeveralSameRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("C1", Stage.CHECK, "Several same in one vocabulary", "Flags an anchor holding several same terms of one vocabulary.");
+    private static final RuleInfo INFO = new RuleInfo("C1", "Several same in one vocabulary", "Flags an anchor holding several same terms of one vocabulary.");
 
     @Override
     public RuleInfo info()

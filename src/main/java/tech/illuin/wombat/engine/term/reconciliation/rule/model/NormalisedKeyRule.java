@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.LinkedHashMap;
@@ -16,7 +15,7 @@ import java.util.stream.Collectors;
  */
 public final class NormalisedKeyRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("R2", Stage.GROUP, "Normalised key",
+    private static final RuleInfo INFO = new RuleInfo("R2", "Normalised key",
         "Terms whose keys are alike once lowercased, author and date removed, _ and . as -, are one model.");
 
     @Override

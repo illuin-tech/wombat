@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
 import tech.illuin.wombat.engine.term.reconciliation.tools.Quantizations;
@@ -21,7 +20,7 @@ import java.util.stream.Collectors;
  */
 public final class QuantizationNamesRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("S6", Stage.SORT, "Quantizations carry their base's name",
+    private static final RuleInfo INFO = new RuleInfo("S6", "Quantizations carry their base's name",
         "A term declaring itself a quantization of a term by another author is one only if its name holds the base model's name.");
 
     /* words a base's name may carry that its quantization drops */

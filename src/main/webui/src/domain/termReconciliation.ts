@@ -45,10 +45,17 @@ export interface ReconciliationRun {
 
 export type RuleStage = 'SORT' | 'GUARD' | 'GROUP' | 'ANCHOR' | 'LINK' | 'CHECK'
 
+/** A stage of a pipeline, with its rules in the order they ran. */
+export interface PipelineStage {
+  stage: RuleStage
+  label: string
+  description: string
+  rules: ReconciliationRule[]
+}
+
 /** A rule of a pipeline, as the latest run ran it. */
 export interface ReconciliationRule {
   id: string
-  stage: RuleStage
   name: string
   description: string
   settings: Record<string, unknown>
@@ -70,7 +77,8 @@ export interface ReconciliationFlag {
 /** What `api/terms/reconciliation` serves: the latest run and the pipeline of each format. */
 export interface Reconciliation {
   run: ReconciliationRun
-  pipelines: { format: string; rules: ReconciliationRule[] }[]
+  /** Each format's stages, in the order they ran. */
+  pipelines: { format: string; stages: PipelineStage[] }[]
 }
 
 /** A page of what the rules of the latest run flagged. */

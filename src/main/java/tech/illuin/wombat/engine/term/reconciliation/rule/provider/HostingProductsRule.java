@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.provider;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.ProviderKeys;
 
@@ -17,7 +16,7 @@ public final class HostingProductsRule implements TermRule
 {
     private final Map<String, String> products;
 
-    private static final RuleInfo INFO = new RuleInfo("P1", Stage.SORT, "Hosting products",
+    private static final RuleInfo INFO = new RuleInfo("P1", "Hosting products",
         "A provider key in the products is a hosting product of another provider (amazon-bedrock of amazon): set aside, linked as its variant (P6).");
 
     /** Provider keys that are a hosting product of another provider, with its key */

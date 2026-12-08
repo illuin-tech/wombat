@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -20,7 +19,7 @@ import java.util.stream.Collectors;
  */
 public final class NamesDisagreeRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("C3", Stage.CHECK, "Names disagree", "Flags an anchor whose same terms have names sharing few words.");
+    private static final RuleInfo INFO = new RuleInfo("C3", "Names disagree", "Flags an anchor whose same terms have names sharing few words.");
 
     @Override
     public RuleInfo info()

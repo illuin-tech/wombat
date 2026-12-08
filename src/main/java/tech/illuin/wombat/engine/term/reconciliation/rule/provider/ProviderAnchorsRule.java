@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.provider;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
@@ -20,7 +19,7 @@ public final class ProviderAnchorsRule implements TermRule
     private final ProviderKeys keys;
     private final int minVocabularies;
 
-    private static final RuleInfo INFO = new RuleInfo("P5", Stage.ANCHOR, "Anchors",
+    private static final RuleInfo INFO = new RuleInfo("P5", "Anchors",
         "A group spanning the minimum vocabularies or more gets a wombat term, keyed by its most common key.");
 
     /**

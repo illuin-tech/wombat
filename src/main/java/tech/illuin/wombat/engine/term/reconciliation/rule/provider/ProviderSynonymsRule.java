@@ -4,7 +4,6 @@ import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext.Reason;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.ProviderKeys;
 
@@ -18,7 +17,7 @@ public final class ProviderSynonymsRule implements TermRule
 {
     private final ProviderKeys keys;
 
-    private static final RuleInfo INFO = new RuleInfo("P2", Stage.GROUP, "Synonyms",
+    private static final RuleInfo INFO = new RuleInfo("P2", "Synonyms",
         "Synonyms read a provider key as another, the same organisation (qwen as alibaba).");
 
     public ProviderSynonymsRule(ProviderKeys keys)

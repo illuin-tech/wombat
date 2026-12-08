@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.UnionGuard.Verdict;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
@@ -24,7 +23,7 @@ public final class TunedApartRule implements TermRule
 {
     private final Set<String> words;
 
-    private static final RuleInfo INFO = new RuleInfo("V2", Stage.GUARD, "Tuned and base apart",
+    private static final RuleInfo INFO = new RuleInfo("V2", "Tuned and base apart",
         "A vocabulary listing a model both with and without one of these words, in one snapshot, says they are two models: their groups are never joined.");
     /** The words of a tuned model's key */
     public static final Set<String> TUNED = Set.of("instruct", "it");

@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
 import java.util.ArrayList;
@@ -12,7 +11,7 @@ import java.util.ArrayList;
  */
 public final class MovingAliasesRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("S2", Stage.SORT, "Moving aliases",
+    private static final RuleInfo INFO = new RuleInfo("S2", "Moving aliases",
         "A key ending as a moving alias (-latest) is set aside, linked last (L6).");
 
     @Override

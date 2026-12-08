@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.model;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
 
@@ -24,7 +23,7 @@ public final class SameWordsRule implements TermRule
 {
     private final boolean digitsRunTogether;
 
-    private static final RuleInfo INFO = new RuleInfo("R2b", Stage.GROUP, "Same words",
+    private static final RuleInfo INFO = new RuleInfo("R2b", "Same words",
         "Join names made of the same words in another order (claude-4.5-sonnet, claude-sonnet-4-5) when one property agrees; "
             + "a version written without its dot reads as the same words (gpt-35-turbo, gpt-3.5-turbo).");
 

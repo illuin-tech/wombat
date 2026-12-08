@@ -111,6 +111,7 @@ class TermReconcilerTest
         }
     }
 
+    /* the review tool checks its rules against the same files, and writes them: node cli.mjs golden [--write] */
     private static List<String> expected(String format) throws IOException
     {
         try (InputStream stream = TermReconcilerTest.class.getResourceAsStream("/term-reconciliation/expected-" + format + ".tsv"))

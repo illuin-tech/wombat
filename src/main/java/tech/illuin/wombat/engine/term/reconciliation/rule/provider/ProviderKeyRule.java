@@ -4,7 +4,6 @@ import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext.Reason;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.ProviderKeys;
 
@@ -19,7 +18,7 @@ public final class ProviderKeyRule implements TermRule
 {
     private final ProviderKeys keys;
 
-    private static final RuleInfo INFO = new RuleInfo("P3", Stage.GROUP, "Normalised key",
+    private static final RuleInfo INFO = new RuleInfo("P3", "Normalised key",
         "Provider keys alike once lowercased, with _ and . as -, are one provider; loosely, separators and a trailing \"ai\" aside.");
 
     public ProviderKeyRule(ProviderKeys keys)

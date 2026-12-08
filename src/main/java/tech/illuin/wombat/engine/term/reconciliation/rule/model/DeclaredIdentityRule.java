@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelState.Structural;
@@ -27,7 +26,7 @@ public final class DeclaredIdentityRule implements TermRule
     private final boolean providerModelId;
     private final boolean offeringId;
 
-    private static final RuleInfo INFO = new RuleInfo("R1", Stage.GROUP, "Declared identity",
+    private static final RuleInfo INFO = new RuleInfo("R1", "Declared identity",
         "A term naming another's id joins it: a huggingface-id joins that hf repo; a provider-model-id joins the terms of other "
             + "vocabularies with that key (moving aliases aside); an offering's provider-model-id, when it has an author (author/name), "
             + "joins its base model to them.");
@@ -101,6 +100,6 @@ public final class DeclaredIdentityRule implements TermRule
             return;
         state.declared.add(List.of(term.term(), model.get().term()));
         if (!state.key(term).norm().equals(state.key(model.get()).norm()))
-            context.flag(INFO.id(), "Bridge across names", Severity.INFO, "R1 " + why + " joins names that normalise apart", List.of(term.term(), model.get().term()), List.of());
+            context.flag(INFO.id(), "Bridge across names", Severity.INFO, INFO.id() + " " + why + " joins names that normalise apart", List.of(term.term(), model.get().term()), List.of());
     }
 }

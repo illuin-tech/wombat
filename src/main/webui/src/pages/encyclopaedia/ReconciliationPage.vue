@@ -27,7 +27,6 @@ import {
   durationText,
   settingsText,
   shareText,
-  stageGroups,
   unlinkedReasonText,
 } from '@/pages/encyclopaedia/model/reconciliation'
 
@@ -55,7 +54,7 @@ const run = computed(() => reconciliation.data.value?.run ?? null)
 const formats = computed(() => (reconciliation.data.value?.pipelines ?? []).map(pipeline => pipeline.format))
 const pipeline = computed(() => reconciliation.data.value?.pipelines.find(found => found.format === format.value) ?? null)
 const kpis = computed(() => run.value?.kpis.find(found => found.format === format.value) ?? null)
-const stages = computed(() => stageGroups(pipeline.value?.rules ?? []))
+const rules = computed(() => (pipeline.value?.stages ?? []).flatMap(stage => stage.rules))
 const noRun = computed(() => reconciliation.error.value !== null && !reconciliation.loading.value)
 
 watch(format, (value) => {
@@ -221,7 +220,7 @@ onMounted(() => {
     <DataTable v-if="pipeline" title="Pipeline">
       <p class="page-desc reconciliation-intro">The rules run from left to right. Hover a rule to see what it does, click it to see the terms it applied to.</p>
       <div class="pipeline-flow">
-        <template v-for="(group, index) in stages" :key="group.stage">
+        <template v-for="(group, index) in pipeline.stages" :key="group.stage">
           <span v-if="index > 0" class="pipeline-arrow" aria-hidden="true">→</span>
           <section class="pipeline-stage" :aria-label="group.label">
             <div class="pipeline-stage-head" :title="group.description">{{ group.label }}</div>
@@ -247,7 +246,7 @@ onMounted(() => {
       </div>
       <div v-if="openedRule" class="reconciliation-list">
         <div class="reconciliation-list-head">
-          <span><code class="tech-name">{{ openedRule }}</code> {{ pipeline.rules.find(rule => rule.id === openedRule)?.name }}: {{ (ruleTerms.data.value?.total ?? 0).toLocaleString('en-US') }} applied</span>
+          <span><code class="tech-name">{{ openedRule }}</code> {{ rules.find(rule => rule.id === openedRule)?.name }}: {{ (ruleTerms.data.value?.total ?? 0).toLocaleString('en-US') }} applied</span>
           <button class="btn-reset" type="button" @click="openedRule = null">Close</button>
         </div>
         <div v-if="ruleTerms.error.value" class="form-error" role="alert">{{ errorText(ruleTerms.error.value) }}</div>

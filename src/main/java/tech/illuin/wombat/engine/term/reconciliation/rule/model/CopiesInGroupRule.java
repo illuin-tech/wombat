@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
-import tech.illuin.wombat.engine.term.reconciliation.Stage;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
@@ -18,7 +17,7 @@ import java.util.Optional;
  */
 public final class CopiesInGroupRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("L1", Stage.LINK, "Copies in a group",
+    private static final RuleInfo INFO = new RuleInfo("L1", "Copies in a group",
         "A quantized or repackaged copy grouped with its model links to it as a variant.");
 
     @Override

@@ -9,6 +9,10 @@ what monitors and evaluates assets: it is built out of the enabled modules, and 
 
 Modules are managed from **Settings > Modules**, or through `api/modules`.
 
+![screenshot.module.png](resources/wombat/screenshot.module.png)
+
+Core module loading process:
+
 ```mermaid
 sequenceDiagram
     actor Admin

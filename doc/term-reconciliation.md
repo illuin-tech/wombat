@@ -1,101 +1,132 @@
 # Term reconciliation
 
-Modules name models and providers in their own vocabularies: `hf:Qwen/Qwen3-32B`, `modelsdev:alibaba/qwen3-32b`,
-`openrouter:qwen/qwen3-32b-04-28`. After each refresh of the catalog, Wombat reconciles them: it groups the terms that name
-the same model, gives each group listed by two vocabularies or more a term of its own vocabulary, `wombat` (here
-`wombat:qwen3-32b`), and links every term of the group to it. Modules then translate a term into their own vocabulary through
-these links, e.g. to send EcoLogits the model OpenRouter reported, or to price it.
+Modules can declare vocabularies: the terms they know for a given format, e.g. models or model providers. Each
+vocabulary names things its own way, so one model often shows up under several terms:
+* `hf:Qwen/Qwen3-32B` on Hugging Face
+* `modelsdev:alibaba/qwen3-32b` on models.dev
+* `openrouter:qwen/qwen3-32b-04-28` on OpenRouter
 
-Rules cover model providers (`model-provider-id`) and models (`model-id`). Cloud providers and instance types keep the
-Boavizta terms, the only vocabulary listing them.
+Wombat reconciles these vocabularies into one of its own, `wombat`, which acts as a bridge between them: each of the
+terms above is linked to `wombat:qwen3-32b`. Through that bridge, a module can translate a term from any vocabulary into
+its own, e.g. EcoLogits can evaluate a model that OpenRouter reported.
+
+At the time of this writing, the reconciliation covers models (`model-id`) and model providers (`model-provider-id`).
+The other formats, e.g. cloud providers and instance types, will be reconciled as well.
+
+![screenshot.encyclopaedia.png](resources/wombat/screenshot.encyclopaedia.png)
 
 ## Links
 
-Each term links to one wombat term at most, its *head*:
-* `same`: it names the same thing, e.g. `hf:Qwen/Qwen3-32B` and `wombat:qwen3-32b`;
-* `variant`: it names a variant of it, with its relation: a `snapshot` (a dated release), a `tier` (OpenRouter's `:free`
-  or `:batch`), an `offering` (a provider serving the model at its own prices), a `quantized` or `packaging` copy of its
-  weights, or a hosting `product` of a provider.
+Each term is linked to one wombat term at most, its *head*. A link is either:
 
-A snapshot or a copy listed by two vocabularies or more gets a wombat term of its own, `wombat:qwen3-32b-20250428`, itself a
-variant of the model's: one level only.
+* `same`: the term names the same thing as its head, e.g. `hf:Qwen/Qwen3-32B` and `wombat:qwen3-32b`
+* `variant`: the term names a variant of its head, and the link tells which kind:
+  * `snapshot`: a dated release, e.g. `openrouter:qwen/qwen3-32b-04-28`
+  * `tier`: an OpenRouter tier, e.g. `:free` or `:batch`
+  * `offering`: a provider serving the model at its own prices, e.g. `openmodels:groq/qwen3-32b`
+  * `quantized` or `packaging`: a copy of the model's weights, e.g. `hf:Qwen/Qwen3-32B-FP8`
+  * `product`: a hosting product of a provider
 
-## Rules
-
-The rules run stage after stage: *sort* (what each term is: a model, a moving alias like `-latest`, a router, a
-variant), *guard* (what keeps terms apart), *group* (which terms are one model), *anchor* (which groups get a wombat
-term), *link* (how each term links to it), *check* (what looks off). Each format's pipeline is registered in
-`ReconciliationPipelines`: its rules stage by stage, in the order they run, with their parameters. A rule is in the
-stage its pipeline puts it in, and its id (`R2a`) only names it in link reasons and flags. Each rule is a class of
-`engine.term.reconciliation.rule`, its settings defaulting in the class. A pipeline also attaches what only its rules
-share, e.g. how model keys read (`ModelState`), next to the `RunContext` every pipeline has. The helpers the rules share are in `engine.term.reconciliation.tools`, what a run gives
-(anchors, links, flags) in `result`, and what each run keeps for the report in `run`.
-
-A few rules worth knowing:
-* **Declared identity** (R1): a term naming another's id joins it, e.g. OpenRouter's `huggingface-id`, or models.dev's
-  `provider-model-id`.
-* **Normalised key** (R2): keys alike once lowercased, the author and a trailing date cut, `.` and `_` as `-`, name one
-  model. Words in another order (`claude-4.5-sonnet`, `claude-sonnet-4-5`) join only when their release dates, prices,
-  context length or parameter count agree (R2b).
-* **Vetoes** (V1): terms of one snapshot whose metadata disagree never join: modalities, architecture, open weights,
-  parameter counts more than 30 % apart. A model's snapshots may differ (Mistral Large 2 and 3): they join, flagged.
-* **Tuned and base apart** (V2): a vocabulary listing a model with and without `instruct` says they are two models.
-
-A wombat term is keyed by its group's most common key as written, lowercased, dots kept (`wombat:gpt-3.5-turbo`), and
-written with its prefix like any other term; a key without one, e.g. in an asset or a filter, reads as a wombat term. Its metadata
-is what its same terms agree on: a value within 5 % (or 7 days), a range for numbers that differ; other values that
-differ, prices included, are left out.
-
-## Runs
-
-A run is a function of the terms ever listed, unlisted ones included: a source dropping a term does not move its group.
-A term no listing held for three days counts as unlisted: it is no longer served nor resolved to, and its link stays.
-The terms of a vocabulary no module declares any more, e.g. once its extension is removed, go stale the same way, as
-assets and configurations may still name them.
-A term once linked always has a head: when a run places it nowhere, e.g. once the rest of its group went to another
-anchor, it keeps the link the rules last placed (`kept`), and that link keeps its wombat term listed. When a run no
-longer produces a wombat term and no kept link names it, the key is retired to the one holding most of its terms, so
-that assets naming it keep resolving. Replicas share a lock in the database: one runs, the others skip. Each run is logged in
-`term_reconciliations`, with the links it added, moved and kept, the keys it retired, and its figures; the latest
-run also keeps what each rule applied to and its flags, for the report. A rule leaving a term unlinked flags it, e.g. a
-group too few vocabularies list, or a variant of a term no wombat term holds.
+A variant listed by two vocabularies or more gets a wombat term of its own, linked as a variant of the model's, e.g.
+`wombat:claude-sonnet-4-5-20250929` is a snapshot of `wombat:claude-sonnet-4-5`. This only goes one level deep.
 
 ## Resolution
 
-A module resolving a term into its vocabulary gets:
-* `EXACT`: the term is in the vocabulary;
-* `TRANSLATED`: the same term of the vocabulary, through the head;
-* `APPROXIMATED`, with the relation crossed: the latest snapshot of the model, the model of a variant, or the model a
-  variant anchor belongs to. One link only. An approximation the vetoes would refuse is not given: Mistral Large 2 is not
-  estimated as Large 3;
-* `GUESSED`: the term the vocabulary lists under the same key, when nothing links them;
-* nothing otherwise.
+When a module needs a term in its own vocabulary, it asks Wombat to resolve it. The answer says how the term was found:
 
-A term no catalog lists, e.g. an Anthropic model id, is looked up by its key, a wombat key first. Each module decides
-which relations serve it: EcoLogits takes the same weights (`snapshot`, `tier`, `offering`, `packaging`), OpenRouter's
-cost takes a `snapshot` only.
+* `EXACT`: the term already is in the module's vocabulary
+* `TRANSLATED`: the vocabulary has a term that names the same thing, found through their shared head
+* `APPROXIMATED`: the vocabulary only has a close relative, one link away, and the answer gives the relation it crossed.
+  It can be the latest snapshot of a model, the model of a variant, or the model a variant's wombat term belongs to.
+  Wombat never crosses more than one link, nor gives an approximation the [vetoes](#rules) would refuse: Mistral Large 2
+  is not estimated as Mistral Large 3.
+* `GUESSED`: nothing links the two terms, but the vocabulary lists a term under the same key
+* nothing otherwise
 
-## API
+A term no vocabulary lists, e.g. a model id reported by the Anthropic module, is resolved through its key. Wombat looks
+for a wombat term with that key first, then for terms of other vocabularies with that key, as long as they share one
+head.
 
-* `GET /api/terms` takes `sort` (`key`, `name`, `vocabulary` or `metadata.<key>`), `order` (`asc`, `desc`), `has` (a
-  metadata key the terms give) and `linked` (`true` or `false`); each entry tells its `head`.
-* `GET /api/terms/neighbours?format=&term=` serves the term, its head, and its neighbours: the term itself (`EXACT`),
-  what names the same thing (`TRANSLATED`), and what is one link away (`APPROXIMATED`, with their `relation`), the
-  approximations the vetoes would refuse left out; `vocabulary`, `kind` (`same` or `variant`) and `has` narrow them.
-* `GET /api/terms/vocabularies` lists `wombat` once the reconciliation produced terms, with no module.
+Each module decides which approximations it accepts:
+
+* EcoLogits accepts the relations that keep the same weights (`snapshot`, `tier`, `offering`, `packaging`), since the
+  model's impact stays the same
+* OpenRouter's cost only accepts a `snapshot`, since a tier or an offering comes with its own prices
+
+## Rules
+
+The reconciliation runs a pipeline of rules per format, in six stages:
+
+1. *sort*: what each term is, e.g. a model, a moving alias like `-latest`, a router, or a variant
+2. *guard*: what keeps terms apart
+3. *group*: which terms name the same model
+4. *anchor*: which groups get a wombat term
+5. *link*: how each term links to it
+6. *check*: what looks off and deserves a review
+
+Each format's pipeline is declared in `ReconciliationPipelines`, with its rules stage by stage, in the order they run,
+and their settings. Each rule is a class of `engine.term.reconciliation.rule`, and its id (e.g. `R2a`) is how link
+reasons and flags refer to it.
+
+A few rules worth knowing:
+
+* **Declared identity** (R1): a term giving another term's id joins it, e.g. OpenRouter's `huggingface-id`, or
+  models.dev's `provider-model-id`.
+* **Normalised key** (R2): two keys name the same model when they match once lowercased, with the author and any
+  trailing date cut, and `.` and `_` read as `-`. Keys with the same words in another order (`claude-4.5-sonnet`,
+  `claude-sonnet-4-5`) only join when their release dates, prices, context length or parameter count agree (R2b).
+* **Vetoes** (V1): two terms of the same snapshot never join when their metadata disagree on modalities, architecture
+  or open weights, or when their parameter counts are more than 30 % apart. A model's snapshots may differ (e.g. Mistral
+  Large 2 and 3): they still join, but they are flagged.
+* **Tuned and base apart** (V2): a vocabulary listing a model both with and without `instruct` says they are two models.
+
+A group listed by two vocabularies or more gets a wombat term. Its key is the group's most common key, lowercased with
+its dots kept (`wombat:gpt-3.5-turbo`). Its metadata is what its `same` terms agree on: a single value when they are
+within 5 % (or 7 days) of each other, a range when numbers differ more. Other values that differ, prices included, are
+left out.
+
+In an asset or a filter, a term written without a vocabulary prefix is read as a wombat term.
+
+## Runs
+
+A reconciliation run follows each refresh of the catalog, on one replica at a time. Assets and configurations refer to wombat terms, so
+runs are meant to keep them stable:
+
+* a run works on every term ever listed, so a source that stops listing a term does not break up its group
+* a term, once linked, keeps a link: when a run no longer places it, it keeps the last one (`kept`)
+* a wombat term that a run no longer produces is retired in favour of the one holding most of its terms, so that assets
+  naming it keep resolving
 
 ## Report
 
-The Encyclopaedia's *Reconciliation* page explains the latest run: each rule by stage with its settings and what it
-applied to, the flags by category, the terms the rules left unlinked among them, how each vocabulary's terms resolve
-(same, snapshot, other variant, unlinked), and the runs. A wombat term's panel shows its anchor's graph. The
-API serves it, read-only, under `api.term.read`:
-* `GET /api/terms/reconciliation`: the latest run and the rules of each format; 404 before any run;
-* `GET /api/terms/reconciliation/rules/{format}/{id}`: a page of what a rule applied to;
-* `GET /api/terms/reconciliation/flags/categories?format=`, and `/flags?format=&category=` for a page of what the rules
-  flagged in one;
-* `GET /api/terms/reconciliation/coverage?format=`, and `/coverage/terms?format=&vocabulary=&category=` for the terms
-  behind a figure;
-* `GET /api/terms/reconciliation/graph?format=&term=`: the anchor a term belongs to, its variant anchors, their terms and
-  links, with the flags about them;
-* `GET /api/terms/reconciliation/history`: the runs, latest first, with their figures.
+The Encyclopaedia's *Reconciliation* page explains the latest run:
+
+* each rule, by stage, with its settings and the terms it applied to
+* the flags, by category: what looks off, and why each unlinked term was left out
+* how each vocabulary's terms resolve: same, snapshot, other variant, or unlinked
+* the history of the runs
+
+A wombat term's panel also shows the graph of its links.
+
+## API
+
+The terms, all under `api/terms`:
+
+| Method | Path                  | Does                                                                                                                                                                                                          |
+|--------|-----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `GET`  | `/`                   | Lists the terms, each with its `head`. Takes `sort` (`key`, `name`, `vocabulary` or `metadata.<key>`), `order` (`asc`, `desc`), `has` (a metadata key the terms must give) and `linked` (`true` or `false`) |
+| `GET`  | `/neighbours`         | Reads the `term` of `format`, its head, and what [resolution](#resolution) can reach from it: its `same` terms, then the terms one link away, with their `relation`. `vocabulary`, `kind` (`same` or `variant`) and `has` narrow them down |
+| `GET`  | `/vocabularies`       | Lists the vocabularies, `wombat` among them with no module once a run has produced wombat terms                                                                                                              |
+
+The report, read-only under `api.term.read`, all under `api/terms/reconciliation`:
+
+| Method | Path                       | Does                                                                                                       |
+|--------|----------------------------|------------------------------------------------------------------------------------------------------------|
+| `GET`  | `/`                        | Reads the latest run and the rules of each format, or `404` before any run                                 |
+| `GET`  | `/rules/{format}/{id}`     | Lists a page of the terms a rule applied to                                                                |
+| `GET`  | `/flags/categories`        | Lists the flag categories of `format`                                                                      |
+| `GET`  | `/flags`                   | Lists a page of the flags of `format` in `category`                                                        |
+| `GET`  | `/coverage`                | Reads how each vocabulary's terms of `format` resolve                                                      |
+| `GET`  | `/coverage/terms`          | Lists the terms behind a figure, by `format`, `vocabulary` and `category`                                  |
+| `GET`  | `/graph`                   | Reads the wombat term the `term` of `format` belongs to, its variants' wombat terms, their terms and links, and the flags about them |
+| `GET`  | `/history`                 | Lists the runs, latest first, with their figures                                                           |

@@ -77,7 +77,7 @@ function dates(period: { validFrom: string; validTo: string | null }): string {
           <ol v-else class="asset-history-list">
             <li v-for="(profile, index) in ordered.profiles" :key="profile.id" class="asset-history-item">
               <div class="asset-history-item-head">
-                <span class="status-chip" :class="{ good: profile.validTo === null }">Declared{{ profile.validTo === null ? ' · current' : '' }}</span>
+                <span v-if="profile.validTo === null" class="status-chip good">Current</span>
                 <span class="asset-history-date">{{ dates(profile) }}</span>
               </div>
               <HistoryEntry
@@ -99,7 +99,7 @@ function dates(period: { validFrom: string; validTo: string | null }): string {
           <ol v-else class="asset-history-list">
             <li v-for="(configuration, index) in ordered.configurations" :key="configuration.id" class="asset-history-item">
               <div class="asset-history-item-head">
-                <span class="status-chip" :class="{ good: configuration.validTo === null }">Configuration{{ configuration.validTo === null ? ' · current' : '' }}</span>
+                <span v-if="configuration.validTo === null" class="status-chip good">Current</span>
                 <span class="asset-history-date">{{ dates(configuration) }}</span>
               </div>
               <HistoryEntry

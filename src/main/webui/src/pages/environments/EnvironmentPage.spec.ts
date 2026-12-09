@@ -148,7 +148,7 @@ describe('EnvironmentPage', () => {
     expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual([
       'location: USA', 'location: FRA', 'scope: projects/lab',
     ])
-    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Declared · current', 'Configuration · current'])
+    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Current', 'Current'])
     expect(modal.querySelector('.history-entry-region')).toBeNull()
 
     // Opened, the current profile tells what changed from the one before it; the first one recorded has nothing before it

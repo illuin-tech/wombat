@@ -7,7 +7,8 @@ import { asUserDate } from '@/services/format/formatters'
 import Modal from '@/components/Modal.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
-import { orderHistory, profileSummary } from '@/pages/environments/model/assetHistory'
+import { fieldChanges, orderHistory, profileSummary } from '@/pages/environments/model/assetHistory'
+import HistoryEntry from '@/pages/environments/components/HistoryEntry.vue'
 
 /**
  * The history of an asset: the profiles it declared and its configurations, which impacts and costs are evaluated with
@@ -39,6 +40,15 @@ async function load(asset: AssetInfo): Promise<void> {
 
 watch(() => props.asset, asset => { if (asset) void load(asset) }, { immediate: true })
 
+/** What changed from the period before the one at `index` of a list newest first, `null` for the first one recorded */
+function changesAt<T>(periods: T[], index: number, value: (period: T) => unknown) {
+  return index + 1 < periods.length ? fieldChanges(value(periods[index + 1]), value(periods[index])) : null
+}
+
+function periodCount(count: number): string {
+  return `${count} period${count === 1 ? '' : 's'}`
+}
+
 function dates(period: { validFrom: string; validTo: string | null }): string {
   return `${asUserDate(period.validFrom)} → ${period.validTo ? asUserDate(period.validTo) : 'now'}`
 }
@@ -57,38 +67,46 @@ function dates(period: { validFrom: string; validTo: string | null }): string {
           Impacts and costs are evaluated, over each period, with the profile and the configuration the asset had then.
         </p>
 
-        <section class="asset-history-section">
-          <div class="chart-title">Profiles</div>
-          <p class="form-hint">A profile left to infer (e.g. from a cluster's nodes) is inferred as the asset is now, for every period.</p>
-          <p v-if="ordered.profiles.length === 0" class="form-hint">No profile recorded.</p>
+        <section class="asset-history-section" aria-labelledby="assetHistoryProfiles">
+          <header class="asset-history-section-head">
+            <h3 id="assetHistoryProfiles" class="asset-history-section-title">Profiles</h3>
+            <span class="status-chip">{{ periodCount(ordered.profiles.length) }}</span>
+            <p class="form-hint">A profile left to infer (e.g. from a cluster's nodes) is inferred as the asset is now, for every period.</p>
+          </header>
+          <p v-if="ordered.profiles.length === 0" class="form-hint asset-history-empty">No profile recorded.</p>
           <ol v-else class="asset-history-list">
-            <li v-for="profile in ordered.profiles" :key="profile.id" class="asset-history-item">
+            <li v-for="(profile, index) in ordered.profiles" :key="profile.id" class="asset-history-item">
               <div class="asset-history-item-head">
                 <span class="status-chip" :class="{ good: profile.validTo === null }">Declared{{ profile.validTo === null ? ' · current' : '' }}</span>
                 <span class="asset-history-date">{{ dates(profile) }}</span>
               </div>
-              <details>
-                <summary>{{ profileSummary(profile.profile) }}</summary>
-                <pre class="asset-history-json">{{ JSON.stringify(profile.profile, null, 2) }}</pre>
-              </details>
+              <HistoryEntry
+                :summary="profileSummary(profile.profile)"
+                :value="profile.profile"
+                :changes="changesAt(ordered.profiles, index, period => period.profile)"
+              />
             </li>
           </ol>
         </section>
 
-        <section class="asset-history-section">
-          <div class="chart-title">Configurations</div>
-          <p class="form-hint">What the asset's modules read when resolving its activity, e.g. the namespaces of a cluster or the scope of a usage API.</p>
-          <p v-if="ordered.configurations.length === 0" class="form-hint">Its modules read no configuration.</p>
+        <section class="asset-history-section" aria-labelledby="assetHistoryConfigurations">
+          <header class="asset-history-section-head">
+            <h3 id="assetHistoryConfigurations" class="asset-history-section-title">Configurations</h3>
+            <span class="status-chip">{{ periodCount(ordered.configurations.length) }}</span>
+            <p class="form-hint">What the asset's modules read when resolving its activity, e.g. the namespaces of a cluster or the scope of a usage API.</p>
+          </header>
+          <p v-if="ordered.configurations.length === 0" class="form-hint asset-history-empty">Its modules read no configuration.</p>
           <ol v-else class="asset-history-list">
-            <li v-for="configuration in ordered.configurations" :key="configuration.id" class="asset-history-item">
+            <li v-for="(configuration, index) in ordered.configurations" :key="configuration.id" class="asset-history-item">
               <div class="asset-history-item-head">
                 <span class="status-chip" :class="{ good: configuration.validTo === null }">Configuration{{ configuration.validTo === null ? ' · current' : '' }}</span>
                 <span class="asset-history-date">{{ dates(configuration) }}</span>
               </div>
-              <details>
-                <summary>{{ profileSummary(configuration.configuration) }}</summary>
-                <pre class="asset-history-json">{{ JSON.stringify(configuration.configuration, null, 2) }}</pre>
-              </details>
+              <HistoryEntry
+                :summary="profileSummary(configuration.configuration)"
+                :value="configuration.configuration"
+                :changes="changesAt(ordered.configurations, index, period => period.configuration)"
+              />
             </li>
           </ol>
         </section>

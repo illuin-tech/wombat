@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetHistory } from '@/services/api/environments'
-import { orderHistory, profileSummary } from './assetHistory'
+import { fieldChanges, orderHistory, profileSummary } from './assetHistory'
 
 describe('orderHistory', () => {
   it('lists the profiles and the configurations newest first', () => {
@@ -31,5 +31,23 @@ describe('profileSummary', () => {
 
   it('cuts a long summary', () => {
     expect(profileSummary({ key: 'x'.repeat(200) })).toHaveLength(90)
+  })
+})
+
+describe('fieldChanges', () => {
+  it('tells each field set otherwise, by path, a list of plain values as one field', () => {
+    expect(fieldChanges(
+      { instanceType: 'c5a.4xlarge', location: 'FRA', models: [{ name: 'a' }], namespaces: ['x'] },
+      { instanceType: 'c5a.2xlarge', location: 'FRA', models: [{ name: 'b' }], namespaces: ['x', 'y'], lifespan: '5y' },
+    )).toEqual([
+      { path: 'instanceType', before: 'c5a.4xlarge', after: 'c5a.2xlarge' },
+      { path: 'lifespan', before: null, after: '5y' },
+      { path: 'models[0].name', before: 'a', after: 'b' },
+      { path: 'namespaces', before: '[x]', after: '[x, y]' },
+    ])
+  })
+
+  it('tells nothing for equal values', () => {
+    expect(fieldChanges({ a: 1, b: [1, 2] }, { a: 1, b: [1, 2] })).toEqual([])
   })
 })

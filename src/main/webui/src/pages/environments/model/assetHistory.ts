@@ -27,3 +27,38 @@ function shortText(value: unknown): string {
   if (value !== null && typeof value === 'object') return '{…}'
   return String(value)
 }
+
+/** A field a period set otherwise than the one before it, `null` for one it did not have. */
+export interface FieldChange {
+  path: string
+  before: string | null
+  after: string | null
+}
+
+/**
+ * The fields `after` sets otherwise than `before`, by path (e.g. `models[0].location`), sorted. A list of plain values,
+ * e.g. namespaces, is one field.
+ */
+export function fieldChanges(before: unknown, after: unknown): FieldChange[] {
+  const old = flatten(before)
+  const now = flatten(after)
+  return [...new Set([...old.keys(), ...now.keys()])]
+    .sort()
+    .filter(path => old.get(path) !== now.get(path))
+    .map(path => ({ path, before: old.get(path) ?? null, after: now.get(path) ?? null }))
+}
+
+function flatten(value: unknown, path = '', into = new Map<string, string>()): Map<string, string> {
+  if (Array.isArray(value)) {
+    if (value.every(item => item === null || typeof item !== 'object')) {
+      if (path) into.set(path, `[${value.join(', ')}]`)
+    } else {
+      value.forEach((item, index) => flatten(item, `${path}[${index}]`, into))
+    }
+  } else if (value !== null && typeof value === 'object') {
+    Object.entries(value).forEach(([key, item]) => flatten(item, path ? `${path}.${key}` : key, into))
+  } else if (path) {
+    into.set(path, String(value))
+  }
+  return into
+}

@@ -145,10 +145,22 @@ describe('EnvironmentPage', () => {
     expect(fetchAssetHistory).toHaveBeenCalledWith('lab', 'claude')
     expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
     const modal = document.querySelector('.asset-history')!
-    expect([...modal.querySelectorAll('summary')].map(summary => summary.textContent!.trim())).toEqual([
+    expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual([
       'location: USA', 'location: FRA', 'scope: projects/lab',
     ])
     expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Declared · current', 'Configuration · current'])
+    expect(modal.querySelector('.history-entry-region')).toBeNull()
+
+    // Opened, the current profile tells what changed from the one before it; the first one recorded has nothing before it
+    const toggles = [...modal.querySelectorAll<HTMLButtonElement>('.history-entry-toggle')]
+    toggles[0].click()
+    toggles[1].click()
+    await flushPromises()
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
+    const change = modal.querySelector('.history-entry-changes li')!
+    expect([change.querySelector('.history-entry-path'), change.querySelector('.history-entry-before'), change.querySelector('.history-entry-after')].map(part => part!.textContent))
+      .toEqual(['location', 'FRA', 'USA'])
+    expect(modal.querySelectorAll('.history-entry-region')[1].textContent).toContain('The first one recorded.')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()

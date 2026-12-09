@@ -49,7 +49,8 @@ public class AssetHistoryRecorder
 
     /**
      * A deletion closes the asset's open periods. Another change stores the asset's base, and opens a new period of its
-     * profile or of its configuration when it changed (or its type did).
+     * profile or of its configuration when it changed (or its type did). A change of either is a change of the asset,
+     * though its row may be left as is: it is then marked updated.
      *
      * @throws IllegalStateException when the asset cannot be stored in parts, a module error
      */
@@ -66,46 +67,55 @@ public class AssetHistoryRecorder
 
         Parts parts = this.definitions.split(entity.properties);
         entity.base = parts.base();
-        this.recordProfile(entity, parts, at);
-        this.recordConfiguration(entity, parts, at);
+        boolean profileChanged = this.recordProfile(entity, parts, at);
+        boolean configurationChanged = this.recordConfiguration(entity, parts, at);
+        if (profileChanged || configurationChanged)
+            entity.updatedAt = at;
     }
 
     /**
      * Opens a new period when the profile changed; none when it cannot be read from the asset.
+     *
+     * @return whether a period was opened
      */
-    private void recordProfile(AssetEntity entity, Parts parts, Instant at)
+    private boolean recordProfile(AssetEntity entity, Parts parts, Instant at)
     {
         if (parts.profile() == null)
         {
             logger.debug("The profile of asset {} cannot be read from its definition, its profile history is left as is", entity.id);
-            return;
+            return false;
         }
         Optional<AssetProfileHistory> open = this.profiles.findOpen(entity.id, entity.environmentId);
         if (open.isPresent() && open.get().assetType.equals(entity.type) && this.sameProfile(entity.properties, parts, open.get().profile))
-            return;
+            return false;
 
         this.profiles.open(AssetProfileHistory.of(entity, parts.profile(), at));
+        return true;
     }
 
     /**
      * Opens a new period when the configuration changed, closes the open one when the asset no longer has any. An asset
      * whose module is missing tells no configuration: only a change of its profile or type is seen.
+     *
+     * @return whether a period was opened or closed
      */
-    private void recordConfiguration(AssetEntity entity, Parts parts, Instant at)
+    private boolean recordConfiguration(AssetEntity entity, Parts parts, Instant at)
     {
         if (entity.properties instanceof UnrecognizedAsset)
-            return;
+            return false;
         Optional<AssetConfigurationHistory> open = this.configurations.findOpen(entity.id, entity.environmentId);
         if (parts.configuration() == null)
         {
-            if (open.isPresent())
-                this.configurations.closeOpen(entity.id, entity.environmentId, at);
-            return;
+            if (open.isEmpty())
+                return false;
+            this.configurations.closeOpen(entity.id, entity.environmentId, at);
+            return true;
         }
         if (open.isPresent() && open.get().assetType.equals(entity.type) && this.sameConfiguration(entity.properties, parts, open.get().configuration))
-            return;
+            return false;
 
         this.configurations.open(AssetConfigurationHistory.of(entity, parts.configuration(), at));
+        return true;
     }
 
     /* Compared as read back rather than as written: equal values may be written apart, e.g. numbers or sets */

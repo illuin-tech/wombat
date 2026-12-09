@@ -32,6 +32,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -106,6 +107,22 @@ class AssetHistoryRecorderTest
 
         verify(this.profiles, never()).open(any());
         assertTrue(this.openedConfiguration().configuration.contains("projects/b"));
+    }
+
+    @Test
+    void aChangeOfProfileOrConfigurationMarksTheAssetUpdated_aChangeOfNeitherDoesNot()
+    {
+        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(vertex("projects/a", null))));
+        when(this.configurations.findOpen("a1", "e1")).thenReturn(Optional.of(configured(vertex("projects/a", null))));
+        AssetEntity unchanged = entity(vertex("projects/a", null));
+        AssetEntity reconfigured = entity(vertex("projects/b", null));
+
+        this.recorder.record(AssetConfigAction.UPDATE, unchanged);
+        this.recorder.record(AssetConfigAction.UPDATE, reconfigured);
+
+        // The row of an asset whose base changes is marked updated when stored
+        assertNull(unchanged.updatedAt);
+        assertEquals(this.openedConfiguration().validFrom, reconfigured.updatedAt);
     }
 
     @Test

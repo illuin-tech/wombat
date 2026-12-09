@@ -30,9 +30,9 @@ class JsonPathDialectTest
     }
 
     @Test
-    void text_reachesAKeyWithinAKey()
+    void json_readsTheTextColumnAsJson()
     {
-        assertEquals("metadata ->> '$.\"input-price\".\"money\".\"USD\"'", JsonPathDialect.SQLITE.text("metadata", "input-price", "money", "USD"));
-        assertEquals("metadata::jsonb #>> '{input-price,money,USD}'", JsonPathDialect.POSTGRESQL.text("metadata", "input-price", "money", "USD"));
+        assertEquals("metadata", JsonPathDialect.SQLITE.json("metadata"));
+        assertEquals("metadata::jsonb", JsonPathDialect.POSTGRESQL.json("metadata"));
     }
 }

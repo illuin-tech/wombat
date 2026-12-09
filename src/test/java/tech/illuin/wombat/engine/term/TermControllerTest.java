@@ -88,6 +88,7 @@ class TermControllerTest
         given().queryParam("limit", 201).when().get("/api/terms").then().statusCode(400);
         given().queryParam("sort", "listed-at").when().get("/api/terms").then().statusCode(400);
         given().queryParam("sort", "metadata.Input Price").when().get("/api/terms").then().statusCode(400);
+        given().queryParam("sort", "metadata.input-price'--").when().get("/api/terms").then().statusCode(400);
         given().queryParam("order", "up").when().get("/api/terms").then().statusCode(400);
         given().queryParam("has", "input-price'--").when().get("/api/terms").then().statusCode(400);
     }

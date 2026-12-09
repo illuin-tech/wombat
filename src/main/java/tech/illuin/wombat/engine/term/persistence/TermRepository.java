@@ -312,7 +312,10 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
             parameters.put("contains", "%" + escape(text) + "%");
         }
         if (query.has() != null)
-            conditions.add(this.dialect.text("metadata", query.has(), "type") + " IS NOT NULL");
+        {
+            conditions.add(this.dialect.json("metadata") + " -> :has ->> 'type' IS NOT NULL");
+            parameters.put("has", query.has());
+        }
         if (query.linked() != null)
             conditions.add((query.linked() ? "" : "NOT ") + "EXISTS (SELECT 1 FROM term_links l WHERE l.format = terms.format AND l.term = terms.term)");
         return String.join(" AND ", conditions);
@@ -338,29 +341,29 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
             case NAME -> "name IS NULL, lower(name)" + direction + ", " + ties;
             case VOCABULARY -> "vocabulary" + direction + ", " + ties;
             case METADATA -> {
-                String number = this.number(query.sort().metadataKey());
-                String text = this.textValue(query.sort().metadataKey());
+                parameters.put("sortKey", query.sort().metadataKey());
+                String entry = this.dialect.json("metadata") + " -> :sortKey";
+                String number = number(entry);
+                String text = textValue(entry);
                 yield "(" + number + ") IS NULL AND (" + text + ") IS NULL, " + number + direction + ", " + text + direction + ", " + ties;
             }
         };
     }
 
     /* shortcut: prices sort in USD only, the currency every catalog quotes today; others sort last */
-    private String number(String key)
+    private static String number(String entry)
     {
-        String type = this.dialect.text("metadata", key, "type");
-        return "CASE " + type
-            + " WHEN 'numeric' THEN CAST(" + this.dialect.text("metadata", key, "value") + " AS DOUBLE PRECISION)"
-            + " WHEN 'numeric-range' THEN CAST(" + this.dialect.text("metadata", key, "min") + " AS DOUBLE PRECISION)"
-            + " WHEN 'price' THEN CAST(" + this.dialect.text("metadata", key, "money", "USD") + " AS DOUBLE PRECISION)"
+        return "CASE " + entry + " ->> 'type'"
+            + " WHEN 'numeric' THEN CAST(" + entry + " ->> 'value' AS DOUBLE PRECISION)"
+            + " WHEN 'numeric-range' THEN CAST(" + entry + " ->> 'min' AS DOUBLE PRECISION)"
+            + " WHEN 'price' THEN CAST(" + entry + " -> 'money' ->> 'USD' AS DOUBLE PRECISION)"
             + " END";
     }
 
     /* ISO-8601 timestamps sort in time as text */
-    private String textValue(String key)
+    private static String textValue(String entry)
     {
-        String type = this.dialect.text("metadata", key, "type");
-        return "CASE WHEN " + type + " IN ('text', 'timestamp') THEN " + this.dialect.text("metadata", key, "value") + " END";
+        return "CASE WHEN " + entry + " ->> 'type' IN ('text', 'timestamp') THEN " + entry + " ->> 'value' END";
     }
 
     private TermVocabularyEntity vocabulary(Vocabulary vocabulary, String module)

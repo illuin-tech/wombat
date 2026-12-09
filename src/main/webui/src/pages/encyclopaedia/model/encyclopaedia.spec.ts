@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Equivalent, TermEntry, VocabularyState } from '@/domain/term'
+import type { Neighbour, TermEntry, VocabularyState } from '@/domain/term'
 import type { GlossaryKey, MetadataValue } from '@/domain/term'
-import { equivalentGroups, metadataEntries, metadataText, pageText, queryValue, sortOptions, typeCards, vocabularyTypes } from './encyclopaedia'
+import { neighbourGroups, metadataEntries, metadataText, pageText, queryValue, sortOptions, typeCards, vocabularyTypes } from './encyclopaedia'
 
 const vocabulary = (name: string, counts: Record<string, number>): VocabularyState => ({
   vocabulary: name, module: `tech.illuin.wombat-module.${name}`, total: Object.values(counts).reduce((a, b) => a + b, 0), counts,
@@ -92,21 +92,21 @@ describe('sortOptions', () => {
   })
 })
 
-describe('equivalentGroups', () => {
+describe('neighbourGroups', () => {
   const entry = (term: string): TermEntry => ({ format: 'model-id', term, vocabulary: term.split(':')[0], key: term.split(':')[1], name: null, head: 'qwen3-32b', metadata: {} })
-  const equivalent = (term: string, match: Equivalent['match'], relation: string | null = null): Equivalent => ({ entry: entry(term), match, relation })
+  const neighbour = (term: string, match: Neighbour['match'], relation: string | null = null): Neighbour => ({ entry: entry(term), match, relation })
 
   it('sets the term itself aside, then the same terms, then the variants, a group only when it has some', () => {
-    const groups = equivalentGroups([
-      equivalent('modelsdev:alibaba/qwen3-32b', 'EXACT'),
-      equivalent('hf:Qwen/Qwen3-32B', 'TRANSLATED'),
-      equivalent('openmodels:groq/qwen3-32b', 'APPROXIMATED', 'offering'),
+    const groups = neighbourGroups([
+      neighbour('modelsdev:alibaba/qwen3-32b', 'EXACT'),
+      neighbour('hf:Qwen/Qwen3-32B', 'TRANSLATED'),
+      neighbour('openmodels:groq/qwen3-32b', 'APPROXIMATED', 'offering'),
     ])
 
-    expect(groups.map(group => [group.label, group.equivalents.map(e => e.entry.term)])).toEqual([
+    expect(groups.map(group => [group.label, group.neighbours.map(e => e.entry.term)])).toEqual([
       ['Same as', ['hf:Qwen/Qwen3-32B']],
       ['Variants', ['openmodels:groq/qwen3-32b']],
     ])
-    expect(equivalentGroups([equivalent('hf:x', 'EXACT')])).toEqual([])
+    expect(neighbourGroups([neighbour('hf:x', 'EXACT')])).toEqual([])
   })
 })

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { GlossaryKey, TermEntry, VocabularyState } from '@/domain/term'
-import { browseTerms, fetchEquivalents, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import { browseTerms, fetchNeighbours, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
 import { fetchAnchorGraph } from '@/services/api/termReconciliation'
 import TermTypePage from './TermTypePage.vue'
 
-vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchEquivalents: vi.fn(), fetchVocabularies: vi.fn(), fetchGlossary: vi.fn() }))
+vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchNeighbours: vi.fn(), fetchVocabularies: vi.fn(), fetchGlossary: vi.fn() }))
 vi.mock('@/services/api/termReconciliation', () => ({ fetchAnchorGraph: vi.fn() }))
 
 const glossary: GlossaryKey[] = [
@@ -59,8 +59,8 @@ beforeEach(() => {
   vi.mocked(browseTerms).mockResolvedValue({ total: 120, entries: [fable, sonnet] })
   vi.mocked(fetchTermEntry).mockResolvedValue(fable)
   vi.mocked(fetchGlossary).mockResolvedValue([])
-  vi.mocked(fetchEquivalents).mockResolvedValue({
-    term: fable, head: 'claude-fable-5', equivalents: [
+  vi.mocked(fetchNeighbours).mockResolvedValue({
+    term: fable, head: 'claude-fable-5', neighbours: [
       { entry: fable, match: 'EXACT', relation: null },
       { entry: { ...sonnet, term: 'modelsdev:anthropic/claude-fable-5', vocabulary: 'modelsdev', key: 'anthropic/claude-fable-5' }, match: 'TRANSLATED', relation: null },
       { entry: sonnet, match: 'APPROXIMATED', relation: 'snapshot' },
@@ -116,14 +116,14 @@ describe('TermTypePage', () => {
     expect(wrapper.find('tr.selected .term-key').text()).toBe('claude-fable-5')
   })
 
-  it('shows the wombat term of the term and its equivalents, the same apart from the variants, each a link', async () => {
+  it('shows the wombat term of the term and its neighbours, the same apart from the variants, each a link', async () => {
     await render('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
 
-    expect(fetchEquivalents).toHaveBeenCalledWith('model-id', 'ecologits:claude-fable-5')
+    expect(fetchNeighbours).toHaveBeenCalledWith('model-id', 'ecologits:claude-fable-5')
     const details = wrapper.find('.term-details')
     expect(details.text()).toContain('Wombat term')
     expect(details.findAll('.filter-label').map(label => label.text())).toEqual(['Models', 'Same as', 'Variants', 'Metadata'])
-    const groups = details.findAll('.term-equivalents')
+    const groups = details.findAll('.term-neighbours')
     expect(groups[0].findAll('a').map(link => link.text())).toEqual(['modelsdev:anthropic/claude-fable-5'])
     expect(groups[1].text()).toContain('snapshot')
   })

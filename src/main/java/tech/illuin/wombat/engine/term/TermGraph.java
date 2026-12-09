@@ -54,6 +54,7 @@ public class TermGraph
     {
         if (term.vocabulary().equals(Vocabulary.WOMBAT))
             return this.head(format, term.value()).or(() -> this.head(format, this.normalised(format, term.key())));
+
         Optional<TermLinkEntity> link = this.links.link(format, term.value());
         if (link.isPresent())
         {
@@ -62,6 +63,7 @@ public class TermGraph
         }
         if (this.terms.findByIdOptional(new TermEntity.Key(format.format(), term.value())).isPresent())
             return Optional.empty();
+
         /* a term no catalog lists, e.g. an Anthropic model id: a wombat key first, then the terms of one head */
         List<TermEntry> matches = this.terms.byKey(format, term.key());
         if (matches.isEmpty())
@@ -70,8 +72,14 @@ public class TermGraph
             return this.head(format, matches.getFirst().term().value());
         List<Start> linked = new ArrayList<>();
         for (TermEntry match : matches)
-            this.links.link(format, match.term().value())
-                .ifPresent(found -> linked.add(new Start(match, this.live(format, found.head), new Member(match, found.kind.equals("same"), relation(found.relation)))));
+        {
+            this.links.link(format, match.term().value()).ifPresent(
+                found -> linked.add(
+                    new Start(match, this.live(format, found.head),
+                    new Member(match, found.kind.equals("same"), relation(found.relation)))
+                )
+            );
+        }
         if (linked.isEmpty() || linked.stream().map(Start::head).distinct().count() != 1)
             return Optional.empty();
         return linked.stream().filter(start -> start.own().same()).findFirst().or(() -> Optional.of(linked.getFirst()));
@@ -103,6 +111,7 @@ public class TermGraph
         Optional<Side> parent = this.links.link(format, start.head())
             .filter(link -> this.wombat(format, link.head))
             .map(link -> this.side(format, link.head, relation(link.relation)));
+
         return new Neighbourhood(
             start.entry(),
             this.terms.entry(format, start.head()).orElse(null),

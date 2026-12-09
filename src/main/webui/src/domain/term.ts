@@ -30,22 +30,22 @@ export type MetadataValue =
   | { type: 'term'; term: string; format: string }
   | { type: 'items'; items: MetadataValue[] }
 
-/** How an equivalent was found: the term itself, the same thing, or a variant of it one link away. */
-export type EquivalentMatch = 'EXACT' | 'TRANSLATED' | 'APPROXIMATED'
+/** How a neighbour was found: the term itself, the same thing, or one link away. */
+export type NeighbourMatch = 'EXACT' | 'TRANSLATED' | 'APPROXIMATED'
 
-/** A term naming the same model or thing as another, or a variant of it. */
-export interface Equivalent {
+/** A term naming the same model or thing as another, or one link away from it. */
+export interface Neighbour {
   entry: TermEntry
-  match: EquivalentMatch
-  /** For a variant, how it relates, e.g. `snapshot`, `offering`; null otherwise. */
+  match: NeighbourMatch
+  /** One link away, the relation crossed, e.g. `snapshot`, `offering`; null otherwise. */
   relation: string | null
 }
 
-/** What `api/terms/equivalents` serves: the term, its `wombat` term, and its equivalents, the term itself first. */
-export interface Equivalents {
+/** What `api/terms/neighbours` serves: the term, its `wombat` term, and its neighbours, the term itself first. */
+export interface Neighbours {
   term: TermEntry
   head: string | null
-  equivalents: Equivalent[]
+  neighbours: Neighbour[]
 }
 
 /** A page of the terms matching a search, with how many match in all. */

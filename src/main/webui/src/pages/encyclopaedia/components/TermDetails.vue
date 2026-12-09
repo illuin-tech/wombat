@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { isWombat, type Equivalent, type GlossaryKey, type TermEntry } from '@/domain/term'
+import { isWombat, type Neighbour, type GlossaryKey, type TermEntry } from '@/domain/term'
 import type { AnchorGraph as Graph } from '@/domain/termReconciliation'
-import { equivalentGroups, metadataEntries, metadataText, termLocation } from '@/pages/encyclopaedia/model/encyclopaedia'
+import { neighbourGroups, metadataEntries, metadataText, termLocation } from '@/pages/encyclopaedia/model/encyclopaedia'
 import { errorText } from '@/services/api/client'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import PillHint from '@/components/PillHint.vue'
@@ -12,7 +12,7 @@ import AnchorGraphPreview from '@/pages/encyclopaedia/components/AnchorGraphPrev
 
 const props = defineProps<{
   entry: TermEntry | null
-  equivalents?: readonly Equivalent[]
+  neighbours?: readonly Neighbour[]
   typeLabel: string
   module: string | null
   loading: boolean
@@ -23,7 +23,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: [] }>()
 const metadata = computed(() => metadataEntries(props.entry?.metadata ?? {}, props.glossary))
-const groups = computed(() => equivalentGroups(props.equivalents ?? []))
+const groups = computed(() => neighbourGroups(props.neighbours ?? []))
 const showingGraph = ref(false)
 </script>
 
@@ -64,10 +64,10 @@ const showingGraph = ref(false)
       </div>
       <div v-for="group in groups" :key="group.label" class="term-details-metadata">
         <span class="filter-label">{{ group.label }}</span>
-        <ul class="term-equivalents">
-          <li v-for="equivalent in group.equivalents" :key="equivalent.entry.term">
-            <RouterLink :to="termLocation(equivalent.entry.format, equivalent.entry.term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(equivalent.entry.term) }">{{ equivalent.entry.term }}</code></RouterLink>
-            <span v-if="equivalent.relation" class="vocabulary-tag">{{ equivalent.relation }}</span>
+        <ul class="term-neighbours">
+          <li v-for="neighbour in group.neighbours" :key="neighbour.entry.term">
+            <RouterLink :to="termLocation(neighbour.entry.format, neighbour.entry.term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(neighbour.entry.term) }">{{ neighbour.entry.term }}</code></RouterLink>
+            <span v-if="neighbour.relation" class="vocabulary-tag">{{ neighbour.relation }}</span>
           </li>
         </ul>
       </div>

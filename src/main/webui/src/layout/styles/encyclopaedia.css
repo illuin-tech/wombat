@@ -51,8 +51,8 @@
   .term-details { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; max-width: none; max-height: 65vh; z-index: 50; box-shadow: var(--shadow); }
   .term-details-empty { display: none; }
 }
-.term-equivalents { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
-.term-equivalents li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.term-neighbours { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.term-neighbours li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 
 /* The reconciliation report: its figures, coverage bars, pipeline by stage, and the lists each opens */
 .reconciliation-format { display: grid; gap: 6px; min-width: 200px; }

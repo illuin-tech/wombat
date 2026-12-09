@@ -23,7 +23,7 @@ import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution.Match;
-import tech.illuin.wombat.core.term.TermResolver.Equivalent;
+import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
@@ -111,20 +111,20 @@ public class TermController
     }
 
     /**
-     * @param vocabulary only the equivalents of this vocabulary, any when blank
+     * @param vocabulary only the neighbours of this vocabulary, any when blank
      * @param kind       {@code same} for what names the same thing, {@code variant} for the variants; any when blank
-     * @param has        only the equivalents giving this metadata key, e.g. {@code input-price}
+     * @param has        only the neighbours giving this metadata key, e.g. {@code input-price}
      */
     @GET
-    @Path("equivalents")
+    @Path("neighbours")
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
         @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", implementation = EquivalentsResponse.class)
+        @SchemaProperty(name = "payload", implementation = NeighboursResponse.class)
     })))
     @APIResponse(responseCode = "400", description = "The format, vocabulary or kind is not one, or the term is blank")
     @APIResponse(responseCode = "404", description = "No module lists the term, and nothing its key matches does")
-    public Response<EquivalentsResponse> equivalents(
+    public Response<NeighboursResponse> neighbours(
         @QueryParam("format") @NotBlank String format,
         @QueryParam("term") @NotBlank String term,
         @QueryParam("vocabulary") String vocabulary,
@@ -135,20 +135,20 @@ public class TermController
         Vocabulary only = vocabulary(vocabulary);
         if (kind != null && !kind.isBlank() && !kind.equals("same") && !kind.equals("variant"))
             throw new BadRequestException("Not a kind: " + kind);
-        List<Equivalent> equivalents = this.services.terms().equivalents(read);
-        TermEntry start = equivalents.getFirst().entry();
-        if (this.catalog.entry(start.term()).isEmpty() && equivalents.size() == 1)
+        List<TermResolution> neighbours = this.services.terms().neighbours(read).toList();
+        TermEntry start = neighbours.getFirst().entry();
+        if (this.catalog.entry(start.term()).isEmpty() && neighbours.size() == 1)
             throw new NotFoundException("No module lists " + format + " " + term);
         Map<String, String> heads = this.catalog.heads(List.of(start));
         String head = start.term().vocabulary().equals(Vocabulary.WOMBAT) ? start.term().value() : heads.get(start.term().value());
-        return Response.success(new EquivalentsResponse(
+        return Response.success(new NeighboursResponse(
             TermEntryResponse.of(start, head),
             head,
-            equivalents.stream()
-                .filter(equivalent -> only == null || equivalent.entry().term().vocabulary().equals(only))
-                .filter(equivalent -> kind == null || kind.isBlank() || kind.equals("variant") == (equivalent.match() == Match.APPROXIMATED))
-                .filter(equivalent -> has == null || has.isBlank() || equivalent.entry().metadata().containsKey(has))
-                .map(equivalent -> new EquivalentsResponse.Equivalent(TermEntryResponse.of(equivalent.entry()), equivalent.match().name(), equivalent.relation()))
+            neighbours.stream()
+                .filter(neighbour -> only == null || neighbour.term().vocabulary().equals(only))
+                .filter(neighbour -> kind == null || kind.isBlank() || kind.equals("variant") == (neighbour.match() == Match.APPROXIMATED))
+                .filter(neighbour -> has == null || has.isBlank() || neighbour.entry().metadata().containsKey(has))
+                .map(neighbour -> new NeighboursResponse.Neighbour(TermEntryResponse.of(neighbour.entry()), neighbour.match().name(), neighbour.relation()))
                 .toList()
         ));
     }

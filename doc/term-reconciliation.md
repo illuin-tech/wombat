@@ -65,7 +65,8 @@ A module resolving a term into its vocabulary gets:
 * `APPROXIMATED`, with the relation crossed: the latest snapshot of the model, the model of a variant, or the model a
   variant anchor belongs to. One link only. An approximation the vetoes would refuse is not given: Mistral Large 2 is not
   estimated as Large 3;
-* `GUESSED`: the key, carried over.
+* `GUESSED`: the term the vocabulary lists under the same key, when nothing links them;
+* nothing otherwise.
 
 A term no catalog lists, e.g. an Anthropic model id, is looked up by its key, a wombat key first. Each module decides
 which relations serve it: EcoLogits takes the same weights (`snapshot`, `tier`, `offering`, `packaging`), OpenRouter's
@@ -75,9 +76,9 @@ cost takes a `snapshot` only.
 
 * `GET /api/terms` takes `sort` (`key`, `name`, `vocabulary` or `metadata.<key>`), `order` (`asc`, `desc`), `has` (a
   metadata key the terms give) and `linked` (`true` or `false`); each entry tells its `head`.
-* `GET /api/terms/equivalents?format=&term=` serves the term, its head, and its equivalents: the term itself (`EXACT`),
-  what names the same thing (`TRANSLATED`), and its variants one link away (`APPROXIMATED`, with their `relation`);
-  `vocabulary`, `kind` (`same` or `variant`) and `has` narrow them.
+* `GET /api/terms/neighbours?format=&term=` serves the term, its head, and its neighbours: the term itself (`EXACT`),
+  what names the same thing (`TRANSLATED`), and what is one link away (`APPROXIMATED`, with their `relation`), the
+  approximations the vetoes would refuse left out; `vocabulary`, `kind` (`same` or `variant`) and `has` narrow them.
 * `GET /api/terms/vocabularies` lists `wombat` once the reconciliation produced terms, with no module.
 
 ## Report

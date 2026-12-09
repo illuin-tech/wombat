@@ -29,7 +29,8 @@ import java.util.stream.Stream;
  * <p>
  * Resolution follows {@code same} links, a translation, or crosses one other link, an approximation: from a model to its
  * latest snapshot, from a variant to its model, from a variant anchor to its parent. Never two. An approximation two
- * terms' metadata would veto is refused (C33): an anchor may hold releases that differ.
+ * terms' metadata would veto is refused (C33): an anchor may hold releases that differ. A term no link resolves is
+ * guessed as the one the target lists under its key, if any.
  */
 public class CatalogTermResolver implements TermResolver
 {
@@ -47,11 +48,13 @@ public class CatalogTermResolver implements TermResolver
     }
 
     @Override
-    public TermResolution resolve(Term term, Vocabulary target)
+    public Optional<TermResolution> resolve(Term term, Vocabulary target)
     {
         if (term.vocabulary().equals(target))
-            return DIRECT.resolve(term, target);
-        return this.graph.around(term).flatMap(around -> this.resolve(around, target)).orElseGet(() -> DIRECT.resolve(term, target));
+            return Optional.of(new TermResolution(this.entry(term).orElseGet(() -> TermEntry.of(term)), Match.EXACT));
+        return this.graph.around(term)
+            .flatMap(around -> this.resolve(around, target))
+            .or(() -> this.entry(term.in(target)).map(entry -> new TermResolution(entry, Match.GUESSED)));
     }
 
     @Override
@@ -60,50 +63,75 @@ public class CatalogTermResolver implements TermResolver
         return this.catalog.get().entry(term);
     }
 
+    /**
+     * The start, its {@code same} terms, then what is one link further, as {@link #resolve} reaches it. Approximations into
+     * another vocabulary go through the approximation guard, as in {@link #resolve}.
+     */
     @Override
-    public List<Equivalent> equivalents(Term term)
+    public Stream<TermResolution> neighbours(Term term)
     {
         Optional<Neighbourhood> found = this.graph.around(term);
         if (found.isEmpty())
-            return TermResolver.super.equivalents(term);
+            return TermResolver.super.neighbours(term);
         Neighbourhood around = found.get();
-        List<Equivalent> equivalents = new ArrayList<>(List.of(new Equivalent(around.start(), Match.EXACT, null)));
+        List<TermResolution> neighbours = new ArrayList<>(List.of(new TermResolution(around.start(), Match.EXACT)));
         if (around.own() != null && !around.own().same())
         {
-            equivalents.add(new Equivalent(around.head(), Match.APPROXIMATED, around.own().relation()));
-            around.members().stream().filter(Member::same).forEach(member -> equivalents.add(new Equivalent(member.entry(), Match.APPROXIMATED, around.own().relation())));
-            return List.copyOf(equivalents);
+            neighbours.add(TermResolution.approximated(around.head(), around.own().relation()));
+            around.members().stream()
+                .filter(member -> member.same() && this.agree(List.of(around.start()), member.entry()))
+                .forEach(member -> neighbours.add(TermResolution.approximated(member.entry(), around.own().relation())));
+            return neighbours.stream();
         }
+
+        List<TermEntry> model = around.members().stream().filter(Member::same).map(Member::entry).toList();
         if (around.own() != null)
-            equivalents.add(new Equivalent(around.head(), Match.TRANSLATED, null));
+            neighbours.add(new TermResolution(around.head(), Match.TRANSLATED));
         for (Member member : around.members())
-            if (!member.entry().term().equals(around.start().term()))
-                equivalents.add(member.same() ? new Equivalent(member.entry(), Match.TRANSLATED, null) : new Equivalent(member.entry(), Match.APPROXIMATED, member.relation()));
+        {
+            if (member.entry().term().equals(around.start().term()))
+                continue;
+            if (member.same())
+                neighbours.add(new TermResolution(member.entry(), Match.TRANSLATED));
+            else if (this.agree(model, member.entry()))
+                neighbours.add(TermResolution.approximated(member.entry(), member.relation()));
+        }
         Stream.concat(around.parent().stream(), around.snapshots().stream()).forEach(side -> {
-            equivalents.add(new Equivalent(side.anchor(), Match.APPROXIMATED, side.relation()));
-            side.members().stream().filter(Member::same).forEach(member -> equivalents.add(new Equivalent(member.entry(), Match.APPROXIMATED, side.relation())));
+            neighbours.add(TermResolution.approximated(side.anchor(), side.relation()));
+            side.members().stream()
+                .filter(member -> member.same() && this.agree(model, member.entry()))
+                .forEach(member -> neighbours.add(TermResolution.approximated(member.entry(), side.relation())));
         });
-        return List.copyOf(equivalents);
+        return neighbours.stream();
     }
 
     private Optional<TermResolution> resolve(Neighbourhood around, Vocabulary target)
     {
         boolean variant = around.own() != null && !around.own().same();
         if (target.equals(Vocabulary.WOMBAT))
-            return Optional.of(variant ? TermResolution.approximated(around.head().term(), around.own().relation()) : new TermResolution(around.head().term(), Match.TRANSLATED));
+            return Optional.of(variant ? TermResolution.approximated(around.head(), around.own().relation()) : new TermResolution(around.head(), Match.TRANSLATED));
+
         List<TermEntry> model = around.members().stream().filter(Member::same).map(Member::entry).toList();
         if (variant)
+        {
             return this.same(around.members(), target)
                 .filter(found -> this.agree(List.of(around.start()), found))
-                .map(found -> TermResolution.approximated(found.term(), around.own().relation()));
+                .map(found -> TermResolution.approximated(found, around.own().relation()));
+        }
+
         Optional<TermEntry> translated = this.same(around.members(), target);
         if (translated.isPresent())
-            return Optional.of(new TermResolution(translated.get().term(), Match.TRANSLATED));
+            return Optional.of(new TermResolution(translated.get(), Match.TRANSLATED));
+
         Optional<TermEntry> snapshot = this.latestSnapshot(around, target);
         if (snapshot.isPresent())
-            return snapshot.filter(found -> this.agree(model, found)).map(found -> TermResolution.approximated(found.term(), VariantRelation.SNAPSHOT));
-        return around.parent()
-            .flatMap(parent -> this.same(parent.members(), target).filter(found -> this.agree(model, found)).map(found -> TermResolution.approximated(found.term(), parent.relation())));
+            return snapshot.filter(found -> this.agree(model, found)).map(found -> TermResolution.approximated(found, VariantRelation.SNAPSHOT));
+
+        return around.parent().flatMap(
+            parent -> this.same(parent.members(), target)
+                .filter(found -> this.agree(model, found))
+                .map(found -> TermResolution.approximated(found, parent.relation()))
+        );
     }
 
     /* the same term in the vocabulary, a moving alias last: it names whichever snapshot is current */

@@ -1,5 +1,5 @@
 import type { LocationQuery, RouteLocationRaw } from 'vue-router'
-import { termParts, type Equivalent, type GlossaryKey, type MetadataValue, type VocabularyState } from '@/domain/term'
+import { termParts, type Neighbour, type GlossaryKey, type MetadataValue, type VocabularyState } from '@/domain/term'
 import { asUserDate, moneyText } from '@/services/format/formatters'
 
 /** A type of term, by the format of the properties holding it. */
@@ -110,13 +110,13 @@ export function sortOptions(glossary: readonly GlossaryKey[]): { value: string; 
   ]
 }
 
-/** A term's equivalents in the entry panel: what names the same thing, then its variants, the term itself aside. */
-export function equivalentGroups(equivalents: readonly Equivalent[]): { label: string; equivalents: Equivalent[] }[] {
-  const others = equivalents.filter(equivalent => equivalent.match !== 'EXACT')
+/** A term's neighbours in the entry panel: what names the same thing, then its variants, the term itself aside. */
+export function neighbourGroups(neighbours: readonly Neighbour[]): { label: string; neighbours: Neighbour[] }[] {
+  const others = neighbours.filter(neighbour => neighbour.match !== 'EXACT')
   return [
-    { label: 'Same as', equivalents: others.filter(equivalent => equivalent.match === 'TRANSLATED') },
-    { label: 'Variants', equivalents: others.filter(equivalent => equivalent.match === 'APPROXIMATED') },
-  ].filter(group => group.equivalents.length > 0)
+    { label: 'Same as', neighbours: others.filter(neighbour => neighbour.match === 'TRANSLATED') },
+    { label: 'Variants', neighbours: others.filter(neighbour => neighbour.match === 'APPROXIMATED') },
+  ].filter(group => group.neighbours.length > 0)
 }
 
 /** The rows a page shows, as `1–50 of 720`. */

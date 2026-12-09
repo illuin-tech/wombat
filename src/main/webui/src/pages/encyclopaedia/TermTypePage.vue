@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { isWombat } from '@/domain/term'
 import { errorText } from '@/services/api/client'
-import { browseTerms, fetchEquivalents, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import { browseTerms, fetchNeighbours, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
 import { fetchAnchorGraph } from '@/services/api/termReconciliation'
 import { useAsync } from '@/services/tools/useAsync'
 import DataTable from '@/components/DataTable.vue'
@@ -17,7 +17,7 @@ const router = useRouter()
 const listing = useAsync(browseTerms)
 const vocabularies = useAsync(fetchVocabularies)
 const details = useAsync(fetchTermEntry)
-const equivalents = useAsync(fetchEquivalents)
+const neighbours = useAsync(fetchNeighbours)
 const graph = useAsync(fetchAnchorGraph)
 /* Without the glossary, metadata keeps its vocabulary's order and no key has a description */
 const glossary = useAsync(fetchGlossary)
@@ -64,7 +64,7 @@ watch([format, query, vocabulary, sort, descending, offset], () => {
 watch([format, selected], () => {
   if (!selected.value) return
   void details.run(format.value, selected.value)
-  void equivalents.run(format.value, selected.value)
+  void neighbours.run(format.value, selected.value)
   /* the graph of the anchor the term belongs to: none for a term no wombat term holds */
   void graph.run(format.value, selected.value)
 }, { immediate: true })
@@ -155,7 +155,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <TermDetails
         v-if="selected"
         :entry="details.data.value"
-        :equivalents="equivalents.data.value?.equivalents ?? []"
+        :neighbours="neighbours.data.value?.neighbours ?? []"
         :type-label="type.label"
         :module="selectedModule"
         :loading="details.loading.value"

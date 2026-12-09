@@ -144,39 +144,39 @@ class TermControllerTest
     @Test
     @TestSecurity(user = "user", roles = "wombat-users", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "user@example.com"))
-    void equivalents_serveTheTerm_itsHead_andWhatNamesTheSameThing_filtered()
+    void neighbours_serveTheTerm_itsHead_andWhatNamesTheSameThing_filtered()
     {
         this.listAndReconcile();
 
         given().queryParam("format", "model-id").queryParam("term", "modelsdev:alibaba/qwen3-32b")
-            .when().get("/api/terms/equivalents")
+            .when().get("/api/terms/neighbours")
             .then()
             .statusCode(200)
             .body("payload.head", equalTo("wombat:qwen3-32b"))
             .body("payload.term.head", equalTo("wombat:qwen3-32b"))
-            .body("payload.equivalents[0].match", equalTo("EXACT"))
-            .body("payload.equivalents.entry.term", hasItems("modelsdev:alibaba/qwen3-32b", "wombat:qwen3-32b", "hf:Qwen/Qwen3-32B"));
+            .body("payload.neighbours[0].match", equalTo("EXACT"))
+            .body("payload.neighbours.entry.term", hasItems("modelsdev:alibaba/qwen3-32b", "wombat:qwen3-32b", "hf:Qwen/Qwen3-32B"));
         given().queryParam("format", "model-id").queryParam("term", "modelsdev:alibaba/qwen3-32b").queryParam("vocabulary", "hf")
-            .when().get("/api/terms/equivalents")
+            .when().get("/api/terms/neighbours")
             .then()
             .statusCode(200)
-            .body("payload.equivalents.entry.term", equalTo(List.of("hf:Qwen/Qwen3-32B")))
-            .body("payload.equivalents[0].match", equalTo("TRANSLATED"));
+            .body("payload.neighbours.entry.term", equalTo(List.of("hf:Qwen/Qwen3-32B")))
+            .body("payload.neighbours[0].match", equalTo("TRANSLATED"));
         given().queryParam("format", "model-id").queryParam("term", "modelsdev:alibaba/qwen3-32b").queryParam("kind", "variant")
-            .when().get("/api/terms/equivalents")
+            .when().get("/api/terms/neighbours")
             .then()
             .statusCode(200)
-            .body("payload.equivalents.size()", equalTo(0));
+            .body("payload.neighbours.size()", equalTo(0));
     }
 
     @Test
     @TestSecurity(user = "user", roles = "wombat-users", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "user@example.com"))
-    void equivalents_areNotFound_forATermNothingMatches_andRejectAnUnknownKind()
+    void neighbours_areNotFound_forATermNothingMatches_andRejectAnUnknownKind()
     {
-        given().queryParam("format", "model-id").queryParam("term", "nowhere:no-such-model").when().get("/api/terms/equivalents").then().statusCode(404);
-        given().queryParam("format", "model-id").queryParam("term", "hf:Qwen/Qwen3-32B").queryParam("kind", "cousin").when().get("/api/terms/equivalents").then().statusCode(400);
-        given().queryParam("format", "model-id").when().get("/api/terms/equivalents").then().statusCode(400);
+        given().queryParam("format", "model-id").queryParam("term", "nowhere:no-such-model").when().get("/api/terms/neighbours").then().statusCode(404);
+        given().queryParam("format", "model-id").queryParam("term", "hf:Qwen/Qwen3-32B").queryParam("kind", "cousin").when().get("/api/terms/neighbours").then().statusCode(400);
+        given().queryParam("format", "model-id").when().get("/api/terms/neighbours").then().statusCode(400);
     }
 
     @Test
@@ -210,7 +210,7 @@ class TermControllerTest
         given().queryParam("format", "model-id").queryParam("term", "ecologits:gpt-4o").when().get("/api/terms/entry").then().statusCode(403);
         given().when().get("/api/terms/vocabularies").then().statusCode(403);
         given().when().get("/api/terms/glossary").then().statusCode(403);
-        given().queryParam("format", "model-id").queryParam("term", "hf:Qwen/Qwen3-32B").when().get("/api/terms/equivalents").then().statusCode(403);
+        given().queryParam("format", "model-id").queryParam("term", "hf:Qwen/Qwen3-32B").when().get("/api/terms/neighbours").then().statusCode(403);
     }
 
     /* Qwen3 32B listed by two vocabularies, so an anchor; Qwen3 8B by one */

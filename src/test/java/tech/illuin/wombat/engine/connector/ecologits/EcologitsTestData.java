@@ -1,11 +1,39 @@
 package tech.illuin.wombat.engine.connector.ecologits;
 
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.term.MetadataValue;
+import tech.illuin.wombat.core.term.TermEntry;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
+import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationResponse;
+import tech.illuin.wombat.module.ecologits.referential.EcologitsReferential;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 public final class EcologitsTestData
 {
 
     private EcologitsTestData() {}
+
+    /**
+     * Lists the models the test assets name, as Ecologits' referential does: Ecologits estimates only the models it
+     * lists, under the provider listing them.
+     */
+    public static void listModels(TermRepository terms)
+    {
+        List<TermEntry> models = List.of("mistral-large-latest", "mistral-small-latest").stream()
+            .map(key -> new TermEntry(
+                ModelId.of(EcologitsModule.VOCABULARY, key),
+                null,
+                Map.of(EcologitsReferential.PROVIDER_KEY, MetadataValue.term(ModelProviderId.of("ecologits:mistralai")))
+            ))
+            .toList();
+        terms.saveListing(EcologitsModule.VOCABULARY, "ecologits", models, Instant.now(), Duration.ofDays(3));
+    }
 
     public static EcologitsEstimationResponse fakeEstimation()
     {

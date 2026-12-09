@@ -1,4 +1,4 @@
-import type { Equivalents, GlossaryKey, TermEntry, TermPage, VocabularyState } from '@/domain/term'
+import type { Neighbours, GlossaryKey, TermEntry, TermPage, VocabularyState } from '@/domain/term'
 import { request } from '@/services/api/client'
 
 /** A page of the terms of a format the modules know containing `query`, by key: those starting with it first. */
@@ -43,9 +43,9 @@ export function fetchTermEntry(format: string, term: string): Promise<TermEntry>
 }
 
 /** What names the same model or thing as `term`, and its variants one link away: the term itself first. */
-export function fetchEquivalents(format: string, term: string): Promise<Equivalents> {
+export function fetchNeighbours(format: string, term: string): Promise<Neighbours> {
   const params = new URLSearchParams({ format, term })
-  return request<Equivalents>(`/api/terms/equivalents?${params}`, {
+  return request<Neighbours>(`/api/terms/neighbours?${params}`, {
     messages: { 400: 'Unknown term format.', 403: 'You are not allowed to read the modules.', 404: 'No module lists this term.' },
   })
 }

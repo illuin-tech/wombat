@@ -82,6 +82,10 @@
 /* A page holding a form, such as an environment's or a simulation's: centred, and no wider than reads well */
 .form-page { width: 100%; max-width: 1440px; margin-inline: auto; }
 
+/* Whatever can be clicked shows it, unless disabled: links do already, and a class may still pick another cursor */
+button, summary, [role="button"], [role="link"], [role="menuitem"], [role="option"] { cursor: pointer; }
+button:disabled { cursor: default; }
+
 /* Form fields */
 .form-field { display: flex; flex-direction: column; gap: 6px; }
 .form-field input[type="text"], .form-field input[type="date"] { background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 12px; border-radius: var(--radius-sm); outline: none; max-width: 360px; transition: border-color 0.15s, box-shadow 0.15s; }

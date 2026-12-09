@@ -59,7 +59,7 @@ public final class StructuralRule implements TermRule
     public void apply(RunContext context)
     {
         ModelState state = context.state(ModelState.class);
-        context.pending = new ArrayList<>(context.pending.stream().filter(term -> {
+        context.roots = new ArrayList<>(context.roots.stream().filter(term -> {
             Optional<String> base = Facts.term(term, "base-model");
             if (base.isEmpty() || Facts.text(term, "base-model-relation").filter(this.relation.key()::equals).isEmpty())
                 return true;

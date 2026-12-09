@@ -46,8 +46,7 @@ class RulePipelineTest
     void union_asksTheGuardsInOrder_theFirstRefusingKeepsTheGroupsApart()
     {
         RunContext context = context("hf:Qwen/Qwen3-32B", "modelsdev:alibaba/qwen3-32b", "openrouter:qwen/qwen3-32b");
-        context.roots = new ArrayList<>(context.entries);
-        context.entries.forEach(term -> context.members.put(term.term(), new ArrayList<>(List.of(term))));
+        context.group();
         context.register(Map.of(Stage.GROUP, List.of(rule("G", ignored -> {}))));
         context.guards.add((a, b, label) -> a.stream().anyMatch(term -> term.vocabulary().equals("openrouter")) || b.stream().anyMatch(term -> term.vocabulary().equals("openrouter")) ? Verdict.REFUSE : Verdict.ALLOW);
 

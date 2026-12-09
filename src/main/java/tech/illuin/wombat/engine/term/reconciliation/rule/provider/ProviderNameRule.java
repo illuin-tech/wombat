@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.provider;
 
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
-import tech.illuin.wombat.engine.term.reconciliation.RunContext.Reason;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 
@@ -27,22 +26,17 @@ public final class ProviderNameRule implements TermRule
     @Override
     public void apply(RunContext context)
     {
-        Map<String, String> byName = new HashMap<>();
+        Map<String, Candidate> byName = new HashMap<>();
         for (Candidate term : context.roots)
         {
             if (term.name() == null)
                 continue;
             String name = term.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-            String other = byName.get(name);
-            if (other == null || context.groups.find(other).equals(context.groups.find(term.term())))
-            {
-                byName.put(name, term.term());
-                continue;
-            }
-            context.groups.union(other, term.term());
-            String why = "same name as " + other;
-            context.reasons.put(term.term(), new Reason(INFO.id(), why));
-            context.hit(INFO.id(), term.term(), why);
+            Candidate other = byName.get(name);
+            if (other == null || context.groups.find(other.term()).equals(context.groups.find(term.term())))
+                byName.put(name, term);
+            else
+                context.union(other, term, INFO.id(), "same name: " + term.name());
         }
     }
 }

@@ -5,12 +5,11 @@ import type { Reconciliation } from '@/domain/termReconciliation'
 import {
   fetchCoverage,
   fetchCoveredTerms,
+  fetchFlagCategories,
   fetchFlags,
   fetchReconciliation,
   fetchReconciliationHistory,
   fetchRuleTerms,
-  fetchUnlinkedReasons,
-  fetchUnlinkedTerms,
 } from '@/services/api/termReconciliation'
 import ReconciliationPage from './ReconciliationPage.vue'
 
@@ -18,14 +17,13 @@ vi.mock('@/services/api/termReconciliation', () => ({
   fetchReconciliation: vi.fn(),
   fetchCoverage: vi.fn(),
   fetchCoveredTerms: vi.fn(),
+  fetchFlagCategories: vi.fn(),
   fetchFlags: vi.fn(),
   fetchRuleTerms: vi.fn(),
-  fetchUnlinkedReasons: vi.fn(),
-  fetchUnlinkedTerms: vi.fn(),
   fetchReconciliationHistory: vi.fn(),
 }))
 
-const kpis = { format: 'model-id', terms: 3, anchors: 1, variantAnchors: 0, unlinked: 1, flags: 1, listed: 3, matched: 2, coverage: [] }
+const kpis = { format: 'model-id', terms: 3, anchors: 1, variantAnchors: 0, unlinked: 1, warnings: 1, listed: 3, matched: 2, coverage: [] }
 const run = { startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 2, moved: 0, kept: 0, retired: 0, kpis: [kpis] }
 /* One anchor of two vocabularies, a term listed by one only */
 const reconciliation: Reconciliation = {
@@ -58,13 +56,14 @@ async function render(): Promise<void> {
 
 beforeEach(() => {
   vi.mocked(fetchReconciliation).mockResolvedValue(reconciliation)
-  vi.mocked(fetchFlags).mockResolvedValue({ total: 25, flags: [{ rule: 'C3', category: 'Names disagree', severity: 'WARN', note: 'few words shared', terms: [], anchors: ['qwen3-32b'] }] })
+  vi.mocked(fetchFlagCategories).mockResolvedValue([{ category: 'Names disagree', severity: 'WARN', count: 25 }, { category: 'Too few vocabularies', severity: 'INFO', count: 1 }])
+  vi.mocked(fetchFlags).mockImplementation(async (_format, category) => category === 'Names disagree'
+    ? { total: 25, flags: [{ rule: 'C3', category, severity: 'WARN', note: 'few words shared', terms: [], anchors: ['qwen3-32b'] }] }
+    : { total: 1, flags: [{ rule: 'A1', category, severity: 'INFO', note: 'listed by hf only', terms: ['hf:Qwen/Qwen3-8B'], anchors: [] }] })
   vi.mocked(fetchCoverage).mockResolvedValue([{ vocabulary: 'hf', terms: 2, same: 1, snapshot: 0, variant: 0, unlinked: 1 }])
-  vi.mocked(fetchUnlinkedReasons).mockResolvedValue([{ reason: 'single-vocabulary group', count: 1 }])
   vi.mocked(fetchReconciliationHistory).mockResolvedValue({ total: 1, runs: [run] })
   vi.mocked(fetchRuleTerms).mockResolvedValue({ rule: reconciliation.pipelines[0].stages[2].rules[0], total: 2, targets: [{ target: 'hf:Qwen/Qwen3-32B', why: '' }, { target: 'modelsdev:alibaba/qwen3-32b', why: '' }] })
   vi.mocked(fetchCoveredTerms).mockResolvedValue({ total: 1, terms: [{ term: 'hf:Qwen/Qwen3-8B', name: null, head: null, relation: null, placedBy: [] }] })
-  vi.mocked(fetchUnlinkedTerms).mockResolvedValue({ reason: 'single-vocabulary group', total: 1, terms: [{ term: 'hf:Qwen/Qwen3-8B', group: [], rule: null, why: null }] })
 })
 
 afterEach(() => {
@@ -74,15 +73,17 @@ afterEach(() => {
 })
 
 describe('ReconciliationPage', () => {
-  it('pages the flags, 15 at a time', async () => {
+  it('pages the flags of a category, 15 at a time', async () => {
     await render()
 
-    expect(fetchFlags).toHaveBeenCalledWith('model-id', 0, 15)
-    expect(wrapper.text()).toContain('Names disagree')
+    expect(fetchFlagCategories).toHaveBeenCalledWith('model-id')
+    await wrapper.findAll('.reconciliation-reason').find(chip => chip.text().includes('Names disagree'))!.trigger('click')
+    await flushPromises()
+    expect(fetchFlags).toHaveBeenCalledWith('model-id', 'Names disagree', 0, 15)
     const next = wrapper.findAll('.encyclopaedia-pager button').find(button => button.text() === 'Next')!
     await next.trigger('click')
     await flushPromises()
-    expect(fetchFlags).toHaveBeenLastCalledWith('model-id', 15, 15)
+    expect(fetchFlags).toHaveBeenLastCalledWith('model-id', 'Names disagree', 15, 15)
   })
 
   it('shows the latest run\'s figures and its rules by stage, left to right, each explained in a tooltip', async () => {
@@ -122,16 +123,15 @@ describe('ReconciliationPage', () => {
     expect(wrapper.find('.reconciliation-list').text()).toContain('hf:Qwen/Qwen3-8B')
   })
 
-  it('lists the unlinked terms of a reason, in plain words, a page at a time', async () => {
+  it('lists the terms a rule left unlinked among the flags, with the rule that did', async () => {
     await render()
 
-    const reason = wrapper.find('.reconciliation-reason')
-    expect(reason.text()).toContain('Found in one vocabulary only')
-    await reason.trigger('click')
+    await wrapper.findAll('.reconciliation-reason').find(chip => chip.text().includes('Too few vocabularies'))!.trigger('click')
     await flushPromises()
 
-    expect(fetchUnlinkedTerms).toHaveBeenCalledWith('model-id', 'single-vocabulary group', 0, 15)
-    expect(wrapper.findAll('.reconciliation-list em').map(none => none.text())).toEqual(['None', 'None'])
+    expect(fetchFlags).toHaveBeenCalledWith('model-id', 'Too few vocabularies', 0, 15)
+    expect(wrapper.find('.reconciliation-list').text()).toContain('A1')
+    expect(wrapper.find('.reconciliation-list').text()).toContain('hf:Qwen/Qwen3-8B')
     expect(wrapper.find('.reconciliation-list .encyclopaedia-pager').text()).toContain('1–1 of 1')
   })
 

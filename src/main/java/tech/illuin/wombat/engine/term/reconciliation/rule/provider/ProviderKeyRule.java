@@ -2,13 +2,11 @@ package tech.illuin.wombat.engine.term.reconciliation.rule.provider;
 
 import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
-import tech.illuin.wombat.engine.term.reconciliation.RunContext.Reason;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.ProviderKeys;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,22 +39,13 @@ public final class ProviderKeyRule implements TermRule
     @Override
     public void apply(RunContext context)
     {
-        Map<String, String> first = new HashMap<>();
+        Map<String, Candidate> first = new HashMap<>();
         for (Candidate term : context.roots)
         {
             String key = this.keys.compared(term.key());
-            context.groups.find(term.term());
-            String other = first.putIfAbsent(key, term.term());
-            if (other == null)
-                continue;
-            context.groups.union(other, term.term());
-            for (String joined : List.of(other, term.term()))
-            {
-                if (context.reasons.containsKey(joined))
-                    continue;
-                context.reasons.put(joined, new Reason(INFO.id(), key));
-                context.hit(INFO.id(), joined, key);
-            }
+            Candidate other = first.putIfAbsent(key, term);
+            if (other != null)
+                context.union(other, term, INFO.id(), key);
         }
     }
 }

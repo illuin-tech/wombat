@@ -1,11 +1,11 @@
 package tech.illuin.wombat.engine.term.reconciliation.rule.provider;
 
-import tech.illuin.wombat.engine.term.reconciliation.Candidate;
 import tech.illuin.wombat.engine.term.reconciliation.RuleInfo;
 import tech.illuin.wombat.engine.term.reconciliation.RunContext;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.tools.ProviderKeys;
 
+import java.util.ArrayList;
 import java.util.Map;
 
 /**
@@ -58,17 +58,13 @@ public final class HostingProductsRule implements TermRule
     public void apply(RunContext context)
     {
         ProviderState providers = context.state(ProviderState.class);
-        for (Candidate term : context.pending)
-        {
+        context.roots = new ArrayList<>(context.roots.stream().filter(term -> {
             String provider = this.products.get(ProviderKeys.normalised(term.key()));
             if (provider == null)
-            {
-                context.roots.add(term);
-                continue;
-            }
+                return true;
             providers.products.add(Map.entry(term, provider));
             context.hit(INFO.id(), term.term(), "product of " + provider);
-        }
-        context.pending = context.roots;
+            return false;
+        }).toList());
     }
 }

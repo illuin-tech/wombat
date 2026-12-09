@@ -53,7 +53,10 @@ public final class ModelAnchorsRule implements TermRule
                 continue;
             }
             if (RunContext.vocabularies(group) < this.minVocabularies)
+            {
+                context.unlinkGroup(INFO.id(), group);
                 continue;
+            }
             Anchor anchor = new Anchor(RunContext.mostCommon(group.stream().map(term -> state.key(term).shown()).toList()), context.name(group), null);
             context.hit(INFO.id(), anchor, group.size() + " terms");
             context.groupOf.put(anchor, group);

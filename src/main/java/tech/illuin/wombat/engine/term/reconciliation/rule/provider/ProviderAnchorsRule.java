@@ -50,7 +50,10 @@ public final class ProviderAnchorsRule implements TermRule
         for (List<Candidate> group : context.rootGroups())
         {
             if (RunContext.vocabularies(group) < this.minVocabularies)
+            {
+                context.unlinkGroup(INFO.id(), group);
                 continue;
+            }
             Anchor anchor = new Anchor(RunContext.mostCommon(group.stream().map(term -> this.keys.of(term.key())).toList()), context.name(group), null);
             context.hit(INFO.id(), anchor.key, group.size() + " terms");
             for (Candidate term : group)

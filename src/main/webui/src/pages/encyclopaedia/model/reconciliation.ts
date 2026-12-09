@@ -37,13 +37,3 @@ export function durationText(ms: number | null): string {
   if (ms === null) return 'Running'
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
 }
-
-/** What an unlinked reason means, in plain words. */
-export function unlinkedReasonText(reason: string): string {
-  return UNLINKED_REASONS[reason] ?? reason
-}
-
-const UNLINKED_REASONS: Record<string, string> = {
-  'single-vocabulary group': 'Found in one vocabulary only',
-  excluded: 'Routers and moving aliases, never matched',
-}

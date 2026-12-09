@@ -11,14 +11,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * A2: anchors whose keys normalise alike, groups a veto kept apart, are keyed with their author
- * ({@code qwen/qwen3-8b}), and a number when that is not enough.
+ * A2: wombat terms whose keys normalise alike once every rule has keyed them, groups a veto kept apart, are keyed with
+ * their author ({@code qwen/qwen3-8b}), and a number when that is not enough. It runs once the link rules are done,
+ * since some key an anchor again (L2) or mint one (L5, L6), and an anchor's links give its author.
  */
 public final class KeyClashRule implements TermRule
 {
-    private static final RuleInfo INFO = new RuleInfo("A2", "Key clash", "Anchors whose keys normalise alike (split by a veto) are keyed with their author.");
+    private static final RuleInfo INFO = new RuleInfo("A2", "Key clash",
+        "Wombat terms whose keys normalise alike once every rule has keyed them (groups split by a veto) are keyed with their author.");
 
     @Override
     public RuleInfo info()
@@ -29,7 +32,10 @@ public final class KeyClashRule implements TermRule
     @Override
     public void apply(RunContext context)
     {
-        for (var clash : context.anchors.stream().collect(Collectors.groupingBy(anchor -> anchor.key.replace('.', '-'), LinkedHashMap::new, Collectors.toList())).entrySet())
+        for (var clash : context.anchors.stream()
+            .flatMap(top -> Stream.concat(Stream.of(top), top.children.stream()))
+            .collect(Collectors.groupingBy(anchor -> anchor.key.replace('.', '-'), LinkedHashMap::new, Collectors.toList()))
+            .entrySet())
         {
             List<Anchor> anchors = clash.getValue();
             if (anchors.size() < 2)
@@ -56,6 +62,6 @@ public final class KeyClashRule implements TermRule
             .filter(parts -> parts.length > 1 && parts[1].contains("/"))
             .map(parts -> parts[1].split("/")[0].toLowerCase(Locale.ROOT))
             .findFirst()
-            .orElse(terms.getFirst().split(":")[0]);
+            .orElseGet(() -> terms.getFirst().split(":")[0]);
     }
 }

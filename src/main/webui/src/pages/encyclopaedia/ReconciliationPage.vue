@@ -6,12 +6,11 @@ import { errorText } from '@/services/api/client'
 import {
   fetchCoverage,
   fetchCoveredTerms,
+  fetchFlagCategories,
   fetchFlags,
   fetchReconciliation,
   fetchReconciliationHistory,
   fetchRuleTerms,
-  fetchUnlinkedReasons,
-  fetchUnlinkedTerms,
 } from '@/services/api/termReconciliation'
 import { asUserDate } from '@/services/format/formatters'
 import { useAsync } from '@/services/tools/useAsync'
@@ -27,28 +26,25 @@ import {
   durationText,
   settingsText,
   shareText,
-  unlinkedReasonText,
 } from '@/pages/encyclopaedia/model/reconciliation'
 
 const reconciliation = useAsync(fetchReconciliation)
 const coverage = useAsync(fetchCoverage)
 const covered = useAsync(fetchCoveredTerms)
 const ruleTerms = useAsync(fetchRuleTerms)
-const reasons = useAsync(fetchUnlinkedReasons)
-const unlinked = useAsync(fetchUnlinkedTerms)
+const categories = useAsync(fetchFlagCategories)
 const history = useAsync(fetchReconciliationHistory)
 const flags = useAsync(fetchFlags)
 /* every list of the report, a page at a time */
 const PAGE = 15
 const flagsOffset = ref(0)
-const unlinkedOffset = ref(0)
 const ruleOffset = ref(0)
 const coveredOffset = ref(0)
 
 const format = ref('model-id')
 const openedRule = ref<string | null>(null)
 const openedCoverage = ref<{ vocabulary: string; category: CoverageCategory } | null>(null)
-const openedReason = ref<string | null>(null)
+const openedCategory = ref<string | null>(null)
 
 const run = computed(() => reconciliation.data.value?.run ?? null)
 const formats = computed(() => (reconciliation.data.value?.pipelines ?? []).map(pipeline => pipeline.format))
@@ -60,13 +56,10 @@ const noRun = computed(() => reconciliation.error.value !== null && !reconciliat
 watch(format, (value) => {
   openedRule.value = null
   openedCoverage.value = null
-  openedReason.value = null
+  openedCategory.value = null
   void coverage.run(value)
-  void reasons.run(value)
-  flagsOffset.value = 0
+  void categories.run(value)
 })
-
-watch([format, flagsOffset], ([value, offset]) => void flags.run(value, offset, PAGE), { immediate: true })
 
 const TIP_WIDTH = 460
 const hovered = shallowRef<{ rule: ReconciliationRule; left: number; top: number } | null>(null)
@@ -99,15 +92,15 @@ function pageRule(offset: number): void {
   if (openedRule.value) void ruleTerms.run(format.value, openedRule.value, offset, PAGE)
 }
 
-function pageUnlinked(offset: number): void {
-  unlinkedOffset.value = offset
-  if (openedReason.value) void unlinked.run(format.value, openedReason.value, offset, PAGE)
+function pageFlags(offset: number): void {
+  flagsOffset.value = offset
+  if (openedCategory.value) void flags.run(format.value, openedCategory.value, offset, PAGE)
 }
 
-function openReason(reason: string): void {
-  openedReason.value = openedReason.value === reason ? null : reason
-  unlinkedOffset.value = 0
-  if (openedReason.value) void unlinked.run(format.value, reason, 0, PAGE)
+function openCategory(category: string): void {
+  openedCategory.value = openedCategory.value === category ? null : category
+  flagsOffset.value = 0
+  if (openedCategory.value) void flags.run(format.value, category, 0, PAGE)
 }
 
 function categoryLabel(category: CoverageCategory): string {
@@ -122,7 +115,7 @@ function targetLocation(target: string) {
 onMounted(() => {
   void reconciliation.run()
   void coverage.run(format.value)
-  void reasons.run(format.value)
+  void categories.run(format.value)
   void history.run(0, 20)
 })
 </script>
@@ -157,7 +150,7 @@ onMounted(() => {
           <div class="reconciliation-figure"><span class="filter-label">Terms read</span><span>{{ kpis.terms.toLocaleString('en-US') }}</span></div>
           <div class="reconciliation-figure"><span class="filter-label">Wombat terms</span><span>{{ kpis.anchors.toLocaleString('en-US') }}</span><span class="page-desc">and {{ kpis.variantAnchors.toLocaleString('en-US') }} variant ones</span></div>
           <div class="reconciliation-figure"><span class="filter-label">Unlinked</span><span>{{ kpis.unlinked.toLocaleString('en-US') }}</span></div>
-          <div class="reconciliation-figure"><span class="filter-label">Flags</span><span>{{ kpis.flags.toLocaleString('en-US') }}</span></div>
+          <div class="reconciliation-figure"><span class="filter-label">Warnings</span><span>{{ kpis.warnings.toLocaleString('en-US') }}</span></div>
         </template>
       </div>
       <div v-if="run.error" class="form-error" role="alert">The latest run failed: {{ run.error }}</div>
@@ -268,60 +261,43 @@ onMounted(() => {
       </div>
     </DataTable>
 
-    <DataTable v-if="(flags.data.value?.total ?? 0) > 0" title="Flags">
-      <table class="record-table">
-        <thead><tr><th>Rule</th><th>What</th><th>About</th></tr></thead>
-        <tbody>
-          <tr v-for="(flag, index) in flags.data.value?.flags ?? []" :key="flagsOffset + index">
-            <td><code class="tech-name">{{ flag.rule }}</code></td>
-            <td><span :class="flag.severity === 'WARN' ? 'form-error' : ''">{{ flag.category }}</span><div class="page-desc">{{ flag.note }}</div></td>
-            <td>
-              <RouterLink v-for="anchor in flag.anchors" :key="anchor" class="reconciliation-chip" :to="termLocation(format, `wombat:${anchor}`)"><code class="tech-name">wombat:{{ anchor }}</code></RouterLink>
-              <RouterLink v-for="term in flag.terms" :key="term" class="reconciliation-chip" :to="termLocation(format, term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(term) }">{{ term }}</code></RouterLink>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <ListPager :offset="flagsOffset" :shown="flags.data.value?.flags.length ?? 0" :total="flags.data.value?.total ?? 0" :size="PAGE" @page="offset => flagsOffset = offset" />
-    </DataTable>
-
-    <DataTable v-if="(reasons.data.value ?? []).length > 0" title="Unlinked terms">
-      <p class="page-desc reconciliation-intro">Terms that do not match a wombat term, grouped by reason. Pick a reason to see its terms.</p>
+    <DataTable v-if="(categories.data.value ?? []).length > 0" title="Flags">
+      <p class="page-desc reconciliation-intro">What the rules found worth a look, by category, the terms they left unlinked among them. Pick a category to see its flags.</p>
       <div class="reconciliation-reasons">
         <button
-          v-for="row in reasons.data.value ?? []"
-          :key="row.reason"
-          :class="['reconciliation-reason', { selected: openedReason === row.reason }]"
+          v-for="row in categories.data.value ?? []"
+          :key="row.category"
+          :class="['reconciliation-reason', { selected: openedCategory === row.category }]"
           type="button"
-          :aria-pressed="openedReason === row.reason"
-          @click="openReason(row.reason)"
+          :aria-pressed="openedCategory === row.category"
+          @click="openCategory(row.category)"
         >
-          <span>{{ unlinkedReasonText(row.reason) }}</span>
+          <span :class="{ 'form-error': row.severity === 'WARN' }">{{ row.category }}</span>
           <span class="vocabulary-count-value">{{ row.count.toLocaleString('en-US') }}</span>
         </button>
       </div>
-      <div v-if="openedReason" class="reconciliation-list">
-        <div v-if="unlinked.error.value" class="form-error" role="alert">{{ errorText(unlinked.error.value) }}</div>
+      <div v-if="openedCategory" class="reconciliation-list">
+        <div v-if="flags.error.value" class="form-error" role="alert">{{ errorText(flags.error.value) }}</div>
         <table class="record-table">
-          <thead><tr><th>Term</th><th>Similar terms</th><th>Rule</th></tr></thead>
+          <thead><tr><th>Rule</th><th>What</th><th>About</th></tr></thead>
           <tbody>
-            <tr v-for="row in unlinked.data.value?.terms ?? []" :key="row.term">
-              <td><RouterLink :to="termLocation(format, row.term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(row.term) }">{{ row.term }}</code></RouterLink></td>
+            <tr v-for="(flag, index) in flags.data.value?.flags ?? []" :key="flagsOffset + index">
+              <td><code class="tech-name">{{ flag.rule }}</code></td>
+              <td><span :class="flag.severity === 'WARN' ? 'form-error' : ''">{{ flag.note }}</span></td>
               <td>
-                <RouterLink v-for="other in row.group" :key="other" class="reconciliation-chip" :to="termLocation(format, other)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(other) }">{{ other }}</code></RouterLink>
-                <em v-if="row.group.length === 0" class="page-desc">None</em>
+                <RouterLink v-for="anchor in flag.anchors" :key="anchor" class="reconciliation-chip" :to="termLocation(format, `wombat:${anchor}`)"><code class="tech-name">wombat:{{ anchor }}</code></RouterLink>
+                <RouterLink v-for="term in flag.terms" :key="term" class="reconciliation-chip" :to="termLocation(format, term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(term) }">{{ term }}</code></RouterLink>
               </td>
-              <td><RuleReasons v-if="row.rule" :placed-by="[{ rule: row.rule, why: row.why ?? '' }]" /><em v-else class="page-desc">None</em></td>
             </tr>
           </tbody>
         </table>
-        <ListPager :offset="unlinkedOffset" :shown="unlinked.data.value?.terms.length ?? 0" :total="unlinked.data.value?.total ?? 0" :size="PAGE" @page="pageUnlinked" />
+        <ListPager :offset="flagsOffset" :shown="flags.data.value?.flags.length ?? 0" :total="flags.data.value?.total ?? 0" :size="PAGE" @page="pageFlags" />
       </div>
     </DataTable>
 
     <DataTable v-if="(history.data.value?.runs ?? []).length > 0" title="Runs">
       <table class="record-table">
-        <thead><tr><th>Started</th><th>Took</th><th>Links</th><th>Wombat terms</th><th>Unlinked</th><th>Flags</th></tr></thead>
+        <thead><tr><th>Started</th><th>Took</th><th>Links</th><th>Wombat terms</th><th>Unlinked</th><th>Warnings</th></tr></thead>
         <tbody>
           <tr v-for="row in history.data.value?.runs ?? []" :key="row.startedAt">
             <td>{{ asUserDate(row.startedAt) }}</td>
@@ -332,7 +308,7 @@ onMounted(() => {
             </td>
             <td>{{ row.kpis.find(found => found.format === format)?.anchors.toLocaleString('en-US') ?? '' }}</td>
             <td>{{ row.kpis.find(found => found.format === format)?.unlinked.toLocaleString('en-US') ?? '' }}</td>
-            <td>{{ row.kpis.find(found => found.format === format)?.flags.toLocaleString('en-US') ?? '' }}</td>
+            <td>{{ row.kpis.find(found => found.format === format)?.warnings.toLocaleString('en-US') ?? '' }}</td>
           </tr>
         </tbody>
       </table>

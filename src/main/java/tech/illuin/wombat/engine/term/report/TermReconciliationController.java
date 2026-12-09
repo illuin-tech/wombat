@@ -27,7 +27,6 @@ import tech.illuin.wombat.engine.term.TermFormat;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository.CoveragePage;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage.Category;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
-import tech.illuin.wombat.engine.term.report.UnlinkedResponse.Reason;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.Permission;
 
@@ -84,6 +83,23 @@ public class TermReconciliationController
     }
 
     @GET
+    @Path("flags/categories")
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = FlagsResponse.Category.class)
+    })))
+    @APIResponse(responseCode = "400", description = "The format is not one")
+    @APIResponse(responseCode = "404", description = "No reconciliation has run yet")
+    public Response<List<FlagsResponse.Category>> flagCategories(@QueryParam("format") @NotBlank String format)
+    {
+        return Response.success(this.report.flagCategories(termFormat(format)).orElseThrow(() -> new NotFoundException(NO_RUN)));
+    }
+
+    /**
+     * @param category the category of the flags, all of them when none
+     */
+    @GET
     @Path("flags")
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -94,10 +110,11 @@ public class TermReconciliationController
     @APIResponse(responseCode = "404", description = "No reconciliation has run yet")
     public Response<FlagsResponse> flags(
         @QueryParam("format") @NotBlank String format,
+        @QueryParam("category") String category,
         @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
         @QueryParam("limit") @DefaultValue("50") @Min(1) @Max(200) int limit
     ) {
-        return Response.success(this.report.flags(termFormat(format), offset, limit).orElseThrow(() -> new NotFoundException(NO_RUN)));
+        return Response.success(this.report.flags(termFormat(format), category, offset, limit).orElseThrow(() -> new NotFoundException(NO_RUN)));
     }
 
     @GET
@@ -132,38 +149,6 @@ public class TermReconciliationController
         @QueryParam("limit") @DefaultValue("50") @Min(1) @Max(200) int limit
     ) {
         return Response.success(this.report.covered(termFormat(format), vocabulary(vocabulary), category(category), offset, limit));
-    }
-
-    @GET
-    @Path("unlinked")
-    @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
-        @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = Reason.class)
-    })))
-    @APIResponse(responseCode = "400", description = "The format is not one")
-    @APIResponse(responseCode = "404", description = "No reconciliation has run yet")
-    public Response<List<Reason>> unlinked(@QueryParam("format") @NotBlank String format)
-    {
-        return Response.success(this.report.unlinked(termFormat(format)).orElseThrow(() -> new NotFoundException(NO_RUN)));
-    }
-
-    @GET
-    @Path("unlinked/terms")
-    @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
-        @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", implementation = UnlinkedResponse.class)
-    })))
-    @APIResponse(responseCode = "400", description = "The format is not one, the reason is blank, or the offset or limit is out of bounds")
-    @APIResponse(responseCode = "404", description = "No reconciliation has run yet")
-    public Response<UnlinkedResponse> unlinkedTerms(
-        @QueryParam("format") @NotBlank String format,
-        @QueryParam("reason") @NotBlank String reason,
-        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
-        @QueryParam("limit") @DefaultValue("50") @Min(1) @Max(200) int limit
-    ) {
-        return Response.success(this.report.unlinked(termFormat(format), reason, offset, limit).orElseThrow(() -> new NotFoundException(NO_RUN)));
     }
 
     /**

@@ -7,6 +7,7 @@ import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelState.Structural;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -36,7 +37,7 @@ public final class StructuralVariantsRule implements TermRule
             if (placement.isPresent())
                 placement.get().anchor().members.add(context.link(INFO.id(), variant.term().term(), Kind.VARIANT, "base-model " + variant.base(), variant.relation()));
             else
-                context.unlink("variant of an unheaded model", INFO.id(), variant.term().term(), "base-model " + variant.base() + " matches no wombat term");
+                context.unlink(INFO.id(), RunContext.UNLINKED_VARIANT, "base-model " + variant.base() + " matches no wombat term", List.of(variant.term().term()));
         }
     }
 }

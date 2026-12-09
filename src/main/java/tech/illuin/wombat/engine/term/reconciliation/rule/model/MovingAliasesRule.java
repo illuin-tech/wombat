@@ -24,7 +24,7 @@ public final class MovingAliasesRule implements TermRule
     public void apply(RunContext context)
     {
         ModelState state = context.state(ModelState.class);
-        context.pending = new ArrayList<>(context.pending.stream().filter(term -> {
+        context.roots = new ArrayList<>(context.roots.stream().filter(term -> {
             if (!state.key(term).moving())
                 return true;
             state.movers.add(term);

@@ -12,12 +12,12 @@ import tech.illuin.wombat.engine.term.persistence.TermReconciliationEntity;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.engine.term.reconciliation.result.Anchor;
+import tech.illuin.wombat.engine.term.reconciliation.result.Flag.Severity;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag;
 import tech.illuin.wombat.engine.term.reconciliation.result.FormatResult;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link;
 import tech.illuin.wombat.engine.term.reconciliation.result.PlacedBy;
 import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
-import tech.illuin.wombat.engine.term.reconciliation.result.Unlinked;
 import tech.illuin.wombat.engine.term.reconciliation.run.FormatKpis;
 import tech.illuin.wombat.engine.term.reconciliation.run.RunDetails;
 import tech.illuin.wombat.engine.term.reconciliation.tools.AnchorMetadata;
@@ -93,7 +93,6 @@ public class TermReconciliation
             Applied applied = Applied.NONE;
             Map<String, List<RuleTrace>> rules = new LinkedHashMap<>();
             Map<String, List<Flag>> flags = new LinkedHashMap<>();
-            Map<String, Map<String, List<Unlinked>>> unlinked = new LinkedHashMap<>();
             List<FormatKpis> kpis = new ArrayList<>();
             for (TermFormat format : this.reconciler.pipelines().formats().stream().sorted().toList())
             {
@@ -102,10 +101,9 @@ public class TermReconciliation
                 applied = applied.plus(this.write(format, inputs, result));
                 rules.put(format.format(), result.traces());
                 flags.put(format.format(), result.flags());
-                unlinked.put(format.format(), result.unlinked());
                 kpis.add(this.kpis(format, inputs, result));
             }
-            details = new RunDetails(rules, flags, unlinked, kpis);
+            details = new RunDetails(rules, flags, kpis);
             run.added = applied.added();
             run.moved = applied.moved();
             run.kept = applied.kept();
@@ -133,8 +131,7 @@ public class TermReconciliation
             inputs.size(),
             result.anchors().size(),
             result.anchors().stream().mapToLong(anchor -> anchor.children.size()).sum(),
-            result.unlinked().values().stream().mapToLong(List::size).sum(),
-            result.flags().size(),
+            result.flags().stream().filter(flag -> flag.severity() == Severity.WARN).count(),
             this.runs.coverage(format)
         );
     }

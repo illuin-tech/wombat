@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,14 +58,51 @@ class TermReconcilerTest
     }
 
     @Test
-    void reconcile_tracesEveryRule_inOrder_andListsWhatStaysUnlinked() throws IOException
+    void reconcile_tracesEveryRule_inOrder_andFlagsWhatStaysUnlinked() throws IOException
     {
         FormatResult result = TermReconciler.standard().reconcile(TermFormat.MODEL_ID, fixture(TermFormat.MODEL_ID));
 
         assertEquals(ReconciliationPipelines.standard().of(TermFormat.MODEL_ID).orElseThrow().rules().stream().map(rule -> rule.info().id()).toList(), result.traces().stream().map(trace -> trace.info().id()).toList());
         assertTrue(result.traces().stream().filter(trace -> trace.info().id().equals("R2b")).findFirst().orElseThrow().targets().containsKey("ecologits:gpt-35-turbo"));
-        assertTrue(result.unlinked().get("single-vocabulary group").stream().anyMatch(unlinked -> unlinked.term().equals("hf:google/gemma-4-31B")));
+        assertTrue(result.flags().stream().anyMatch(flag -> flag.rule().equals("A1") && flag.category().equals(RunContext.TOO_FEW_VOCABULARIES) && flag.terms().contains("hf:google/gemma-4-31B")));
         assertTrue(result.flags().stream().anyMatch(flag -> flag.rule().equals("V2") && flag.terms().equals(List.of("hf:google/gemma-4-31B", "hf:google/gemma-4-31B-it"))));
+    }
+
+    /* nothing gathers the terms no rule placed: the rule leaving one out says so */
+    @Test
+    void reconcile_flagsEveryTermItLeavesUnlinked() throws IOException
+    {
+        Set<String> leftOut = Set.of("Router or moving entry", RunContext.UNLINKED_VARIANT, RunContext.TOO_FEW_VOCABULARIES);
+        for (TermFormat format : List.of(TermFormat.MODEL_ID, TermFormat.MODEL_PROVIDER_ID))
+        {
+            List<TermEntry> entries = fixture(format);
+            FormatResult result = TermReconciler.standard().reconcile(format, entries);
+            Set<String> linked = result.anchors().stream().flatMap(Anchor::allLinks).map(Link::term).collect(Collectors.toSet());
+            Set<String> flagged = result.flags().stream()
+                .filter(flag -> leftOut.contains(flag.category()) || flag.note().endsWith("left unlinked"))
+                .flatMap(flag -> flag.terms().stream())
+                .collect(Collectors.toSet());
+
+            assertEquals(List.of(), entries.stream().map(entry -> entry.term().value()).filter(term -> !linked.contains(term) && !flagged.contains(term)).toList());
+            assertEquals(List.of(), flagged.stream().filter(linked::contains).toList());
+        }
+    }
+
+    @Test
+    void reconcile_keysWithTheirAuthor_twoGroupsAVetoKeptApart()
+    {
+        FormatResult result = TermReconciler.standard().reconcile(TermFormat.MODEL_ID, split("foo"));
+
+        assertEquals(List.of("lab/foo", "mistral/foo"), result.anchors().stream().map(anchor -> anchor.key).toList());
+        assertTrue(result.flags().stream().anyMatch(flag -> flag.rule().equals("A2")));
+    }
+
+    @Test
+    void reconcile_keysWithTheirAuthor_twoSnapshotsAVetoKeptApart()
+    {
+        FormatResult result = TermReconciler.standard().reconcile(TermFormat.MODEL_ID, split("foo-2512"));
+
+        assertEquals(List.of("lab/foo-2512", "mistral/foo-2512"), result.anchors().stream().map(anchor -> anchor.key).toList());
     }
 
     @Test
@@ -95,6 +134,22 @@ class TermReconcilerTest
         String kind = link.same() ? "same" : "variant";
         String shown = link.relation() != null ? link.relation().key() : relation == null ? "" : relation.key();
         return String.join("\t", link.term(), anchor, kind, shown, link.rule());
+    }
+
+    /* one model name, open in two vocabularies and closed in two others: the open-weights veto keeps two groups apart */
+    private static List<TermEntry> split(String name)
+    {
+        return List.of(
+            model("ecologits:" + name, true),
+            model("hf:lab/" + name, true),
+            model("modelsdev:mistral/" + name, false),
+            model("openmodels:" + name, false)
+        );
+    }
+
+    private static TermEntry model(String term, boolean openWeights)
+    {
+        return new TermEntry(TermFormat.MODEL_ID.read(term), null, Map.of("open-weights", MetadataValue.flag(openWeights)));
     }
 
     private static List<TermEntry> fixture(TermFormat format) throws IOException

@@ -127,6 +127,8 @@ public final class MovingAliasLinkRule implements TermRule
         else if (fit.size() > 1)
             context.flag(INFO.id(), "Moving alias, ambiguous", Severity.INFO,
                 fit.stream().map(anchor -> anchor.key).collect(Collectors.joining(", ")) + " share its name: left unlinked", terms, List.of());
+        else
+            context.unlinkGroup(INFO.id(), aliases);
     }
 
     /* an alias names today's snapshot: the same terms of the latest snapshot anchor, else the anchor's own */

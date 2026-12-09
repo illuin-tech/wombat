@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The rules of one term format, run stage after stage over one context, each stage's in order: a composite of
- * {@link TermRule}s, with the states they share beyond what every format's rules do, e.g. how model keys read.
+ * The rules of one term format, run stage after stage over one context, each stage's in order, with the states they
+ * share beyond what every format's rules do, e.g. how model keys read.
  */
 public final class RulePipeline
 {
@@ -46,13 +46,18 @@ public final class RulePipeline
     }
 
     /**
-     * Runs each rule in turn over {@code context}, which keeps what each applied to.
+     * Runs each rule in turn over {@code context}, which keeps what each applied to; once the sort rules are done, the
+     * terms they left are the roots, a group each.
      */
     public void apply(RunContext context)
     {
         this.states.forEach(state -> context.attach(state.create(context.entries)));
         context.register(this.stages);
-        for (TermRule rule : this.rules)
-            rule.apply(context);
+        this.stages.getOrDefault(Stage.SORT, List.of()).forEach(rule -> rule.apply(context));
+        context.group();
+        this.stages.forEach((stage, rules) -> {
+            if (stage != Stage.SORT)
+                rules.forEach(rule -> rule.apply(context));
+        });
     }
 }

@@ -44,10 +44,6 @@ public class TermReconciliationEntity
     @Column
     public String flags;
 
-    /** The terms left unlinked, by format and reason, as JSON: the latest run's only */
-    @Column
-    public String unlinked;
-
     /** The figures of each format, as JSON */
     @Column
     public String kpis;

@@ -29,7 +29,7 @@ public final class DeclaredQuantizationsRule implements TermRule
     public void apply(RunContext context)
     {
         ModelState state = context.state(ModelState.class);
-        context.pending = new ArrayList<>(context.pending.stream().filter(term -> {
+        context.roots = new ArrayList<>(context.roots.stream().filter(term -> {
             Optional<String> base = Quantizations.declaredBase(term);
             if (base.isEmpty() || state.named.contains(term.term()) || state.unlike.contains(term.term()))
                 return true;

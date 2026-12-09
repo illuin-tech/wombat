@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -46,9 +47,7 @@ public final class RunContext
     /** Whose name an anchor takes, first vocabulary first */
     public final List<String> namePriority;
 
-    /** The terms the sort rules haven't set aside yet */
-    public List<Candidate> pending;
-    /** The terms the group rules join, once the sort rules set the others aside */
+    /** The terms the sort rules haven't set aside: once they are done, the terms the group rules join */
     public List<Candidate> roots;
     public final Map<String, List<Candidate>> members;
     public final UnionFind groups;
@@ -61,10 +60,6 @@ public final class RunContext
     public final Map<Anchor, List<Candidate>> groupOf;
     /** The anchors a rule placed whole, which later link rules skip */
     public final Set<Anchor> placed;
-    /** Terms left unlinked, by reason */
-    public final Map<String, List<String>> lists;
-    /** Why a rule left each listed term unlinked, by term */
-    public final Map<String, Reason> unlinkedBy;
 
     public final List<Flag> flags;
     /* what one pipeline's rules share, e.g. the models' key reading: by its type */
@@ -74,6 +69,11 @@ public final class RunContext
     private final Map<String, Map<String, Object>> settings;
     private final Map<String, Map<Object, String>> traces;
 
+    /** The flag category of a variant left unlinked, as what it varies holds no wombat term */
+    public static final String UNLINKED_VARIANT = "Variant of an unlinked term";
+    /** The flag category of a group left unlinked, as too few vocabularies list it */
+    public static final String TOO_FEW_VOCABULARIES = "Too few vocabularies";
+
     public RunContext(Collection<Candidate> entries, List<String> namePriority)
     {
         this.entries = entries.stream().sorted(Comparator.comparing(Candidate::vocabulary).thenComparing(Candidate::key)).toList();
@@ -81,8 +81,7 @@ public final class RunContext
         this.termLower = index(this.entries, term -> term.term().toLowerCase(Locale.ROOT));
         this.keyLower = this.entries.stream().collect(Collectors.groupingBy(term -> term.key().toLowerCase(Locale.ROOT), LinkedHashMap::new, Collectors.toList()));
         this.namePriority = List.copyOf(namePriority);
-        this.pending = new ArrayList<>(this.entries);
-        this.roots = new ArrayList<>();
+        this.roots = new ArrayList<>(this.entries);
         this.members = new HashMap<>();
         this.groups = new UnionFind();
         this.reasons = new HashMap<>();
@@ -90,8 +89,6 @@ public final class RunContext
         this.anchors = new ArrayList<>();
         this.groupOf = new IdentityHashMap<>();
         this.placed = Collections.newSetFromMap(new IdentityHashMap<>());
-        this.lists = new LinkedHashMap<>();
-        this.unlinkedBy = new HashMap<>();
         this.flags = new ArrayList<>();
         this.states = new HashMap<>();
         this.rules = new LinkedHashMap<>();
@@ -127,6 +124,13 @@ public final class RunContext
         }));
     }
 
+    /* the roots the sort rules left, a group each, for the group rules */
+    void group()
+    {
+        for (Candidate term : this.roots)
+            this.members.put(term.term(), new ArrayList<>(List.of(term)));
+    }
+
     /**
      * Records that {@code rule} applied to {@code target}, a term or an anchor: the first reason given is kept.
      */
@@ -144,12 +148,28 @@ public final class RunContext
     }
 
     /**
-     * Leaves {@code term} unlinked for {@code reason}, saying which rule did and why, as the report shows it.
+     * Leaves {@code terms} unlinked, flagged under {@code category} with what {@code rule} says of them; unlike
+     * {@link #flag}, it counts as nothing the rule applied to.
      */
-    public void unlink(String reason, String rule, String term, String why)
+    public void unlink(String rule, String category, String why, List<String> terms)
     {
-        this.lists.computeIfAbsent(reason, listed -> new ArrayList<>()).add(term);
-        this.unlinkedBy.putIfAbsent(term, new Reason(rule, why == null ? "" : why));
+        this.flags.add(new Flag(rule, category, Severity.INFO, why, terms, List.of()));
+    }
+
+    /**
+     * Leaves the terms of a group too few vocabularies list unlinked, flagged with those vocabularies and the rules that
+     * grouped them.
+     */
+    public void unlinkGroup(String rule, List<Candidate> group)
+    {
+        String listed = group.stream().map(Candidate::vocabulary).distinct().collect(Collectors.joining(", "));
+        String grouped = group.stream()
+            .map(term -> this.reasons.get(term.term()))
+            .filter(Objects::nonNull)
+            .map(Reason::rule)
+            .distinct()
+            .collect(Collectors.joining(", "));
+        this.unlink(rule, TOO_FEW_VOCABULARIES, "listed by " + listed + " only" + (grouped.isEmpty() ? "" : ", grouped by " + grouped), group.stream().map(Candidate::term).toList());
     }
 
     public void flag(String rule, String category, Severity severity, String note, List<String> terms, List<String> anchors)
@@ -171,7 +191,7 @@ public final class RunContext
     }
 
     /**
-     * Joins the groups of two models unless a guard refuses.
+     * Joins the groups of two terms unless a guard refuses.
      *
      * @return whether they are one group
      */

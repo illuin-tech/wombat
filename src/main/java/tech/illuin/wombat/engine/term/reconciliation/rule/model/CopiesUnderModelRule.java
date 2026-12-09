@@ -74,7 +74,11 @@ public final class CopiesUnderModelRule implements TermRule
             if (placement.isEmpty())
             {
                 if (!several)
+                {
+                    context.unlink(INFO.id(), RunContext.UNLINKED_VARIANT, "a " + relation.key() + " copy whose model matches no wombat term",
+                        copies.stream().map(Candidate::term).toList());
                     continue;
+                }
                 Anchor own = new Anchor(key, context.name(copies), relation);
                 for (Candidate term : copies)
                     own.members.add(context.link(INFO.id(), term.term(), Kind.SAME, relation.key() + " copy, no model anchor", null));

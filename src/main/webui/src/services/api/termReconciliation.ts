@@ -3,11 +3,11 @@ import type {
   Coverage,
   CoverageCategory,
   CoveredTerms,
+  FlagCategory,
   Reconciliation,
   ReconciliationFlags,
   ReconciliationHistory,
   RuleTerms,
-  UnlinkedTerms,
 } from '@/domain/termReconciliation'
 import { request } from '@/services/api/client'
 
@@ -27,9 +27,16 @@ export function fetchRuleTerms(format: string, id: string, offset = 0, limit = 5
   })
 }
 
-/** A page of what the rules of the latest run flagged for a format, in the order they did. */
-export function fetchFlags(format: string, offset = 0, limit = 50): Promise<ReconciliationFlags> {
-  const params = new URLSearchParams({ format, offset: String(offset), limit: String(limit) })
+/** The categories of what the rules of the latest run flagged for a format, the terms they left unlinked among them. */
+export function fetchFlagCategories(format: string): Promise<FlagCategory[]> {
+  return request<FlagCategory[]>(`/api/terms/reconciliation/flags/categories?${new URLSearchParams({ format })}`, {
+    messages: { 400: 'Unknown term format.', 403: FORBIDDEN, 404: NO_RUN },
+  })
+}
+
+/** A page of what the rules of the latest run flagged for a format in one category, in the order they did. */
+export function fetchFlags(format: string, category: string, offset = 0, limit = 50): Promise<ReconciliationFlags> {
+  const params = new URLSearchParams({ format, category, offset: String(offset), limit: String(limit) })
   return request<ReconciliationFlags>(`/api/terms/reconciliation/flags?${params}`, {
     messages: { 400: 'Unknown term format.', 403: FORBIDDEN, 404: NO_RUN },
   })
@@ -47,21 +54,6 @@ export function fetchCoveredTerms(format: string, vocabulary: string, category: 
   const params = new URLSearchParams({ format, vocabulary, category, offset: String(offset), limit: String(limit) })
   return request<CoveredTerms>(`/api/terms/reconciliation/coverage/terms?${params}`, {
     messages: { 400: 'Unknown term format, vocabulary or figure.', 403: FORBIDDEN },
-  })
-}
-
-/** Why the latest run left terms of a format unlinked, with how many each. */
-export function fetchUnlinkedReasons(format: string): Promise<{ reason: string; count: number }[]> {
-  return request<{ reason: string; count: number }[]>(`/api/terms/reconciliation/unlinked?${new URLSearchParams({ format })}`, {
-    messages: { 400: 'Unknown term format.', 403: FORBIDDEN, 404: NO_RUN },
-  })
-}
-
-/** A page of the terms the latest run left unlinked for one reason, each with its group. */
-export function fetchUnlinkedTerms(format: string, reason: string, offset = 0, limit = 50): Promise<UnlinkedTerms> {
-  const params = new URLSearchParams({ format, reason, offset: String(offset), limit: String(limit) })
-  return request<UnlinkedTerms>(`/api/terms/reconciliation/unlinked/terms?${params}`, {
-    messages: { 400: 'Unknown term format.', 403: FORBIDDEN, 404: NO_RUN },
   })
 }
 

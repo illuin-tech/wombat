@@ -19,8 +19,6 @@ import tech.illuin.wombat.engine.term.persistence.TermLinkRepository;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationEntity;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
-import tech.illuin.wombat.engine.term.reconciliation.result.Link;
-import tech.illuin.wombat.engine.term.reconciliation.result.Unlinked;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
 import tech.illuin.wombat.engine.term.reconciliation.run.FormatKpis;
 
@@ -204,11 +202,11 @@ class TermReconciliationTest
         assertEquals(3, models.terms());
         assertEquals(1, models.anchors());
         assertEquals(1, models.unlinked());
+        assertEquals(0, models.warnings());
         assertEquals(3, models.listed());
         assertEquals(2, models.matched());
         assertEquals(List.of(new Coverage("hf", 2, 1, 0, 0, 1), new Coverage("modelsdev", 1, 1, 0, 0, 0)), models.coverage());
-        Unlinked alone = this.runs.unlinked(latest).get(FORMAT).get("single-vocabulary group").getFirst();
-        assertEquals("hf:Qwen/Qwen3-8B", alone.term());
+        assertTrue(this.runs.flags(latest).get(FORMAT).stream().anyMatch(flag -> flag.category().equals(RunContext.TOO_FEW_VOCABULARIES) && flag.terms().equals(List.of("hf:Qwen/Qwen3-8B"))));
         assertTrue(this.runs.rules(latest).get(FORMAT).stream().anyMatch(trace -> trace.info().id().equals("L4") && trace.targets().containsKey("hf:Qwen/Qwen3-32B")));
     }
 

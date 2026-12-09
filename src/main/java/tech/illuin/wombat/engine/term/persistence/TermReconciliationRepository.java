@@ -12,7 +12,6 @@ import tech.illuin.wombat.engine.term.TermFormat;
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag;
 import tech.illuin.wombat.engine.term.reconciliation.result.PlacedBy;
 import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
-import tech.illuin.wombat.engine.term.reconciliation.result.Unlinked;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage.Category;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
 import tech.illuin.wombat.engine.term.reconciliation.run.FormatKpis;
@@ -36,7 +35,6 @@ public class TermReconciliationRepository extends Repository<TermReconciliationE
 
     private static final TypeReference<Map<String, List<RuleTrace>>> RULES = new TypeReference<>() {};
     private static final TypeReference<Map<String, List<Flag>>> FLAGS = new TypeReference<>() {};
-    private static final TypeReference<Map<String, Map<String, List<Unlinked>>>> UNLINKED = new TypeReference<>() {};
     private static final TypeReference<List<FormatKpis>> KPIS = new TypeReference<>() {};
 
     /* a term's category, as Coverage counts it: the link it has, if any */
@@ -69,10 +67,9 @@ public class TermReconciliationRepository extends Repository<TermReconciliationE
         {
             run.rules = this.write(details.rules());
             run.flags = this.write(details.flags());
-            run.unlinked = this.write(details.unlinked());
             run.kpis = this.write(details.kpis());
             this.getEntityManager()
-                .createQuery("UPDATE TermReconciliationEntity r SET r.rules = NULL, r.flags = NULL, r.unlinked = NULL WHERE r.startedAt <> :started")
+                .createQuery("UPDATE TermReconciliationEntity r SET r.rules = NULL, r.flags = NULL WHERE r.startedAt <> :started")
                 .setParameter("started", run.startedAt)
                 .executeUpdate();
         }
@@ -165,11 +162,6 @@ public class TermReconciliationRepository extends Repository<TermReconciliationE
     public Map<String, List<Flag>> flags(TermReconciliationEntity run)
     {
         return this.read(run.flags, FLAGS);
-    }
-
-    public Map<String, Map<String, List<Unlinked>>> unlinked(TermReconciliationEntity run)
-    {
-        return this.read(run.unlinked, UNLINKED);
     }
 
     public List<FormatKpis> kpis(TermReconciliationEntity run)

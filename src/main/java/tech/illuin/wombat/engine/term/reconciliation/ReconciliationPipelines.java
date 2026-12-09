@@ -11,7 +11,6 @@ import tech.illuin.wombat.engine.term.reconciliation.rule.model.ExcludedRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.KeyClashRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.LargeGroupRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelAnchorsRule;
-import tech.illuin.wombat.engine.term.reconciliation.rule.model.ModelsRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.MovingAliasLinkRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.MovingAliasesRule;
 import tech.illuin.wombat.engine.term.reconciliation.rule.model.NamedReposRule;
@@ -108,8 +107,7 @@ public final class ReconciliationPipelines
                         StructuralRule.offerings(),
                         new NamedReposRule(),
                         new QuantizationNamesRule(),
-                        new DeclaredQuantizationsRule(),
-                        new ModelsRule()
+                        new DeclaredQuantizationsRule()
                     ),
                     Stage.GUARD, List.of(
                         new VetoRule(),
@@ -123,8 +121,7 @@ public final class ReconciliationPipelines
                         new SameWordsRule()
                     ),
                     Stage.ANCHOR, List.of(
-                        new ModelAnchorsRule(MIN_VOCABULARIES),
-                        new KeyClashRule()
+                        new ModelAnchorsRule(MIN_VOCABULARIES)
                     ),
                     Stage.LINK, List.of(
                         new CopiesInGroupRule(),
@@ -133,7 +130,8 @@ public final class ReconciliationPipelines
                         new UndatedRule(),
                         new CopiesUnderModelRule(MIN_VOCABULARIES),
                         new MovingAliasLinkRule(MIN_VOCABULARIES),
-                        new StructuralVariantsRule()
+                        new StructuralVariantsRule(),
+                        new KeyClashRule()
                     ),
                     Stage.CHECK, List.of(
                         new SeveralSameRule(),

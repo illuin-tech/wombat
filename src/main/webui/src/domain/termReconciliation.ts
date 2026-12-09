@@ -4,8 +4,10 @@ export interface FormatKpis {
   terms: number
   anchors: number
   variantAnchors: number
+  /** The listed terms no wombat term holds. */
   unlinked: number
-  flags: number
+  /** The flags of severity `WARN`. */
+  warnings: number
   /** The terms listed, unlisted ones aside. */
   listed: number
   /** Those matching a wombat term, as the same thing or a variant. */
@@ -81,6 +83,14 @@ export interface Reconciliation {
   pipelines: { format: string; stages: PipelineStage[] }[]
 }
 
+/** A category of the latest run's flags, with how many it holds. */
+export interface FlagCategory {
+  category: string
+  /** The highest of its flags'. */
+  severity: 'INFO' | 'WARN'
+  count: number
+}
+
 /** A page of what the rules of the latest run flagged. */
 export interface ReconciliationFlags {
   total: number
@@ -98,20 +108,6 @@ export interface RuleTerms {
 export interface CoveredTerms {
   total: number
   terms: { term: string; name: string | null; head: string | null; relation: string | null; placedBy: PlacedBy[] }[]
-}
-
-/** A term left unlinked, with the terms the rules grouped it with. */
-export interface UnlinkedTerm {
-  term: string
-  group: string[]
-  rule: string | null
-  why: string | null
-}
-
-export interface UnlinkedTerms {
-  reason: string
-  total: number
-  terms: UnlinkedTerm[]
 }
 
 /** A top anchor's graph. */

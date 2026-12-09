@@ -69,7 +69,8 @@ class TermReconciliationControllerTest
             .body("payload.run.kpis.find { it.format == 'model-id' }.unlinked", equalTo(1))
             .body("payload.pipelines.format", hasItems("model-id", "model-provider-id"))
             .body("payload.pipelines.find { it.format == 'model-id' }.stages.stage", contains("SORT", "GUARD", "GROUP", "ANCHOR", "LINK", "CHECK"))
-            .body("payload.pipelines.find { it.format == 'model-id' }.stages.find { it.stage == 'ANCHOR' }.rules.id", contains("A1", "A2"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.find { it.stage == 'ANCHOR' }.rules.id", contains("A1"))
+            .body("payload.pipelines.find { it.format == 'model-id' }.stages.find { it.stage == 'LINK' }.rules.id", hasItem("A2"))
             .body("payload.pipelines.find { it.format == 'model-id' }.stages[0].label", equalTo("Sort"))
             .body("payload.pipelines.find { it.format == 'model-id' }.stages[0].rules[0].id", equalTo("S1"))
             .body("payload.pipelines.find { it.format == 'model-id' }.stages.rules.flatten().find { it.id == 'L4' }.applied", equalTo(2))
@@ -80,9 +81,10 @@ class TermReconciliationControllerTest
     @Test
     @TestSecurity(user = "user", roles = "wombat-users", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "user@example.com"))
-    void flags_servesAPageOfWhatTheRulesFlagged()
+    void flags_servesTheirCategories_andAPageOfOne()
     {
         given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags").then().statusCode(404);
+        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags/categories").then().statusCode(404);
         Instant now = Instant.now();
         this.terms.saveListing(Vocabulary.of("hf"), "hf", List.of(TermEntry.of(ModelId.of("hf:Qwen/Qwen3-32B")), TermEntry.of(ModelId.of("hf:unsloth/Qwen3-32B"))), now, Duration.ofDays(3));
         this.terms.saveListing(Vocabulary.of("modelsdev"), "modelsdev", List.of(TermEntry.of(ModelId.of("modelsdev:alibaba/qwen3-32b"))), now, Duration.ofDays(3));
@@ -94,6 +96,16 @@ class TermReconciliationControllerTest
             .body("payload.total", equalTo(1))
             .body("payload.flags[0].rule", equalTo("C1"))
             .body("payload.flags[0].terms", hasItems("hf:Qwen/Qwen3-32B", "hf:unsloth/Qwen3-32B"));
+        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags/categories")
+            .then()
+            .statusCode(200)
+            .body("payload.category", contains("Several same in one vocabulary"))
+            .body("payload[0].severity", equalTo("INFO"))
+            .body("payload[0].count", equalTo(1));
+        given().queryParam("format", "model-id").queryParam("category", "Veto").when().get("/api/terms/reconciliation/flags")
+            .then()
+            .statusCode(200)
+            .body("payload.total", equalTo(0));
         given().queryParam("format", "model-id").queryParam("limit", 0).when().get("/api/terms/reconciliation/flags").then().statusCode(400);
     }
 
@@ -142,21 +154,21 @@ class TermReconciliationControllerTest
     @Test
     @TestSecurity(user = "user", roles = "wombat-users", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = @Claim(key = "email", value = "user@example.com"))
-    void unlinked_servesTheReasons_andTheTermsOfOne()
+    void flags_sayWhichRuleLeftATermUnlinked()
     {
-        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/unlinked").then().statusCode(404);
         this.listAndReconcile();
 
-        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/unlinked")
+        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags/categories")
             .then()
             .statusCode(200)
-            .body("payload.find { it.reason == 'single-vocabulary group' }.count", equalTo(1));
-        given().queryParam("format", "model-id").queryParam("reason", "single-vocabulary group")
-            .when().get("/api/terms/reconciliation/unlinked/terms")
+            .body("payload.find { it.category == 'Too few vocabularies' }.count", equalTo(1));
+        given().queryParam("format", "model-id").queryParam("category", "Too few vocabularies")
+            .when().get("/api/terms/reconciliation/flags")
             .then()
             .statusCode(200)
             .body("payload.total", equalTo(1))
-            .body("payload.terms[0].term", equalTo("hf:Qwen/Qwen3-8B"));
+            .body("payload.flags[0].rule", equalTo("A1"))
+            .body("payload.flags[0].terms", contains("hf:Qwen/Qwen3-8B"));
     }
 
     @Test
@@ -205,8 +217,7 @@ class TermReconciliationControllerTest
         given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags").then().statusCode(403);
         given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/coverage").then().statusCode(403);
         given().queryParam("format", "model-id").queryParam("vocabulary", "hf").queryParam("category", "same").when().get("/api/terms/reconciliation/coverage/terms").then().statusCode(403);
-        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/unlinked").then().statusCode(403);
-        given().queryParam("format", "model-id").queryParam("reason", "excluded").when().get("/api/terms/reconciliation/unlinked/terms").then().statusCode(403);
+        given().queryParam("format", "model-id").when().get("/api/terms/reconciliation/flags/categories").then().statusCode(403);
         given().queryParam("format", "model-id").queryParam("term", "qwen3-32b").when().get("/api/terms/reconciliation/graph").then().statusCode(403);
         given().when().get("/api/terms/reconciliation/history").then().statusCode(403);
     }

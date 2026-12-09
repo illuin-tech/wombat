@@ -57,7 +57,8 @@ anchor, it keeps the link the rules last placed (`kept`), and that link keeps it
 longer produces a wombat term and no kept link names it, the key is retired to the one holding most of its terms, so
 that assets naming it keep resolving. Replicas share a lock in the database: one runs, the others skip. Each run is logged in
 `term_reconciliations`, with the links it added, moved and kept, the keys it retired, and its figures; the latest
-run also keeps what each rule applied to, its flags, and the terms it left unlinked, for the report.
+run also keeps what each rule applied to and its flags, for the report. A rule leaving a term unlinked flags it, e.g. a
+group too few vocabularies list, or a variant of a term no wombat term holds.
 
 ## Resolution
 
@@ -86,15 +87,15 @@ cost takes a `snapshot` only.
 ## Report
 
 The Encyclopaedia's *Reconciliation* page explains the latest run: each rule by stage with its settings and what it
-applied to, the flags, how each vocabulary's terms resolve (same, snapshot, other variant, unlinked), the unlinked terms
-by reason with the terms the rules grouped each with, and the runs. A wombat term's panel shows its anchor's graph. The
+applied to, the flags by category, the terms the rules left unlinked among them, how each vocabulary's terms resolve
+(same, snapshot, other variant, unlinked), and the runs. A wombat term's panel shows its anchor's graph. The
 API serves it, read-only, under `api.term.read`:
 * `GET /api/terms/reconciliation`: the latest run and the rules of each format; 404 before any run;
 * `GET /api/terms/reconciliation/rules/{format}/{id}`: a page of what a rule applied to;
-* `GET /api/terms/reconciliation/flags?format=`: a page of what the rules flagged;
+* `GET /api/terms/reconciliation/flags/categories?format=`, and `/flags?format=&category=` for a page of what the rules
+  flagged in one;
 * `GET /api/terms/reconciliation/coverage?format=`, and `/coverage/terms?format=&vocabulary=&category=` for the terms
   behind a figure;
-* `GET /api/terms/reconciliation/unlinked?format=`, and `/unlinked/terms?format=&reason=`;
 * `GET /api/terms/reconciliation/graph?format=&term=`: the anchor a term belongs to, its variant anchors, their terms and
   links, with the flags about them;
 * `GET /api/terms/reconciliation/history`: the runs, latest first, with their figures.

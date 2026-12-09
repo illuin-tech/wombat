@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.term.reconciliation.run;
 
 import tech.illuin.wombat.engine.term.reconciliation.result.Flag;
 import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
-import tech.illuin.wombat.engine.term.reconciliation.result.Unlinked;
 import java.util.List;
 import java.util.Map;
 
@@ -11,12 +10,10 @@ import java.util.Map;
  *
  * @param rules    each rule with what it applied to, by format
  * @param flags    what the rules flagged, by format
- * @param unlinked the terms left unlinked, by format then reason
  * @param kpis     the figures of each format
  */
 public record RunDetails(
     Map<String, List<RuleTrace>> rules,
     Map<String, List<Flag>> flags,
-    Map<String, Map<String, List<Unlinked>>> unlinked,
     List<FormatKpis> kpis
 ) {}

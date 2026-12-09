@@ -7,6 +7,7 @@ import tech.illuin.wombat.engine.term.reconciliation.RunContext;
 import tech.illuin.wombat.engine.term.reconciliation.TermRule;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link.Kind;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -32,6 +33,9 @@ public final class ProductVariantsRule implements TermRule
             context.anchors.stream()
                 .filter(anchor -> anchor.key.equals(product.getValue()))
                 .findFirst()
-                .ifPresent(anchor -> anchor.members.add(context.link(INFO.id(), product.getKey().term(), Kind.VARIANT, "product of " + product.getValue(), VariantRelation.PRODUCT)));
+                .ifPresentOrElse(
+                    anchor -> anchor.members.add(context.link(INFO.id(), product.getKey().term(), Kind.VARIANT, "product of " + product.getValue(), VariantRelation.PRODUCT)),
+                    () -> context.unlink(INFO.id(), RunContext.UNLINKED_VARIANT, "product of " + product.getValue() + ", which matches no wombat term", List.of(product.getKey().term()))
+                );
     }
 }

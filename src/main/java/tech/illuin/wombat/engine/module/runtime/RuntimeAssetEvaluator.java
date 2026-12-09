@@ -64,12 +64,6 @@ public class RuntimeAssetEvaluator extends AssetEvaluator
         return this.runtime.current().evaluator().computeCost(asset, declared, activity);
     }
 
-    @Override
-    public Optional<AssetProfile> inferProfile(Asset asset) throws WombatEvaluationException
-    {
-        return this.runtime.current().evaluator().inferProfile(asset);
-    }
-
     /** Resolvers are registered by {@link CoreDeploymentFactory}, from the deployed modules. */
     @Override
     public AssetEvaluator registerActivityResolver(ModuleType type, ProcessorFactory<WombatActivityResolver> factory)

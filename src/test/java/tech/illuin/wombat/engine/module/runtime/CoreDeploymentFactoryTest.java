@@ -15,7 +15,7 @@ import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.context.ProfileHistory;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -159,7 +159,7 @@ class CoreDeploymentFactoryTest
             () -> new ResolvedContext(List.of()),
             new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
             (identity, type, metrics) -> {},
-            ProfileHistory.CURRENT,
+            VersionHistory.CURRENT,
             modules,
             new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of())
         );

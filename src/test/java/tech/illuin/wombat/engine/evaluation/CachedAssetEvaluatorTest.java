@@ -20,6 +20,7 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.time.Duration;
@@ -367,7 +368,7 @@ class CachedAssetEvaluatorTest
         @SuppressWarnings("unchecked")
         ArgumentCaptor<ProcessorFactory<WombatActivityResolver>> factoryCaptor = ArgumentCaptor.forClass(ProcessorFactory.class);
         verify(this.delegate, times(2)).registerActivityResolver(org.mockito.ArgumentMatchers.any(), factoryCaptor.capture());
-        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(null, this.asset));
+        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(mock(WombatServices.class), this.asset));
         assertSame(otherFactory, factoryCaptor.getAllValues().getLast());
     }
 

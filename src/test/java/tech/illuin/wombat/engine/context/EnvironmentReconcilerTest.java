@@ -7,10 +7,7 @@ import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetHistoryRecorder;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
@@ -49,7 +46,7 @@ class EnvironmentReconcilerTest
 {
     private final EnvironmentRepository environments = mock(EnvironmentRepository.class);
     private final AssetRepository assets = mock(AssetRepository.class);
-    private final AssetConfigHistoryRepository history = mock(AssetConfigHistoryRepository.class);
+    private final AssetHistoryRecorder history = mock(AssetHistoryRecorder.class);
 
     @Test
     void createsMissingEnvironmentAndAsset_withCreateHistory()
@@ -82,7 +79,7 @@ class EnvironmentReconcilerTest
 
         this.reconcile(desired("e1", "Env 1", k8s("a1", Lifetime.ofYears(5)))); // identical config
 
-        verify(this.history, never()).persist(any(AssetConfigHistory.class));
+        verify(this.history, never()).record(any(), any());
     }
 
     @Test
@@ -263,7 +260,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findVisible()).thenReturn(List.of(gone, alsoGone));
         when(this.environments.findVisible()).thenReturn(List.of(pushedEnvironment, yamlEnvironment));
 
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(desired("e1", "Env 1")))
+        new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(desired("e1", "Env 1")))
             .reconcile("east", Map.of());
 
         assertNotNull(pushedEnvironment.deletedAt);
@@ -295,7 +292,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findByIdOptional("a1")).thenReturn(Optional.of(user));
 
         assertThrows(AssetConflictException.class, () -> this.reconcile(desired("e1", "Env 1", k8s("a1", Lifetime.ofYears(5)))));
-        verify(this.history, never()).persist(any(AssetConfigHistory.class));
+        verify(this.history, never()).record(any(), any());
     }
 
     @Test
@@ -335,7 +332,7 @@ class EnvironmentReconcilerTest
         this.reconcile(desired("e1", "Env 1"));
 
         assertNull(user.deletedAt);
-        verify(this.history, never()).persist(any(AssetConfigHistory.class));
+        verify(this.history, never()).record(any(), any());
     }
 
     @Test
@@ -373,7 +370,7 @@ class EnvironmentReconcilerTest
     /* A reconciler whose YAML declares nothing, so only the worker's declaration is at play. */
     private EnvironmentReconciler reconciler()
     {
-        return new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(Map.of()));
+        return new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(Map.of()));
     }
 
     private static EnvironmentEntity provisioned(String id, String name)
@@ -407,15 +404,15 @@ class EnvironmentReconcilerTest
 
     private void reconcile(Map<String, Environment> desired)
     {
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history, mock(AssetProfileHistoryRepository.class)), new MonitoredEnvironments(desired))
+        new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(desired))
             .onStart(null);
     }
 
     private AssetConfigAction capturedAction()
     {
-        ArgumentCaptor<AssetConfigHistory> captor = ArgumentCaptor.forClass(AssetConfigHistory.class);
-        verify(this.history).persist(captor.capture());
-        return captor.getValue().action;
+        ArgumentCaptor<AssetConfigAction> captor = ArgumentCaptor.forClass(AssetConfigAction.class);
+        verify(this.history).record(captor.capture(), any());
+        return captor.getValue();
     }
 
     private static Map<String, Environment> desired(String envId, String name, Asset... assetProps)

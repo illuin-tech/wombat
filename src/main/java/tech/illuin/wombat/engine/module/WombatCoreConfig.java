@@ -6,7 +6,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Singleton;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.context.WombatContextProvider;
-import tech.illuin.wombat.engine.context.asset.RecordedProfileHistory;
+import tech.illuin.wombat.engine.context.asset.RecordedVersionHistory;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -59,7 +59,7 @@ public class WombatCoreConfig
         WombatContextProvider contextProvider,
         WombatServices services,
         WombatMetricPersister persister,
-        RecordedProfileHistory profileHistory,
+        RecordedVersionHistory versionHistory,
         List<WombatModule> modules,
         WombatProperties wombat
     ) {
@@ -67,7 +67,7 @@ public class WombatCoreConfig
             contextProvider,
             services,
             persister,
-            profileHistory,
+            versionHistory,
             modules,
             wombat.evaluator().cache()
         );

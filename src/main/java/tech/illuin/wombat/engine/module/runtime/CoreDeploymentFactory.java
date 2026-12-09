@@ -1,7 +1,7 @@
 package tech.illuin.wombat.engine.module.runtime;
 
 import tech.illuin.wombat.core.WombatCore;
-import tech.illuin.wombat.core.context.ProfileHistory;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -30,7 +30,7 @@ public class CoreDeploymentFactory
     private final WombatContextProvider contextProvider;
     private final WombatServices services;
     private final WombatMetricPersister persister;
-    private final ProfileHistory profileHistory;
+    private final VersionHistory versionHistory;
     private final Map<String, WombatModule> modules;
     private final CachedAssetEvaluatorProperties cacheProperties;
 
@@ -38,14 +38,14 @@ public class CoreDeploymentFactory
         WombatContextProvider contextProvider,
         WombatServices services,
         WombatMetricPersister persister,
-        ProfileHistory profileHistory,
+        VersionHistory versionHistory,
         List<WombatModule> modules,
         CachedAssetEvaluatorProperties cacheProperties
     ) {
         this.contextProvider = contextProvider;
         this.services = services;
         this.persister = persister;
-        this.profileHistory = profileHistory;
+        this.versionHistory = versionHistory;
         this.modules = modules.stream().collect(Collectors.toMap(
             module -> module.type().name(),
             Function.identity()
@@ -72,7 +72,7 @@ public class CoreDeploymentFactory
            and never closed */
         WombatCore core = this.createCore(deployed);
         AssetMonitor monitor = core.createMonitor();
-        AssetEvaluator uncached = core.createEvaluator(this.profileHistory);
+        AssetEvaluator uncached = core.createEvaluator(this.versionHistory);
         AssetEvaluator evaluator = this.cacheProperties.enabled()
             ? new CachedAssetEvaluator(uncached, this.cacheProperties)
             : uncached;

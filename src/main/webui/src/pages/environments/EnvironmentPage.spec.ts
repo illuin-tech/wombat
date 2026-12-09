@@ -7,8 +7,7 @@ import { createAsset, updateAsset } from '@/services/api/assets'
 import { ApiError } from '@/services/api/client'
 import {
   createEnvironment,
-  fetchAssetConfigHistory,
-  fetchAssetProfileHistory,
+  fetchAssetHistory,
   fetchEnvironment,
   fetchLiveEnvironments,
   updateEnvironment,
@@ -28,7 +27,7 @@ vi.mock('@/services/auth/session', async () => {
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/environments', () => ({
-  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetProfileHistory: vi.fn(), fetchAssetConfigHistory: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
+  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetHistory: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
 }))
 vi.mock('@/services/api/assets', () => ({ createAsset: vi.fn(), updateAsset: vi.fn(), deleteAsset: vi.fn() }))
 vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn(), fetchModuleSchema: vi.fn() }))
@@ -104,8 +103,7 @@ beforeEach(() => {
   vi.mocked(fetchLiveEnvironments).mockResolvedValue([{ id: 'lab', assets: [] }])
   vi.mocked(checkSecretKey).mockImplementation(async key => ({ key, exists: true }))
   vi.mocked(fetchEnvironment).mockImplementation(async id => [lab, empty, provisioned].find(env => env.id === id)!)
-  vi.mocked(fetchAssetProfileHistory).mockResolvedValue([])
-  vi.mocked(fetchAssetConfigHistory).mockResolvedValue([])
+  vi.mocked(fetchAssetHistory).mockResolvedValue({ profiles: [], configurations: [] })
 })
 
 afterEach(() => {
@@ -130,39 +128,27 @@ describe('EnvironmentPage', () => {
   })
 
   it('opens the history of an asset from its card, without opening the asset', async () => {
-    vi.mocked(fetchAssetProfileHistory).mockResolvedValue([
-      {
-        id: 1, assetId: 'claude', assetType: anthropic.type.name, kind: 'DECLARED', profile: { location: 'FRA' },
-        profileClass: null, declaredId: null, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z',
-      },
-      {
-        id: 2, assetId: 'claude', assetType: anthropic.type.name, kind: 'DECLARED', profile: { location: 'USA' },
-        profileClass: null, declaredId: null, validFrom: '2026-11-02T00:00:00Z', validTo: null,
-      },
-    ])
-    vi.mocked(fetchAssetConfigHistory).mockResolvedValue([
-      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: { id: 'claude', name: 'Claude', data: { profile: { location: 'FRA' } } } },
-      {
-        action: 'UPDATE', changedAt: '2026-11-02T00:00:00Z',
-        snapshot: { id: 'claude', name: 'Claude usage', disabled: true, data: { profile: { location: 'USA' } } },
-      },
-    ])
+    vi.mocked(fetchAssetHistory).mockResolvedValue({
+      profiles: [
+        { id: 1, assetType: anthropic.type.name, profile: { location: 'FRA' }, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z' },
+        { id: 2, assetType: anthropic.type.name, profile: { location: 'USA' }, validFrom: '2026-11-02T00:00:00Z', validTo: null },
+      ],
+      configurations: [
+        { id: 3, assetType: anthropic.type.name, configuration: { scope: 'projects/lab' }, validFrom: '2026-11-01T00:00:00Z', validTo: null },
+      ],
+    })
     await render('/environments/lab', READER)
 
     await wrapper.find('.asset-card-history').trigger('click')
     await flushPromises()
 
-    expect(fetchAssetProfileHistory).toHaveBeenCalledWith('lab', 'claude')
-    expect(fetchAssetConfigHistory).toHaveBeenCalledWith('lab', 'claude')
+    expect(fetchAssetHistory).toHaveBeenCalledWith('lab', 'claude')
     expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
     const modal = document.querySelector('.asset-history')!
-    expect([...modal.querySelectorAll('summary')].map(summary => summary.textContent)).toEqual(['location: USA', 'location: FRA'])
-    expect(modal.querySelector('.status-chip.good')!.textContent!.trim()).toBe('Declared · current')
-    expect([...modal.querySelectorAll('.asset-history-fields li')].map(field => [...field.children].map(part => part.textContent!.trim()).join(' '))).toEqual([
-      'disabled false → true',
-      'name Claude → Claude usage',
-      'profile.location FRA → USA',
+    expect([...modal.querySelectorAll('summary')].map(summary => summary.textContent!.trim())).toEqual([
+      'location: USA', 'location: FRA', 'scope: projects/lab',
     ])
+    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Declared · current', 'Configuration · current'])
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()

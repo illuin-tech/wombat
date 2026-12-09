@@ -111,16 +111,14 @@ public class AssetService
         Asset asset = this.reader.readValid(AssetIdentity.of(entity.id, entity.environmentId, entity.type), properties);
 
         boolean changed = !entity.name.equals(name) || !entity.properties.equals(asset);
-        /* Disabling or enabling the asset is recorded too, its description is not */
-        boolean toggled = (entity.disabledAt != null) != disabled;
         entity.description = description;
         entity.disabledAt = EnvironmentService.disabledAt(entity.disabledAt, disabled);
         if (changed)
+        {
             apply(entity, name, asset);
-        if (changed || toggled)
             this.history.record(AssetConfigAction.UPDATE, entity);
-        if (changed)
             this.refreshLater(asset.identity());
+        }
         return entity;
     }
 

@@ -8,8 +8,8 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
@@ -39,12 +39,15 @@ class AssetServiceTest
 {
     private static final String ENVIRONMENT = "asset-service-env";
     private static final String TYPE = LLMStaticModule.TYPE.name();
+    private static final String OPEN = "open";
+    private static final String CLOSED = "closed";
 
     @Inject AssetService service;
     @Inject EnvironmentService environments;
     @Inject AssetRepository assetRepository;
     @Inject EnvironmentRepository environmentRepository;
-    @Inject AssetConfigHistoryRepository historyRepository;
+    @Inject AssetProfileHistoryRepository profileHistory;
+    @Inject AssetConfigurationHistoryRepository configurationHistory;
     @Inject JsonMapper mapper;
 
     @BeforeEach
@@ -61,7 +64,8 @@ class AssetServiceTest
             for (String id : List.of("user-llm", "other-llm"))
             {
                 this.assetRepository.findByIdOptional(id).ifPresent(this.assetRepository::delete);
-                this.historyRepository.findByAsset(id).forEach(this.historyRepository::delete);
+                this.profileHistory.findByAsset(id, ENVIRONMENT).forEach(this.profileHistory::delete);
+                this.configurationHistory.findByAsset(id, ENVIRONMENT).forEach(this.configurationHistory::delete);
             }
             this.environmentRepository.findByIdOptional(ENVIRONMENT).ifPresent(this.environmentRepository::delete);
         });
@@ -82,7 +86,7 @@ class AssetServiceTest
         assertEquals("user-llm", asset.identity().id());
         assertEquals(ENVIRONMENT, asset.identity().environmentId());
         assertEquals(created.uuid, found.uuid);
-        assertEquals(List.of(AssetConfigAction.CREATE), this.actions("user-llm"));
+        assertEquals(List.of(OPEN), this.profilePeriods("user-llm"));
     }
 
     @Test
@@ -133,7 +137,7 @@ class AssetServiceTest
 
         assertEquals(uuid, created.uuid);
         assertNull(created.deletedAt);
-        assertEquals(List.of(AssetConfigAction.CREATE, AssetConfigAction.DELETE, AssetConfigAction.CREATE), this.actions("user-llm"));
+        assertEquals(List.of(CLOSED, OPEN), this.profilePeriods("user-llm"));
     }
 
     @Test
@@ -148,7 +152,7 @@ class AssetServiceTest
         assertEquals(ENVIRONMENT, found.environmentId);
         assertNull(found.description);
         assertNotNull(found.disabledAt);
-        assertEquals(List.of(AssetConfigAction.CREATE, AssetConfigAction.UPDATE), this.actions("user-llm"));
+        assertEquals(List.of(OPEN), this.profilePeriods("user-llm"));
     }
 
     @Test
@@ -158,22 +162,7 @@ class AssetServiceTest
 
         this.service.update("user-llm", "User LLM", "Other", false, this.properties());
 
-        assertEquals(List.of(AssetConfigAction.CREATE), this.actions("user-llm"));
-    }
-
-    @Test
-    void update_historizesDisablingAndEnabling()
-    {
-        this.create("user-llm", ENVIRONMENT);
-
-        this.service.update("user-llm", "User LLM", "Described", true, this.properties());
-        this.service.update("user-llm", "User LLM", "Described", true, this.properties());
-        this.service.update("user-llm", "User LLM", "Described", false, this.properties());
-
-        assertEquals(List.of(AssetConfigAction.CREATE, AssetConfigAction.UPDATE, AssetConfigAction.UPDATE), this.actions("user-llm"));
-        assertEquals(List.of(false, true, false), QuarkusTransaction.requiringNew().call(() -> this.historyRepository.findByAsset("user-llm")).stream()
-            .map(history -> history.snapshot.contains("\"disabled\":true"))
-            .toList());
+        assertEquals(List.of(OPEN), this.profilePeriods("user-llm"));
     }
 
     @Test
@@ -222,10 +211,11 @@ class AssetServiceTest
         return node;
     }
 
-    private List<AssetConfigAction> actions(String id)
+    /** Whether each profile period of the asset, oldest first, is still open. */
+    private List<String> profilePeriods(String id)
     {
-        return QuarkusTransaction.requiringNew().call(() -> this.historyRepository.findByAsset(id)).stream()
-            .map(history -> history.action)
+        return QuarkusTransaction.requiringNew().call(() -> this.profileHistory.findByAsset(id, ENVIRONMENT)).stream()
+            .map(period -> period.validTo == null ? OPEN : CLOSED)
             .toList();
     }
 }

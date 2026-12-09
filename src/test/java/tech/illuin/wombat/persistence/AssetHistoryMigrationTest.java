@@ -17,12 +17,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The migrations creating {@code asset_profile_history} backfill it from the snapshots of {@code asset_config_history}:
- * both chains are replayed up to the previous version, given the same history, then migrated.
+ * The migrations creating {@code asset_profile_history} backfill it from the snapshots of {@code asset_config_history},
+ * take the profile out of {@code assets.properties}, then drop the snapshots: both chains are replayed up to the previous
+ * version, given the same history, then migrated.
  */
-class AssetProfileHistoryMigrationTest
+class AssetHistoryMigrationTest
 {
     private static final String TYPE = "acme.test";
     private static final String SMALL = "{\"size\":\"small\"}";
@@ -44,7 +47,7 @@ class AssetProfileHistoryMigrationTest
 
         try (Connection connection = DriverManager.getConnection(url))
         {
-            assertEquals(expectedPeriods(), periods(new Dialect(connection, false)));
+            assertMigrated(new Dialect(connection, false));
         }
     }
 
@@ -61,7 +64,7 @@ class AssetProfileHistoryMigrationTest
 
         try (Connection connection = PostgresTestContainer.connect(url))
         {
-            assertEquals(expectedPeriods(), periods(new Dialect(connection, true)));
+            assertMigrated(new Dialect(connection, true));
         }
     }
 
@@ -97,14 +100,30 @@ class AssetProfileHistoryMigrationTest
         );
     }
 
+    private static void assertMigrated(Dialect db) throws SQLException
+    {
+        assertEquals(expectedPeriods(), periods(db));
+        try (PreparedStatement statement = db.connection().prepareStatement("SELECT properties FROM assets"); ResultSet rows = statement.executeQuery())
+        {
+            while (rows.next())
+                assertFalse(rows.getString("properties").contains("profile"), rows.getString("properties"));
+        }
+        assertThrows(SQLException.class, () -> {
+            try (PreparedStatement statement = db.connection().prepareStatement("SELECT 1 FROM asset_config_history"))
+            {
+                statement.executeQuery().close();
+            }
+        });
+    }
+
     private static List<String> expectedPeriods()
     {
         return List.of(
-            "changed-twice DECLARED large 1000-",
-            "renamed DECLARED small 1000-3000",
-            "renamed DECLARED large 3000-4000",
-            "renamed DECLARED large 5000-",
-            "unrecorded DECLARED small 500-"
+            "changed-twice large 1000-",
+            "renamed small 1000-3000",
+            "renamed large 3000-4000",
+            "renamed large 5000-",
+            "unrecorded small 500-"
         );
     }
 
@@ -112,7 +131,7 @@ class AssetProfileHistoryMigrationTest
     {
         List<String> periods = new ArrayList<>();
         try (PreparedStatement statement = db.connection().prepareStatement(
-            "SELECT asset_id, asset_type, kind, profile, valid_from, valid_to FROM asset_profile_history ORDER BY asset_id, valid_from"
+            "SELECT asset_id, asset_type, profile, valid_from, valid_to FROM asset_profile_history ORDER BY asset_id, valid_from"
         ); ResultSet rows = statement.executeQuery())
         {
             while (rows.next())
@@ -120,7 +139,7 @@ class AssetProfileHistoryMigrationTest
                 assertEquals(TYPE, rows.getString("asset_type"));
                 String size = rows.getString("profile").contains("small") ? "small" : "large";
                 Long to = db.millis(rows, "valid_to");
-                periods.add(rows.getString("asset_id") + " " + rows.getString("kind") + " " + size + " " + db.millis(rows, "valid_from") + "-" + (to == null ? "" : to));
+                periods.add(rows.getString("asset_id") + " " + size + " " + db.millis(rows, "valid_from") + "-" + (to == null ? "" : to));
             }
         }
         return periods;

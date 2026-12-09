@@ -14,6 +14,7 @@ import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.engine.connector.boavizta.BoaviztaTestData;
 import tech.illuin.wombat.engine.connector.ecologits.EcologitsTestData;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
@@ -58,6 +59,7 @@ class SimulationSandboxEvaluationControllerTest
     @Inject KubernetesMetricRepository metrics;
     @Inject BoaviztaClient boaviztaClient;
     @Inject EcologitsClient ecologitsClient;
+    @Inject TermRepository terms;
 
     @BeforeEach
     void setUp()
@@ -67,6 +69,7 @@ class SimulationSandboxEvaluationControllerTest
         Mockito.when(this.boaviztaClient.getInstanceConfig(any(), any())).thenReturn(BoaviztaTestData.fakeInstanceConfig(8));
         Mockito.when(this.boaviztaClient.getInstanceImpact(anyBoolean(), anyInt(), any(), any())).thenReturn(BoaviztaTestData.fakeImpactResponse());
         Mockito.when(this.ecologitsClient.estimate(any())).thenReturn(EcologitsTestData.fakeEstimation());
+        EcologitsTestData.listModels(this.terms);
 
         given().contentType(ContentType.JSON).body(Map.of("id", SIMULATION, "name", "Evaluated")).when().post("/api/simulation/sandbox").then().statusCode(201);
     }

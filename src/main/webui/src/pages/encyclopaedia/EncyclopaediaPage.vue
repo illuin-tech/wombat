@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { TermEntry } from '@/domain/term'
+import { isWombat, type TermEntry } from '@/domain/term'
 import { errorText } from '@/services/api/client'
 import { browseTerms, fetchVocabularies } from '@/services/api/terms'
+import { fetchReconciliationHistory } from '@/services/api/termReconciliation'
 import { asUserDate } from '@/services/format/formatters'
 import { useAsync } from '@/services/tools/useAsync'
 import DataTable from '@/components/DataTable.vue'
@@ -16,6 +17,9 @@ const route = useRoute()
 const router = useRouter()
 const vocabularies = useAsync(fetchVocabularies)
 const results = useAsync(browseTerms)
+/* the latest run's figures for the models, on the reconciliation card */
+const latestRun = useAsync(fetchReconciliationHistory)
+const runModels = computed(() => latestRun.data.value?.runs[0]?.kpis.find(kpis => kpis.format === 'model-id') ?? null)
 const search = ref('')
 const cards = computed(() => typeCards(vocabularies.data.value ?? []))
 const searching = computed(() => search.value.trim().length > 0)
@@ -45,7 +49,10 @@ function closeVocabulary(): void {
   void router.replace({ query })
 }
 
-onMounted(() => vocabularies.run())
+onMounted(() => {
+  void vocabularies.run()
+  void latestRun.run(0, 1)
+})
 onBeforeUnmount(() => clearTimeout(searchTimer))
 </script>
 
@@ -75,7 +82,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
             @keydown.enter="openEntry(entry)"
           >
             <td><span class="term-key">{{ entry.key }}</span></td>
-            <td><span class="vocabulary-tag">{{ entry.vocabulary }}</span></td>
+            <td><span class="vocabulary-tag" :class="{ 'wombat-mark': isWombat(entry.vocabulary) }">{{ entry.vocabulary }}</span></td>
             <td>{{ termType(entry.format)?.label }}</td>
             <td>{{ entry.name }}</td>
           </tr>
@@ -94,7 +101,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           <span v-else class="encyclopaedia-card-total">{{ card.total.toLocaleString('en-US') }}</span>
           <span class="encyclopaedia-card-vocabularies">
             <span v-for="counted in card.vocabularies" :key="counted.vocabulary" class="vocabulary-count">
-              <span class="vocabulary-tag">{{ counted.vocabulary }}</span>
+              <span class="vocabulary-tag" :class="{ 'wombat-mark': isWombat(counted.vocabulary) }">{{ counted.vocabulary }}</span>
               <span class="vocabulary-count-value">{{ counted.count.toLocaleString('en-US') }}</span>
             </span>
             <span
@@ -105,6 +112,25 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           </span>
         </RouterLink>
       </div>
+
+      <RouterLink class="reconciliation-card" :to="{ name: 'encyclopaedia-reconciliation' }">
+        <span class="encyclopaedia-card-label">Reconciliation</span>
+        <span v-if="runModels" class="reconciliation-card-figures">
+          <span class="reconciliation-card-figure">
+            <span class="encyclopaedia-card-total">{{ runModels.anchors.toLocaleString('en-US') }}</span>
+            <span class="page-desc">wombat models</span>
+          </span>
+          <span class="reconciliation-card-figure">
+            <span class="encyclopaedia-card-total">{{ runModels.matched.toLocaleString('en-US') }}</span>
+            <span class="page-desc">of {{ runModels.listed.toLocaleString('en-US') }} model terms matched</span>
+          </span>
+          <span class="reconciliation-card-figure">
+            <span class="encyclopaedia-card-total">{{ runModels.unlinked.toLocaleString('en-US') }}</span>
+            <span class="page-desc">unmatched</span>
+          </span>
+        </span>
+        <span class="page-desc">How the terms of each vocabulary match wombat terms, and why some do not.<template v-if="latestRun.data.value?.runs[0]"> Last run {{ asUserDate(latestRun.data.value.runs[0].startedAt) }}.</template></span>
+      </RouterLink>
 
       <DataTable title="Vocabularies">
         <table class="record-table">
@@ -118,8 +144,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               @click="openVocabulary(state.vocabulary)"
               @keydown.enter="openVocabulary(state.vocabulary)"
             >
-              <td><span class="vocabulary-tag">{{ state.vocabulary }}</span></td>
-              <td><code class="tech-name">{{ state.module }}</code></td>
+              <td><span class="vocabulary-tag" :class="{ 'wombat-mark': isWombat(state.vocabulary) }">{{ state.vocabulary }}</span></td>
+              <td><code v-if="state.module" class="tech-name">{{ state.module }}</code><span v-else>Generated from the others</span></td>
               <td>{{ state.total === 0 ? 'None listed' : state.total.toLocaleString('en-US') }}</td>
               <td>
                 <span v-if="state.failedAt" class="form-error">Last refresh failed</span>

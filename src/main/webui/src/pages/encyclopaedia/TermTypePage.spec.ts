@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { GlossaryKey, TermEntry, VocabularyState } from '@/domain/term'
-import { browseTerms, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import { browseTerms, fetchNeighbours, fetchGlossary, fetchTermEntry, fetchVocabularies } from '@/services/api/terms'
+import { fetchAnchorGraph } from '@/services/api/termReconciliation'
 import TermTypePage from './TermTypePage.vue'
 
-vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchVocabularies: vi.fn(), fetchGlossary: vi.fn() }))
+vi.mock('@/services/api/terms', () => ({ browseTerms: vi.fn(), fetchTermEntry: vi.fn(), fetchNeighbours: vi.fn(), fetchVocabularies: vi.fn(), fetchGlossary: vi.fn() }))
+vi.mock('@/services/api/termReconciliation', () => ({ fetchAnchorGraph: vi.fn() }))
 
 const glossary: GlossaryKey[] = [
   { format: 'model-id', key: 'base-model', description: 'The model this entry is a form of', choices: [] },
@@ -20,7 +22,7 @@ const vocabularies: VocabularyState[] = [
 ]
 const sonnet: TermEntry = {
   format: 'model-id', term: 'openrouter:anthropic/claude-4.5-sonnet-20250929', vocabulary: 'openrouter', key: 'anthropic/claude-4.5-sonnet-20250929',
-  name: 'Anthropic: Claude Sonnet 4.5',
+  name: 'Anthropic: Claude Sonnet 4.5', head: 'wombat:claude-sonnet-4.5',
   metadata: {
     'context-length': { type: 'numeric', value: 1000000, unit: null },
     'input-price': { type: 'price', money: { USD: 3 } },
@@ -28,7 +30,7 @@ const sonnet: TermEntry = {
   },
 }
 const fable: TermEntry = {
-  format: 'model-id', term: 'ecologits:claude-fable-5', vocabulary: 'ecologits', key: 'claude-fable-5', name: null,
+  format: 'model-id', term: 'ecologits:claude-fable-5', vocabulary: 'ecologits', key: 'claude-fable-5', name: null, head: 'wombat:claude-fable-5',
   metadata: {
     architecture: { type: 'text', value: 'moe' },
     'base-model': { type: 'term', term: 'ecologits:claude-fable-4', format: 'model-id' },
@@ -57,6 +59,13 @@ beforeEach(() => {
   vi.mocked(browseTerms).mockResolvedValue({ total: 120, entries: [fable, sonnet] })
   vi.mocked(fetchTermEntry).mockResolvedValue(fable)
   vi.mocked(fetchGlossary).mockResolvedValue([])
+  vi.mocked(fetchNeighbours).mockResolvedValue({
+    term: fable, head: 'claude-fable-5', neighbours: [
+      { entry: fable, match: 'EXACT', relation: null },
+      { entry: { ...sonnet, term: 'modelsdev:anthropic/claude-fable-5', vocabulary: 'modelsdev', key: 'anthropic/claude-fable-5' }, match: 'TRANSLATED', relation: null },
+      { entry: sonnet, match: 'APPROXIMATED', relation: 'snapshot' },
+    ],
+  })
 })
 
 afterEach(() => {
@@ -69,11 +78,11 @@ describe('TermTypePage', () => {
   it('lists a page of the terms of its type, from the query', async () => {
     await render('/encyclopaedia/model-id?q=claude&vocabulary=ecologits&offset=50')
 
-    expect(browseTerms).toHaveBeenCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude', offset: 50, limit: 50 })
+    expect(browseTerms).toHaveBeenCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude', sort: 'key', descending: false, offset: 50, limit: 50 })
     expect(wrapper.find('h2').text()).toBe('Models')
     expect(wrapper.findAll('.term-key').map(key => key.text())).toEqual(['claude-fable-5', 'anthropic/claude-4.5-sonnet-20250929'])
     expect(wrapper.find('.encyclopaedia-pager').text()).toContain('51–52 of 120')
-    expect(wrapper.find('.metadata-tag').text()).toBe('architecture: moe')
+    expect(wrapper.find('thead').text()).not.toContain('Metadata')
   })
 
   it('offers the vocabularies listing terms of its type', async () => {
@@ -91,7 +100,7 @@ describe('TermTypePage', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ offset: '50' })
-    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: '', query: '', offset: 50, limit: 50 })
+    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: '', query: '', sort: 'key', descending: false, offset: 50, limit: 50 })
   })
 
   it('shows the details of the term in the query, with each metadata value as its type has it', async () => {
@@ -105,6 +114,72 @@ describe('TermTypePage', () => {
     expect(details.find('.term-details-value a').attributes('href')).toBe('/encyclopaedia/model-id?term=ecologits:claude-fable-4&q=claude-fable-4&vocabulary=ecologits')
     expect(details.findAll('.term-details-item').map(item => item.text())).toEqual(['Architecture not released', 'Multimodal'])
     expect(wrapper.find('tr.selected .term-key').text()).toBe('claude-fable-5')
+  })
+
+  it('shows the wombat term of the term and its neighbours, the same apart from the variants, each a link', async () => {
+    await render('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
+
+    expect(fetchNeighbours).toHaveBeenCalledWith('model-id', 'ecologits:claude-fable-5')
+    const details = wrapper.find('.term-details')
+    expect(details.text()).toContain('Wombat term')
+    expect(details.findAll('.filter-label').map(label => label.text())).toEqual(['Models', 'Same as', 'Variants', 'Metadata'])
+    const groups = details.findAll('.term-neighbours')
+    expect(groups[0].findAll('a').map(link => link.text())).toEqual(['modelsdev:anthropic/claude-fable-5'])
+    expect(groups[1].text()).toContain('snapshot')
+  })
+
+  it('offers the graph of the anchor a term belongs to, the term ringed, and marks a wombat term', async () => {
+    vi.mocked(fetchTermEntry).mockResolvedValue({ ...fable, term: 'wombat:claude-fable-5', vocabulary: 'wombat', head: null, metadata: {} })
+    vi.mocked(fetchAnchorGraph).mockResolvedValue({
+      root: 'wombat:claude-fable-5',
+      nodes: [
+        { term: 'wombat:claude-fable-5', vocabulary: 'wombat', key: 'claude-fable-5', name: 'Claude Fable 5', anchor: true },
+        { term: 'ecologits:claude-fable-5', vocabulary: 'ecologits', key: 'claude-fable-5', name: null, anchor: false },
+      ],
+      edges: [{ term: 'ecologits:claude-fable-5', head: 'wombat:claude-fable-5', kind: 'same', relation: null, placedBy: [{ rule: 'L4', why: '' }] }],
+      flags: [],
+    })
+    await render('/encyclopaedia/model-id?term=wombat:claude-fable-5')
+
+    expect(fetchAnchorGraph).toHaveBeenCalledWith('model-id', 'wombat:claude-fable-5')
+    expect(wrapper.find('.term-details-head .wombat-verified').exists()).toBe(true)
+    await wrapper.find('.anchor-graph-preview').trigger('click')
+    /* the modal renders in the body */
+    const nodes = [...document.body.querySelectorAll('.graph-node')]
+    expect(nodes.map(node => node.querySelector('text')?.textContent)).toEqual(['ecologits:claude-fable-5', 'wombat:claude-fable-5'])
+    nodes[0].dispatchEvent(new FocusEvent('focus'))
+    await flushPromises()
+    expect(document.body.querySelector('.floating-tip')?.textContent).toContain('Same as wombat:claude-fable-5')
+    expect(document.body.querySelector('.floating-tip .rule-reason code')?.textContent).toBe('L4')
+    nodes[0].dispatchEvent(new FocusEvent('blur'))
+    await flushPromises()
+    expect(document.body.querySelector('.floating-tip')).toBeNull()
+
+    /* a linked term shows its anchor's graph too, itself ringed; a term no wombat term holds, none */
+    vi.mocked(fetchTermEntry).mockResolvedValue(fable)
+    await router.push('/encyclopaedia/model-id?term=ecologits:claude-fable-5')
+    await flushPromises()
+    expect(fetchAnchorGraph).toHaveBeenLastCalledWith('model-id', 'ecologits:claude-fable-5')
+    expect(wrapper.find('.term-details-head .wombat-verified').exists()).toBe(false)
+    expect(wrapper.findAll('.anchor-graph-preview .graph-current')).toHaveLength(1)
+
+    vi.mocked(fetchAnchorGraph).mockRejectedValue(new Error('This term does not match a wombat term.'))
+    await router.push('/encyclopaedia/model-id?term=ecologits:gpt-0')
+    await flushPromises()
+    expect(wrapper.find('.anchor-graph-preview').exists()).toBe(false)
+  })
+
+  it('sorts the list by a key the select offers, either way', async () => {
+    await render('/encyclopaedia/model-id')
+
+    await wrapper.find('#termSort').setValue('name')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ sort: 'name' })
+    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: '', query: '', sort: 'name', descending: false, offset: 0, limit: 50 })
+
+    await wrapper.find('button[aria-label="Ascending, sort descending"]').trigger('click')
+    await flushPromises()
+    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: '', query: '', sort: 'name', descending: true, offset: 0, limit: 50 })
   })
 
   it('links each term of a list, as a merge names its base models', async () => {
@@ -132,7 +207,7 @@ describe('TermTypePage', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ term: 'ecologits:claude-fable-4', q: 'claude-fable-4', vocabulary: 'ecologits' })
-    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude-fable-4', offset: 0, limit: 50 })
+    expect(browseTerms).toHaveBeenLastCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude-fable-4', sort: 'key', descending: false, offset: 0, limit: 50 })
     expect((wrapper.find('#termSearch').element as HTMLInputElement).value).toBe('claude-fable-4')
   })
 
@@ -148,12 +223,6 @@ describe('TermTypePage', () => {
 
     await wrapper.find('.term-details dt .pill-hint').trigger('mouseenter')
     expect(document.body.querySelector('.pill-hint-bubble')?.textContent).toBe('The model this entry is a form of')
-
-    const tag = wrapper.find('.metadata-tag')
-    expect(tag.text()).toMatch(/^base-model: /)
-    expect(tag.classes()).toContain('glossary-key')
-    await wrapper.find('.metadata-tags .pill-hint').trigger('mouseenter')
-    expect(document.body.querySelector('.pill-hint-bubble')?.textContent).toContain('The model this entry is a form of')
   })
 
   it('selects a term from its row, and closes its details', async () => {

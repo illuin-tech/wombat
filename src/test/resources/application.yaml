@@ -8,6 +8,13 @@ quarkus:
     enabled: false
   devservices:
     enabled: false
+  # An in-memory SQLite database lives in its connection: a second one would open an empty database. Evaluations look
+  # terms up in the database while they hold a connection, so the pool keeps one.
+  datasource:
+    sqlite:
+      jdbc:
+        min-size: 1
+        max-size: 1
   kubernetes-client:
     devservices:
       enabled: false

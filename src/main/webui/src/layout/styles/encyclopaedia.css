@@ -27,17 +27,14 @@
 
 /* A type's list and its details: the panel stays in view as the list scrolls */
 .encyclopaedia-browse { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.encyclopaedia-browse > .table-card { flex: 2 1 520px; min-width: 0; overflow-x: auto; container-type: inline-size; }
+.encyclopaedia-browse > .table-card { flex: 1 1 420px; min-width: 0; overflow-x: auto; }
 /* The card's corner decoration sits past its edge: in a scrolling card it would add a horizontal scroll */
 .encyclopaedia-browse > .table-card::after { display: none; }
 .record-table tr.selected td, .record-table .record-row.selected:hover td { background: var(--accent-indigo-soft); }
 .term-key { font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
-.metadata-tags { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; white-space: nowrap; }
-.metadata-tag { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; padding: 1px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text-muted); font-size: 12px; }
-.metadata-more { font-size: 12px; color: var(--text-muted); }
 .encyclopaedia-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
 .encyclopaedia-pager-buttons { display: flex; gap: 8px; }
-.term-details { flex: 1 1 380px; max-width: 560px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.term-details { flex: 1 1 480px; max-width: 820px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .term-details-empty { margin: 0; }
 .term-details-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .term-details-title { display: grid; gap: 6px; min-width: 0; }
@@ -49,12 +46,98 @@
 .term-details .glossary-key { display: inline-flex; align-items: center; gap: 5px; }
 .glossary-star { flex: none; color: var(--accent-indigo); }
 .term-details-item { display: block; }
-/* Under its width, the list keeps its key and name readable rather than squeezing them; the details show the metadata in full */
-@container (max-width: 1000px) {
-  .term-metadata { display: none; }
-}
 /* Stacked under the list on a narrow screen, the panel would be out of view: it is a sheet at the bottom instead */
 @media (max-width: 900px) {
   .term-details { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; max-width: none; max-height: 65vh; z-index: 50; box-shadow: var(--shadow); }
   .term-details-empty { display: none; }
 }
+.term-neighbours { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.term-neighbours li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+
+/* The reconciliation report: its figures, coverage bars, pipeline by stage, and the lists each opens */
+.reconciliation-format { display: grid; gap: 6px; min-width: 200px; }
+.reconciliation-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.reconciliation-figure { display: grid; gap: 4px; align-content: start; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 18px; font-weight: 600; }
+.reconciliation-figure .page-desc { font-size: 12px; font-weight: 400; }
+.reconciliation-intro { margin: 0; padding: 12px 26px 0; }
+.coverage-bar { display: flex; width: 220px; max-width: 100%; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface2); }
+.coverage-segment { display: block; height: 100%; }
+.coverage-same { background: var(--accent-green); }
+.coverage-snapshot { background: var(--accent-blue); }
+.coverage-variant { background: var(--accent-purple); }
+.coverage-unlinked { background: var(--border); }
+.reconciliation-list { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+.reconciliation-list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 26px; font-size: 13px; }
+.reconciliation-targets { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.reconciliation-targets li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.reconciliation-chip { display: inline-block; margin: 0 6px 4px 0; text-decoration: none; }
+.reconciliation-reasons { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 26px; }
+.reconciliation-reason { display: inline-flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.reconciliation-reason.selected, .reconciliation-reason:hover { border-color: var(--accent-indigo); }
+.reconciliation-reason .vocabulary-count-value { border-radius: 20px; }
+
+/* An anchor's graph in the details panel: the review tool's radial layout, panned and zoomed through its viewBox */
+.anchor-graph { display: grid; gap: 8px; }
+.anchor-graph-tools { display: flex; gap: 6px; justify-content: flex-end; }
+.anchor-graph-tools .btn-reset { padding: 4px 10px; }
+.anchor-graph-canvas { width: 100%; height: 340px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: grab; touch-action: none; }
+.anchor-graph-canvas:active { cursor: grabbing; }
+.anchor-graph-tools { align-items: center; }
+.anchor-graph-legend { flex: 1; font-size: 12px; }
+/* A tooltip fixed to the window, beside what it describes: a graph's node, a pipeline's rule */
+.floating-tip { position: fixed; z-index: 2000; display: grid; gap: 4px; box-sizing: border-box; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
+.graph-edge { stroke: var(--text-dim); stroke-width: 1.2; }
+.graph-edge-variant { stroke-dasharray: 5 4; }
+.graph-relation { fill: var(--text-muted); font-size: 11px; }
+.graph-node { cursor: pointer; outline: none; }
+.graph-node:focus-visible circle, .graph-node:focus-visible rect, .graph-node:hover circle, .graph-node:hover rect { stroke: var(--accent-indigo); stroke-width: 3; }
+.graph-anchor { fill: var(--accent-indigo); }
+.graph-label { fill: var(--text); font-size: 12px; font-family: monospace; }
+.graph-label-anchor { font-weight: 700; }
+.graph-tone-0 { fill: var(--accent-green); }
+.graph-tone-1 { fill: var(--accent-blue); }
+.graph-tone-2 { fill: var(--accent-orange); }
+.graph-tone-3 { fill: var(--accent-purple); }
+.graph-tone-4 { fill: var(--accent-yellow); }
+.graph-tone-5 { fill: var(--text-muted); }
+.reconciliation-card { display: grid; gap: 6px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); color: var(--text); text-decoration: none; transition: border-color 0.15s; }
+.reconciliation-card:hover, .reconciliation-card:focus-visible { border-color: var(--accent-indigo); }
+.anchor-graph-preview { display: grid; gap: 4px; justify-items: center; padding: 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: zoom-in; font: inherit; }
+.anchor-graph-preview:hover, .anchor-graph-preview:focus-visible { border-color: var(--accent-indigo); }
+.anchor-graph-preview svg { width: 100%; height: 220px; }
+/* The graph's modal takes most of the screen, past the modals' usual width */
+.asset-modal:has(.anchor-graph) { width: min(1600px, 100%); max-height: 96vh; }
+.asset-modal .anchor-graph { width: 100%; }
+.asset-modal .anchor-graph-canvas { height: calc(96vh - 190px); min-height: 320px; }
+.rule-reasons { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.rule-reason { display: inline-flex; gap: 6px; align-items: baseline; }
+
+/* The pipeline: its stages left to right, each a column of its rules, scrolling sideways past the card's width */
+.pipeline-flow { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; padding: 12px 26px 16px; }
+.pipeline-arrow { align-self: center; color: var(--text-dim); font-size: 18px; }
+.pipeline-stage { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; width: 285px; padding: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.pipeline-stage-head { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); cursor: help; }
+.pipeline-rule { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 6px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.pipeline-rule:hover, .pipeline-rule:focus-visible, .pipeline-rule.selected { border-color: var(--accent-indigo); }
+.pipeline-rule.selected { background: var(--accent-indigo-soft); }
+.pipeline-rule.idle { color: var(--text-muted); }
+.pipeline-rule-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipeline-rule .vocabulary-count-value { border-radius: 20px; }
+
+/* Coverage numbers and the table's keys take their bar segment's colour */
+.coverage-key { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+.coverage-text-same { color: var(--accent-green); }
+.coverage-text-snapshot { color: var(--accent-blue); }
+.coverage-text-variant { color: var(--accent-purple); }
+.coverage-text-unlinked { color: var(--text-muted); }
+
+.term-details-key-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.wombat-verified { color: var(--accent-indigo); font-size: 15px; line-height: 1; }
+.graph-current { fill: none; stroke: var(--accent-orange); stroke-width: 3; }
+.reconciliation-card-figures { display: flex; flex-wrap: wrap; gap: 8px 36px; }
+.reconciliation-card-figure { display: grid; gap: 2px; }
+/* subdued next to the type cards: the run explains the terms, it isn't one of them */
+.reconciliation-card .encyclopaedia-card-total { font-size: 26px; color: var(--text-muted); }
+/* the split pills of the cards clip their content: the ring goes round the whole pill, over it */
+.vocabulary-count:has(.wombat-mark) { outline: 1px solid var(--accent-indigo); outline-offset: -1px; }
+.vocabulary-count .vocabulary-tag.wombat-mark { box-shadow: none; }

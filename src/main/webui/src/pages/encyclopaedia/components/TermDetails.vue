@@ -1,14 +1,30 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { GlossaryKey, TermEntry } from '@/domain/term'
-import { metadataEntries, metadataText, termLocation } from '@/pages/encyclopaedia/model/encyclopaedia'
+import { computed, ref } from 'vue'
+import { isWombat, type Neighbour, type GlossaryKey, type TermEntry } from '@/domain/term'
+import type { AnchorGraph as Graph } from '@/domain/termReconciliation'
+import { neighbourGroups, metadataEntries, metadataText, termLocation } from '@/pages/encyclopaedia/model/encyclopaedia'
 import { errorText } from '@/services/api/client'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import PillHint from '@/components/PillHint.vue'
+import Modal from '@/components/Modal.vue'
+import AnchorGraph from '@/pages/encyclopaedia/components/AnchorGraph.vue'
+import AnchorGraphPreview from '@/pages/encyclopaedia/components/AnchorGraphPreview.vue'
 
-const props = defineProps<{ entry: TermEntry | null; typeLabel: string; module: string | null; loading: boolean; error: unknown; glossary?: readonly GlossaryKey[] }>()
+const props = defineProps<{
+  entry: TermEntry | null
+  neighbours?: readonly Neighbour[]
+  typeLabel: string
+  module: string | null
+  loading: boolean
+  error: unknown
+  glossary?: readonly GlossaryKey[]
+  /** The graph of a wombat term's anchor, null for any other term. */
+  graph?: Graph | null
+}>()
 const emit = defineEmits<{ close: [] }>()
 const metadata = computed(() => metadataEntries(props.entry?.metadata ?? {}, props.glossary))
+const groups = computed(() => neighbourGroups(props.neighbours ?? []))
+const showingGraph = ref(false)
 </script>
 
 <template>
@@ -16,7 +32,12 @@ const metadata = computed(() => metadataEntries(props.entry?.metadata ?? {}, pro
     <div class="term-details-head">
       <div class="term-details-title">
         <span class="filter-label">{{ typeLabel }}</span>
-        <code v-if="entry" class="term-details-key">{{ entry.key }}</code>
+        <span v-if="entry" class="term-details-key-line">
+          <code class="term-details-key">{{ entry.key }}</code>
+          <PillHint v-if="isWombat(entry.vocabulary)" hint="A wombat term: Wombat created it from the vocabularies that list this model, and matches their terms to it." :width="320">
+            <span class="wombat-verified" aria-label="Wombat term">★</span>
+          </PillHint>
+        </span>
         <span v-if="entry?.name">{{ entry.name }}</span>
       </div>
       <button class="btn-reset" type="button" @click="emit('close')">Close</button>
@@ -25,10 +46,31 @@ const metadata = computed(() => metadataEntries(props.entry?.metadata ?? {}, pro
     <SkeletonBlock v-else-if="loading && !entry" width="60%" height="14px" />
     <template v-else-if="entry">
       <dl class="encyclopaedia-facts">
-        <dt>Term</dt><dd><code class="tech-name">{{ entry.term }}</code></dd>
-        <dt>Vocabulary</dt><dd><span class="vocabulary-tag">{{ entry.vocabulary }}</span></dd>
+        <dt>Term</dt><dd><code class="tech-name" :class="{ 'wombat-mark': isWombat(entry.term) }">{{ entry.term }}</code></dd>
+        <dt>Vocabulary</dt><dd><span class="vocabulary-tag" :class="{ 'wombat-mark': isWombat(entry.vocabulary) }">{{ entry.vocabulary }}</span></dd>
         <template v-if="module"><dt>Module</dt><dd><code class="tech-name">{{ module }}</code></dd></template>
+        <template v-if="entry.head && entry.vocabulary !== 'wombat'">
+          <dt>Wombat term</dt>
+          <dd><RouterLink :to="termLocation(entry.format, entry.head)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(entry.head) }">{{ entry.head }}</code></RouterLink></dd>
+        </template>
       </dl>
+      <div v-if="graph" class="term-details-metadata">
+        <span class="filter-label">Graph</span>
+        <p class="page-desc">{{ graph.nodes.length - 1 }} term(s) linked around <code class="tech-name" :class="{ 'wombat-mark': isWombat(graph.root) }">{{ graph.root }}</code>, its variant anchors included.</p>
+        <AnchorGraphPreview :graph="graph" :current="entry.term" @open="showingGraph = true" />
+        <Modal :open="showingGraph" :title="`Links of ${graph.root}`" @close="showingGraph = false">
+          <AnchorGraph :graph="graph" :format="entry.format" :current="entry.term" />
+        </Modal>
+      </div>
+      <div v-for="group in groups" :key="group.label" class="term-details-metadata">
+        <span class="filter-label">{{ group.label }}</span>
+        <ul class="term-neighbours">
+          <li v-for="neighbour in group.neighbours" :key="neighbour.entry.term">
+            <RouterLink :to="termLocation(neighbour.entry.format, neighbour.entry.term)"><code class="tech-name" :class="{ 'wombat-mark': isWombat(neighbour.entry.term) }">{{ neighbour.entry.term }}</code></RouterLink>
+            <span v-if="neighbour.relation" class="vocabulary-tag">{{ neighbour.relation }}</span>
+          </li>
+        </ul>
+      </div>
       <div class="term-details-metadata">
         <span class="filter-label">Metadata</span>
         <dl v-if="metadata.length > 0" class="encyclopaedia-facts">
@@ -44,12 +86,12 @@ const metadata = computed(() => metadataEntries(props.entry?.metadata ?? {}, pro
             </dt>
             <dd class="term-details-value">
               <RouterLink v-if="value.type === 'term'" :to="termLocation(value.format, value.term)">
-                <code class="tech-name">{{ value.term }}</code>
+                <code class="tech-name" :class="{ 'wombat-mark': isWombat(value.term) }">{{ value.term }}</code>
               </RouterLink>
               <template v-else-if="value.type === 'items'">
                 <span v-for="(item, index) in value.items" :key="index" class="term-details-item">
                   <RouterLink v-if="item.type === 'term'" :to="termLocation(item.format, item.term)">
-                    <code class="tech-name">{{ item.term }}</code>
+                    <code class="tech-name" :class="{ 'wombat-mark': isWombat(item.term) }">{{ item.term }}</code>
                   </RouterLink>
                   <template v-else>{{ metadataText(item) }}</template>
                 </span>

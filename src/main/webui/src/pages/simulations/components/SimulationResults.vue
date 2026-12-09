@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { AssetInfo, AssetType } from '@/domain/environment'
 import { PERIOD_LABELS, PERIODS, type SimulationEvaluation, type SimulationPeriod } from '@/domain/simulation'
-import { asDecimal, moneyText } from '@/services/format/formatters'
+import { asQuantity, moneyText } from '@/services/format/formatters'
 import DataTable from '@/components/DataTable.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import ToggleSwitch from '@/components/ToggleSwitch.vue'
@@ -124,9 +124,9 @@ const settingsOpen = ref(false)
                 <span v-if="row.message" class="sim-status-message">{{ row.message }}</span>
               </td>
               <template v-if="impact">
-                <td class="metric gwp bold">{{ asDecimal(row.gwp) }}</td>
-                <td class="metric pe bold">{{ asDecimal(row.pe) }}</td>
-                <td class="metric adp bold">{{ asDecimal(row.adp) }}</td>
+                <td class="metric gwp bold">{{ asQuantity(row.gwp) }}</td>
+                <td class="metric pe bold">{{ asQuantity(row.pe) }}</td>
+                <td class="metric adp bold">{{ asQuantity(row.adp) }}</td>
               </template>
               <td v-if="cost">
                 <template v-if="isPriced(row.cost)">{{ moneyText(row.cost) }}</template>
@@ -140,9 +140,9 @@ const settingsOpen = ref(false)
               <td class="name">Total</td>
               <td />
               <template v-if="impact">
-                <td class="metric gwp bold">{{ asDecimal(total.gwp) }}</td>
-                <td class="metric pe bold">{{ asDecimal(total.pe) }}</td>
-                <td class="metric adp bold">{{ asDecimal(total.adp) }}</td>
+                <td class="metric gwp bold">{{ asQuantity(total.gwp) }}</td>
+                <td class="metric pe bold">{{ asQuantity(total.pe) }}</td>
+                <td class="metric adp bold">{{ asQuantity(total.adp) }}</td>
               </template>
               <td v-if="cost">
                 <template v-if="isPriced(total.cost)">{{ moneyText(total.cost) }}</template>

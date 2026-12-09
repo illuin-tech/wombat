@@ -179,6 +179,8 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .kpi-card::after,
 .chart-card::after,
 .table-card::after { content: ''; position: absolute; right: -24px; top: -24px; width: 90px; height: 90px; border-radius: 50%; opacity: 0.08; pointer-events: none; background: var(--accent-green); }
+/* A table card scrolls sideways for wide tables: its decoration stays within its corner, or it would scroll for nothing */
+.table-card::after { right: 0; top: 0; width: 66px; height: 66px; border-radius: 0 var(--radius) 0 66px; }
 .kpi-card.blue::after,   .chart-card.blue::after   { background: var(--accent-blue); }
 .kpi-card.yellow::after, .chart-card.yellow::after { background: var(--accent-yellow); }
 

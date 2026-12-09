@@ -97,7 +97,7 @@ class SimulationSandboxControllerTest
             .body("payload.assets[0].source.environmentId", is("test"))
             .body("payload.assets[0].source.status", is("in-sync"))
             .body("payload.assets[0].source.syncedAt", notNullValue())
-            .body("payload.assets[0].profile.models[0].model", is("mistral-large-latest"));
+            .body("payload.assets[0].profile.models[0].model", is("wombat:mistral-large-latest"));
 
         given().when().get("/api/simulation/sandbox").then().statusCode(200)
             .body("payload.find { it.id == '" + CREATED + "' }.assetCount", is(1))

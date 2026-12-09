@@ -95,7 +95,7 @@ class AssetInfoTest
         assertEquals(KubernetesAPIModule.TYPE.name(), json.get("type").asText());
         assertEquals("kubeconfig", json.at("/auth/key").asText());
         assertEquals("ns", json.get("namespaces").get(0).asText());
-        assertEquals("c5.large", json.get("profile").get("instanceType").asText());
+        assertEquals("wombat:c5.large", json.get("profile").get("instanceType").asText());
         assertFalse(json.has("environment-id"));
         assertFalse(json.get("profile").has("instance-type"));
         assertEquals("uuid", json.get("uuid").asText());

@@ -25,6 +25,7 @@ import tech.illuin.wombat.engine.module.runtime.CoreDeployment;
 import tech.illuin.wombat.engine.module.runtime.CoreDeploymentService;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.term.TermCatalog;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 
@@ -74,7 +75,7 @@ class ModuleServiceTest
         this.assets = mock(AssetRepository.class);
         this.runtime = mock(CoreRuntime.class);
         this.deployments = mock(CoreDeploymentService.class);
-        this.service = new ModuleService(this.registry, this.assets, this.runtime, this.deployments, new TermCatalog(Map.of(BOAVIZTA, Referential.of(Vocabulary.of("boavizta")))));
+        this.service = new ModuleService(this.registry, this.assets, this.runtime, this.deployments, new TermCatalog(Map.of(BOAVIZTA, Referential.of(Vocabulary.of("boavizta"))), mock(TermRepository.class)));
         this.latest(K8S, LLM);
 
         when(this.assets.countVisibleByType()).thenReturn(Map.of(K8S, 3L));

@@ -16,6 +16,7 @@ import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.engine.connector.ecologits.EcologitsTestData;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.persistence.model.KubernetesMetricEntity;
 
@@ -41,6 +42,7 @@ class ImpactControllerTest
     @Inject BoaviztaClient boaviztaClient;
     @Inject EcologitsClient ecologitsClient;
     @Inject KubernetesMetricRepository datapointRepository;
+    @Inject TermRepository terms;
 
     @BeforeEach
     @Transactional
@@ -51,6 +53,7 @@ class ImpactControllerTest
         Mockito.when(boaviztaClient.getInstanceConfig(any(), any())).thenReturn(BoaviztaTestData.fakeInstanceConfig(8));
         Mockito.when(boaviztaClient.getInstanceImpact(anyBoolean(), anyInt(), any(), any())).thenReturn(BoaviztaTestData.fakeImpactResponse());
         Mockito.when(ecologitsClient.estimate(any())).thenReturn(EcologitsTestData.fakeEstimation());
+        EcologitsTestData.listModels(terms);
 
         datapointRepository.save(metricRow(1_000L, "podA", "api", 100.0));
         datapointRepository.save(metricRow(1_000L, "podA", "worker", 300.0));
@@ -204,7 +207,7 @@ class ImpactControllerTest
             .then()
             .statusCode(200)
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile", notNullValue())
-            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile.instanceType", is("c5.large"))
+            .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].profile.instanceType", is("wombat:c5.large"))
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].serverSpecification", notNullValue())
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].location.namespace", is("test-ns"))
             .body("payload.find { it.assetIdentity.id == 'test-cluster' }.serviceImpacts[0].footprint.energy.use.value", notNullValue())

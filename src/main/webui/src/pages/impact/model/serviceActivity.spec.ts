@@ -25,7 +25,7 @@ function k8s(share: number, vcpu: number | null, nodeCount = 1): KubernetesImpac
 }
 
 function activity(cpuUsage: CPUUsage): KubernetesActivityData {
-  return { regime: 'MEASURED', serviceIds: [], range: TEN_DAYS, cpuUsage, containerShares: {}, containerLocations: {} }
+  return { regime: 'MEASURED', range: TEN_DAYS, cpuUsage, containerShares: {}, containerLocations: {} }
 }
 
 describe('serviceActivity', () => {

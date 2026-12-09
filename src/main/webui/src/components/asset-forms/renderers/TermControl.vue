@@ -9,7 +9,7 @@
       <input
         :id="control.id + '-input'"
         :class="styles.control.input"
-        :style="vocabulary ? { paddingRight: `calc(${vocabulary.length}ch + 28px)` } : undefined"
+        :style="vocabulary ? { paddingRight: `calc(${vocabulary.length}ch + ${isWombat(vocabulary) ? 44 : 28}px)` } : undefined"
         :value="text"
         :disabled="!control.enabled"
         role="combobox"
@@ -25,7 +25,7 @@
         @blur="onBlur"
         @keydown="onKeydown"
       />
-      <span v-if="vocabulary" :id="control.id + '-vocabulary'" class="vocabulary-tag af-term-tag">{{ vocabulary }}</span>
+      <span v-if="vocabulary" :id="control.id + '-vocabulary'" class="vocabulary-tag af-term-tag" :class="{ 'wombat-mark': isWombat(vocabulary) }">{{ vocabulary }}</span>
       <ul v-show="open" :id="control.id + '-suggestions'" ref="list" class="af-term-suggestions" role="listbox">
         <li
           v-for="(suggestion, index) in suggestions"
@@ -39,7 +39,7 @@
           @mousemove="active = index"
         >
           <span class="af-term-key">{{ suggestion.key }}</span>
-          <span class="af-term-vocabulary">{{ suggestion.vocabulary }}</span>
+          <span class="af-term-vocabulary" :class="{ 'vocabulary-tag wombat-mark': isWombat(suggestion.vocabulary) }">{{ suggestion.vocabulary }}</span>
         </li>
       </ul>
     </div>
@@ -52,7 +52,7 @@ import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonfor
 import { ControlWrapper, useVanillaControl } from '@jsonforms/vue-vanilla'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, defineComponent, inject, nextTick, ref, watch } from 'vue'
-import { termParts, type TermEntry } from '@/domain/term'
+import { isWombat, termParts, type TermEntry } from '@/domain/term'
 import { TERM_FORMATS } from '../ajv'
 import { TERM_SUGGESTER_KEY } from '../termSuggester'
 
@@ -164,7 +164,7 @@ const TermControl = defineComponent({
       }
     }
 
-    return { ...input, text, vocabulary, suggestions, active, open, list, optionId, pick, onInput, onFocus, onBlur, onKeydown }
+    return { ...input, isWombat, text, vocabulary, suggestions, active, open, list, optionId, pick, onInput, onFocus, onBlur, onKeydown }
   },
 })
 

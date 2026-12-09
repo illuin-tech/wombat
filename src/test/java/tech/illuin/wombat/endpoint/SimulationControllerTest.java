@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import tech.illuin.wombat.engine.connector.boavizta.BoaviztaTestData;
 import tech.illuin.wombat.engine.connector.ecologits.EcologitsTestData;
+import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 
@@ -29,6 +30,7 @@ class SimulationControllerTest
 {
     @Inject BoaviztaClient boaviztaClient;
     @Inject EcologitsClient ecologitsClient;
+    @Inject TermRepository terms;
 
     private static final String LLM_ASSET_JSON = """
         {
@@ -78,6 +80,7 @@ class SimulationControllerTest
         Mockito.when(boaviztaClient.getInstanceConfig(any(), any())).thenReturn(BoaviztaTestData.fakeInstanceConfig(8));
         Mockito.when(boaviztaClient.getInstanceImpact(anyBoolean(), anyInt(), any(), any())).thenReturn(BoaviztaTestData.fakeImpactResponse());
         Mockito.when(ecologitsClient.estimate(any())).thenReturn(EcologitsTestData.fakeEstimation());
+        EcologitsTestData.listModels(terms);
     }
 
     @Test
@@ -97,7 +100,7 @@ class SimulationControllerTest
             .body("payload[0].footprint.adp", notNullValue())
             .body("payload[0].serviceImpacts.size()", greaterThan(0))
             .body("payload[0].serviceImpacts[0].assetType.name", is("tech.illuin.wombat-module.llm-simulated"))
-            .body("payload[0].serviceImpacts[0].profile.model", is("mistral-large-latest"));
+            .body("payload[0].serviceImpacts[0].profile.model", is("wombat:mistral-large-latest"));
     }
 
     @Test
@@ -115,7 +118,7 @@ class SimulationControllerTest
             .body("payload[0].footprint.gwp", notNullValue())
             .body("payload[0].serviceImpacts.size()", greaterThan(0))
             .body("payload[0].serviceImpacts[0].assetType.name", is("tech.illuin.wombat-module.kubernetes-simulated"))
-            .body("payload[0].serviceImpacts[0].profile.instanceType", is("c5.large"));
+            .body("payload[0].serviceImpacts[0].profile.instanceType", is("wombat:c5.large"));
     }
 
     @Test

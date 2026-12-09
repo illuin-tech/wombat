@@ -4,7 +4,7 @@ import type {DashboardModel, ServiceImpact} from '@/pages/impact/model/aggregate
 import {totalValue} from '@/pages/impact/model/aggregate'
 import {FAMILIES} from '@/domain/assetTypeDisplay'
 import {useTheme} from '@/layout/theme/useTheme'
-import {asDecimal, asPercent} from '@/services/format/formatters'
+import {asPercent, asQuantity} from '@/services/format/formatters'
 import ChartCanvas from '@/components/ChartCanvas.vue'
 import ServiceActivity from '@/pages/impact/components/ServiceActivity.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -99,15 +99,15 @@ function detailOptions(metric: typeof metrics[number]) {
               <img v-if="FAMILIES[service.assetType.family].icon" class="svc-icon" :src="FAMILIES[service.assetType.family].icon!" :alt="FAMILIES[service.assetType.family].label"/>
               {{ service.service }}
             </td>
-            <td class="metric gwp bold">{{ asDecimal(value(service, 'gwp')) }}</td>
-            <td class="metric gwp use">{{ asDecimal(service.footprint.gwp?.embedded.value) }}</td>
-            <td class="metric gwp use">{{ asDecimal(service.footprint.gwp?.use.value) }}</td>
-            <td class="metric pe bold">{{ asDecimal(value(service, 'pe')) }}</td>
-            <td class="metric pe use">{{ asDecimal(service.footprint.pe?.embedded.value) }}</td>
-            <td class="metric pe use">{{ asDecimal(service.footprint.pe?.use.value) }}</td>
-            <td class="metric adp bold">{{ asDecimal(value(service, 'adp')) }}</td>
-            <td class="metric adp use">{{ asDecimal(service.footprint.adp?.embedded.value) }}</td>
-            <td class="metric adp use">{{ asDecimal(service.footprint.adp?.use.value) }}</td>
+            <td class="metric gwp bold">{{ asQuantity(value(service, 'gwp')) }}</td>
+            <td class="metric gwp use">{{ asQuantity(service.footprint.gwp?.embedded.value) }}</td>
+            <td class="metric gwp use">{{ asQuantity(service.footprint.gwp?.use.value) }}</td>
+            <td class="metric pe bold">{{ asQuantity(value(service, 'pe')) }}</td>
+            <td class="metric pe use">{{ asQuantity(service.footprint.pe?.embedded.value) }}</td>
+            <td class="metric pe use">{{ asQuantity(service.footprint.pe?.use.value) }}</td>
+            <td class="metric adp bold">{{ asQuantity(value(service, 'adp')) }}</td>
+            <td class="metric adp use">{{ asQuantity(service.footprint.adp?.embedded.value) }}</td>
+            <td class="metric adp use">{{ asQuantity(service.footprint.adp?.use.value) }}</td>
             <td><span class="badge">{{ share(service.label) }}</span></td>
           </tr>
           <tr :id="`detail-${index + 1}`" class="service-detail" :class="{collapsed: !open.has(service.label)}">

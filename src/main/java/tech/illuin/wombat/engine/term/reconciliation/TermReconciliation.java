@@ -108,9 +108,9 @@ public class TermReconciliation
             details = new RunDetails(rules, flags, unlinked, kpis);
             run.added = applied.added();
             run.moved = applied.moved();
-            run.dropped = applied.dropped();
+            run.kept = applied.kept();
             run.retired = applied.retired();
-            logger.info("Reconciled the terms: {} link(s) added, {} moved, {} dropped, {} key(s) retired", applied.added(), applied.moved(), applied.dropped(), applied.retired());
+            logger.info("Reconciled the terms: {} link(s) added, {} moved, {} kept, {} key(s) retired", applied.added(), applied.moved(), applied.kept(), applied.retired());
             return Optional.of(applied);
         }
         catch (RuntimeException e) {

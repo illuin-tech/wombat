@@ -11,6 +11,7 @@ CREATE TABLE terms
     first_listed_at INTEGER NOT NULL,
     listed_at       INTEGER,
     unlisted_at     INTEGER,
+    successor       TEXT,
     PRIMARY KEY (format, term)
 );
 
@@ -48,18 +49,9 @@ CREATE TABLE term_reconciliations
     finished_at INTEGER,
     added       INTEGER,
     moved       INTEGER,
-    dropped     INTEGER,
+    kept        INTEGER,
     retired     INTEGER,
     error       TEXT
-);
-
-CREATE TABLE term_retired_keys
-(
-    format     TEXT NOT NULL,
-    term       TEXT NOT NULL,
-    successor  TEXT NOT NULL,
-    retired_at INTEGER NOT NULL,
-    PRIMARY KEY (format, term)
 );
 
 CREATE TABLE term_reconciliation_lock

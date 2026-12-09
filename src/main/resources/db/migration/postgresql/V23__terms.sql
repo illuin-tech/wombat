@@ -11,6 +11,7 @@ CREATE TABLE terms
     first_listed_at TIMESTAMP WITH TIME ZONE NOT NULL,
     listed_at       TIMESTAMP WITH TIME ZONE,
     unlisted_at     TIMESTAMP WITH TIME ZONE,
+    successor       TEXT,
     PRIMARY KEY (format, term)
 );
 
@@ -48,18 +49,9 @@ CREATE TABLE term_reconciliations
     finished_at TIMESTAMP WITH TIME ZONE,
     added       BIGINT,
     moved       BIGINT,
-    dropped     BIGINT,
+    kept        BIGINT,
     retired     BIGINT,
     error       TEXT
-);
-
-CREATE TABLE term_retired_keys
-(
-    format     TEXT NOT NULL,
-    term       TEXT NOT NULL,
-    successor  TEXT NOT NULL,
-    retired_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (format, term)
 );
 
 CREATE TABLE term_reconciliation_lock

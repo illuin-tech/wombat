@@ -231,6 +231,16 @@ class TermCatalogTest
         assertEquals(NOW.plusSeconds(3600), catalog.vocabularies().getFirst().failedAt());
     }
 
+    @Test
+    void refresh_leavesOutATermOfAnotherVocabularyThanItsModuleDeclares()
+    {
+        TermCatalog catalog = this.catalog(Map.of("ecologits", listing(ECOLOGITS, ModelId.of(ECOLOGITS, "gpt-4o"), ModelId.of(OPENROUTER, "openai/gpt-4o"))));
+
+        catalog.refresh();
+
+        assertEquals(List.of("ecologits:gpt-4o"), values(catalog.search(TermQuery.of(TermFormat.MODEL_ID, null, "", 0, 10))));
+    }
+
     /* A listing failing for one author leaves its terms out: they stay a while, then count as unlisted until listed again */
     @Test
     void refresh_unlistsATermNoListingHeld_forThreeDays_andListsItAgainWhenItComesBack()

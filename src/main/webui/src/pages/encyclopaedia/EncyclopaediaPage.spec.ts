@@ -49,7 +49,7 @@ async function render(path: string, permissions = ['ui.encyclopaedia.read', 'ui.
 beforeEach(() => {
   vi.mocked(fetchVocabularies).mockResolvedValue(vocabularies)
   vi.mocked(fetchReconciliationHistory).mockResolvedValue({ total: 1, runs: [{
-    startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 0, moved: 0, dropped: 0, retired: 0,
+    startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 0, moved: 0, kept: 0, retired: 0,
     kpis: [{ format: 'model-id', terms: 6400, anchors: 480, variantAnchors: 102, unlinked: 3971, flags: 135, listed: 6300, matched: 2329, coverage: [] }],
   }] })
 })

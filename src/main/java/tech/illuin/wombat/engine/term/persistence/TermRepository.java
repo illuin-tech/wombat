@@ -43,7 +43,7 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
     private final ObjectMapper mapper;
 
     private static final TypeReference<Map<String, MetadataValue>> METADATA = new TypeReference<>() {};
-    private static final String COLUMNS = "format, term, vocabulary, term_key, name, metadata, first_listed_at, listed_at, unlisted_at";
+    private static final String COLUMNS = "format, term, vocabulary, term_key, name, metadata, first_listed_at, listed_at, unlisted_at, successor";
 
     private static final Logger logger = LoggerFactory.getLogger(TermRepository.class);
 
@@ -75,6 +75,11 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
         Set<TermEntity.Key> listed = new HashSet<>();
         for (TermEntry entry : entries)
         {
+            if (!entry.term().vocabulary().equals(vocabulary))
+            {
+                logger.warn("Term {} is not of vocabulary {}, which module {} declares: it is not kept", entry.term().value(), vocabulary, module);
+                continue;
+            }
             Optional<TermFormat> format = TermFormat.of(entry.term().getClass());
             if (format.isEmpty())
             {

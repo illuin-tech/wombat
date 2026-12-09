@@ -14,11 +14,11 @@ import tech.illuin.wombat.engine.term.TermFormat;
 import tech.illuin.wombat.engine.term.persistence.TermEntity;
 import tech.illuin.wombat.engine.term.persistence.TermLinkEntity;
 import tech.illuin.wombat.engine.term.persistence.TermLinkRepository.Applied;
+import tech.illuin.wombat.engine.term.persistence.TermLinkRepository.LinkRow;
 import tech.illuin.wombat.engine.term.persistence.TermLinkRepository;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationEntity;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
-import tech.illuin.wombat.engine.term.persistence.TermRetiredKeyEntity;
 import tech.illuin.wombat.engine.term.reconciliation.result.Link;
 import tech.illuin.wombat.engine.term.reconciliation.result.Unlinked;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
@@ -65,7 +65,7 @@ class TermReconciliationTest
     void emptyTheTerms()
     {
         QuarkusTransaction.requiringNew().run(() -> {
-            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations", "term_retired_keys"))
+            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations"))
                 this.entityManager.createNativeQuery("DELETE FROM " + table).executeUpdate();
             this.entityManager.createNativeQuery("UPDATE term_reconciliation_lock SET owner = NULL, locked_until = NULL").executeUpdate();
         });
@@ -120,9 +120,71 @@ class TermReconciliationTest
 
         assertEquals(Optional.of(new Applied(1, 2, 0, 1)), applied);
         assertEquals("wombat:qwen-3.5", this.link("modelsdev:alibaba/qwen-3-5").head);
-        TermRetiredKeyEntity retired = this.entityManager.find(TermRetiredKeyEntity.class, new TermEntity.Key(FORMAT, "wombat:qwen-3-5"));
-        assertEquals("wombat:qwen-3.5", retired.successor);
+        assertEquals(Optional.of("wombat:qwen-3.5"), this.links.successor(TermFormat.MODEL_ID, "wombat:qwen-3-5"));
         assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:qwen-3-5").isEmpty());
+    }
+
+    /* a veto splits the group into two single-vocabulary ones: no anchor, yet each term keeps its head */
+    @Test
+    void run_keepsTheLinkOfATermItPlacesNowhere_andItsWombatTermListed()
+    {
+        this.list("hf", model("hf:Qwen/Qwen3-32B", Map.of("parameters", MetadataValue.numeric(32762123264L, null))));
+        this.list("modelsdev", model("modelsdev:alibaba/qwen3-32b", Map.of("parameters", MetadataValue.numeric(32800000000L, null))));
+        this.reconciliation("node-a").run();
+
+        this.list("modelsdev", model("modelsdev:alibaba/qwen3-32b", Map.of("parameters", MetadataValue.numeric(8000000000L, null))));
+        Optional<Applied> applied = this.reconciliation("node-a", NOW.plusSeconds(60)).run();
+
+        assertEquals(Optional.of(new Applied(0, 0, 2, 0)), applied);
+        assertEquals(link("wombat:qwen3-32b", "same", null), this.link("hf:Qwen/Qwen3-32B"));
+        assertEquals(TermLinkRepository.KEPT, this.linkEntity("hf:Qwen/Qwen3-32B").matcher);
+        assertEquals(NOW, this.linkEntity("hf:Qwen/Qwen3-32B").linkedAt);
+        assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:qwen3-32b").isPresent());
+    }
+
+    /* the rest of its group went to another anchor; once a bridge places the term there too, its old head follows */
+    @Test
+    void apply_keepsADesertedTermUnderItsHead_thenRetiresTheHeadToWhereItsTermWent()
+    {
+        this.links.apply(TermFormat.MODEL_ID, List.of(model("wombat:foo", Map.of())), List.of(row("hf:lab/Foo-X", "wombat:foo"), row("modelsdev:lab/foo", "wombat:foo")), NOW);
+
+        Applied deserted = this.links.apply(TermFormat.MODEL_ID, List.of(model("wombat:bar", Map.of())), List.of(row("modelsdev:lab/foo", "wombat:bar")), NOW.plusSeconds(60));
+
+        assertEquals(new Applied(0, 1, 1, 0), deserted);
+        assertEquals("wombat:foo", this.linkEntity("hf:lab/Foo-X").head);
+        assertEquals(TermLinkRepository.KEPT, this.linkEntity("hf:lab/Foo-X").matcher);
+        assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:foo").isPresent());
+
+        Applied bridged = this.links.apply(
+            TermFormat.MODEL_ID,
+            List.of(model("wombat:bar", Map.of())),
+            List.of(row("hf:lab/Foo-X", "wombat:bar"), row("modelsdev:lab/foo", "wombat:bar")),
+            NOW.plusSeconds(120)
+        );
+
+        assertEquals(new Applied(0, 1, 0, 1), bridged);
+        assertEquals(TermLinkRepository.RULES, this.linkEntity("hf:lab/Foo-X").matcher);
+        assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:foo").isEmpty());
+        assertEquals(Optional.of("wombat:bar"), this.links.successor(TermFormat.MODEL_ID, "wombat:foo"));
+    }
+
+    /* a model anchor whose one term sits under its snapshot anchor: the term's kept link keeps both, then both follow it */
+    @Test
+    void apply_keepsASnapshotAnchorAndItsModel_whileTheirTermStays_thenRetiresBothToWhereItWent()
+    {
+        LinkRow snapshot = new LinkRow("wombat:m-20250101", "wombat:m", "variant", "snapshot", "test");
+        this.links.apply(TermFormat.MODEL_ID, List.of(model("wombat:m", Map.of()), model("wombat:m-20250101", Map.of())), List.of(snapshot, row("hf:lab/M-20250101", "wombat:m-20250101")), NOW);
+
+        assertEquals(new Applied(0, 0, 2, 0), this.links.apply(TermFormat.MODEL_ID, List.of(), List.of(), NOW.plusSeconds(60)));
+        assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:m").isPresent());
+        assertTrue(this.terms.entry(TermFormat.MODEL_ID, "wombat:m-20250101").isPresent());
+
+        Applied moved = this.links.apply(TermFormat.MODEL_ID, List.of(model("wombat:n", Map.of())), List.of(row("hf:lab/M-20250101", "wombat:n")), NOW.plusSeconds(120));
+
+        assertEquals(new Applied(0, 1, 0, 2), moved);
+        assertEquals(Optional.of("wombat:n"), this.links.successor(TermFormat.MODEL_ID, "wombat:m"));
+        assertEquals(Optional.of("wombat:n"), this.links.successor(TermFormat.MODEL_ID, "wombat:m-20250101"));
+        assertNull(this.linkEntity("wombat:m-20250101"));
     }
 
     @Test
@@ -190,6 +252,12 @@ class TermReconciliationTest
     private static Link link(String head, String kind, String relation)
     {
         return new Link(head, kind, relation);
+    }
+
+    /* a same link, as the rules would place it */
+    private static LinkRow row(String term, String head)
+    {
+        return new LinkRow(term, head, "same", null, "test");
     }
 
     private static TermEntry model(String term, Map<String, MetadataValue> metadata)

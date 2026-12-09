@@ -38,7 +38,7 @@ export interface ReconciliationRun {
   error: string | null
   added: number
   moved: number
-  dropped: number
+  kept: number
   retired: number
   kpis: FormatKpis[]
 }

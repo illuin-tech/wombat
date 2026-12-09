@@ -34,7 +34,7 @@ public class TermLinkEntity
     @Column
     public String relation;
 
-    /** What placed it: {@code rules} */
+    /** What placed it: {@code rules}, or {@code kept} once the rules no longer place it (D22) */
     @Column(nullable = false)
     public String matcher;
 

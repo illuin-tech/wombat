@@ -52,9 +52,11 @@ A run is a function of the terms ever listed, unlisted ones included: a source d
 A term no listing held for three days counts as unlisted: it is no longer served nor resolved to, and its link stays.
 The terms of a vocabulary no module declares any more, e.g. once its extension is removed, go stale the same way, as
 assets and configurations may still name them.
-When a run no longer produces a wombat term, the key is retired to the one holding most of its terms, so that assets
-naming it keep resolving. Replicas share a lock in the database: one runs, the others skip. Each run is logged in
-`term_reconciliations`, with the links it added, moved and dropped, the keys it retired, and its figures; the latest
+A term once linked always has a head: when a run places it nowhere, e.g. once the rest of its group went to another
+anchor, it keeps the link the rules last placed (`kept`), and that link keeps its wombat term listed. When a run no
+longer produces a wombat term and no kept link names it, the key is retired to the one holding most of its terms, so
+that assets naming it keep resolving. Replicas share a lock in the database: one runs, the others skip. Each run is logged in
+`term_reconciliations`, with the links it added, moved and kept, the keys it retired, and its figures; the latest
 run also keeps what each rule applied to, its flags, and the terms it left unlinked, for the report.
 
 ## Resolution

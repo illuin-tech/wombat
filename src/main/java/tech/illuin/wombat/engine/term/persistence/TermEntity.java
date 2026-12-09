@@ -21,7 +21,7 @@ public class TermEntity
     @Id @Column(nullable = false)
     public String format;
 
-    /** As written, e.g. {@code hf:Qwen/Qwen3-32B}, or {@code qwen3-32b} for a wombat term. */
+    /** As written, e.g. {@code hf:Qwen/Qwen3-32B}, or {@code wombat:qwen3-32b} for a wombat term. */
     @Id @Column(nullable = false)
     public String term;
 
@@ -48,6 +48,10 @@ public class TermEntity
     /** When it counted as no longer listed: searches and resolution skip it, its links stay. */
     @Column(name = "unlisted_at", columnDefinition = "INTEGER")
     public Instant unlistedAt;
+
+    /** A retired wombat term's: the wombat term resolution follows it to; null otherwise */
+    @Column
+    public String successor;
 
     public static class Key implements Serializable
     {

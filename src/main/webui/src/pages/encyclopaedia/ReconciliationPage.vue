@@ -152,7 +152,7 @@ onMounted(() => {
     <template v-else>
       <div class="reconciliation-figures">
         <div class="reconciliation-figure"><span class="filter-label">Last run</span><span>{{ asUserDate(run.startedAt) }}</span><span class="page-desc">took {{ durationText(run.durationMs) }}</span></div>
-        <div class="reconciliation-figure"><span class="filter-label">Links</span><span>{{ run.added.toLocaleString('en-US') }} added</span><span class="page-desc">{{ run.moved }} moved, {{ run.dropped }} dropped, {{ run.retired }} key(s) retired</span></div>
+        <div class="reconciliation-figure"><span class="filter-label">Links</span><span>{{ run.added.toLocaleString('en-US') }} added</span><span class="page-desc">{{ run.moved }} moved, {{ run.kept }} kept, {{ run.retired }} key(s) retired</span></div>
         <template v-if="kpis">
           <div class="reconciliation-figure"><span class="filter-label">Terms read</span><span>{{ kpis.terms.toLocaleString('en-US') }}</span></div>
           <div class="reconciliation-figure"><span class="filter-label">Wombat terms</span><span>{{ kpis.anchors.toLocaleString('en-US') }}</span><span class="page-desc">and {{ kpis.variantAnchors.toLocaleString('en-US') }} variant ones</span></div>
@@ -328,7 +328,7 @@ onMounted(() => {
             <td>{{ durationText(row.durationMs) }}</td>
             <td>
               <span v-if="row.error" class="form-error">Failed: {{ row.error }}</span>
-              <span v-else>+{{ row.added }} · {{ row.moved }} moved · −{{ row.dropped }} · {{ row.retired }} retired</span>
+              <span v-else>+{{ row.added }} · {{ row.moved }} moved · {{ row.kept }} kept · {{ row.retired }} retired</span>
             </td>
             <td>{{ row.kpis.find(found => found.format === format)?.anchors.toLocaleString('en-US') ?? '' }}</td>
             <td>{{ row.kpis.find(found => found.format === format)?.unlinked.toLocaleString('en-US') ?? '' }}</td>

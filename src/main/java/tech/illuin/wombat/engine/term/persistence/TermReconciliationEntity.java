@@ -27,7 +27,7 @@ public class TermReconciliationEntity
     public Long moved;
 
     @Column
-    public Long dropped;
+    public Long kept;
 
     @Column
     public Long retired;

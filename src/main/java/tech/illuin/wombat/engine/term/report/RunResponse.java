@@ -16,7 +16,7 @@ import java.util.List;
  * @param error      why it failed, null when it didn't
  * @param added      the links it added
  * @param moved      the links it moved to another wombat term
- * @param dropped    the links it dropped
+ * @param kept       the links it no longer places, kept as they were
  * @param retired    the wombat terms it retired
  * @param kpis       the figures of each format, empty for a failed run
  */
@@ -27,7 +27,7 @@ public record RunResponse(
     String error,
     long added,
     long moved,
-    long dropped,
+    long kept,
     long retired,
     List<FormatKpis> kpis
 ) {
@@ -40,7 +40,7 @@ public record RunResponse(
             run.error,
             orZero(run.added),
             orZero(run.moved),
-            orZero(run.dropped),
+            orZero(run.kept),
             orZero(run.retired),
             kpis
         );

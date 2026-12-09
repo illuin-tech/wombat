@@ -26,7 +26,7 @@ vi.mock('@/services/api/termReconciliation', () => ({
 }))
 
 const kpis = { format: 'model-id', terms: 3, anchors: 1, variantAnchors: 0, unlinked: 1, flags: 1, listed: 3, matched: 2, coverage: [] }
-const run = { startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 2, moved: 0, dropped: 0, retired: 0, kpis: [kpis] }
+const run = { startedAt: '2026-12-06T06:00:00Z', finishedAt: '2026-12-06T06:00:01Z', durationMs: 175, error: null, added: 2, moved: 0, kept: 0, retired: 0, kpis: [kpis] }
 /* One anchor of two vocabularies, a term listed by one only */
 const reconciliation: Reconciliation = {
   run,

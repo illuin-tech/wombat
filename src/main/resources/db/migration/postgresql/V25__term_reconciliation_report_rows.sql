@@ -5,13 +5,13 @@
 CREATE TABLE term_reconciliation_rules
 (
     format      TEXT    NOT NULL,
-    position    INTEGER NOT NULL,
+    position    BIGINT  NOT NULL,
     rule        TEXT    NOT NULL,
     name        TEXT    NOT NULL,
     description TEXT    NOT NULL,
     stage       TEXT    NOT NULL,
     settings    TEXT    NOT NULL, -- the parameters it was built with, as a JSON object
-    applied     INTEGER NOT NULL,
+    applied     BIGINT  NOT NULL,
     PRIMARY KEY (format, position)
 );
 
@@ -19,7 +19,7 @@ CREATE TABLE term_reconciliation_targets
 (
     format   TEXT    NOT NULL,
     rule     TEXT    NOT NULL,
-    position INTEGER NOT NULL,
+    position BIGINT  NOT NULL,
     target   TEXT    NOT NULL,
     why      TEXT    NOT NULL,
     PRIMARY KEY (format, rule, position)
@@ -28,8 +28,8 @@ CREATE TABLE term_reconciliation_targets
 CREATE TABLE term_reconciliation_flags
 (
     format   TEXT    NOT NULL,
-    flag     INTEGER NOT NULL,
-    position INTEGER NOT NULL,
+    flag     BIGINT  NOT NULL,
+    position BIGINT  NOT NULL,
     rule     TEXT    NOT NULL,
     category TEXT    NOT NULL,
     severity TEXT    NOT NULL,

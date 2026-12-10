@@ -67,7 +67,7 @@ class CatalogTermResolverTest
     void listAndReconcile()
     {
         QuarkusTransaction.requiringNew().run(() -> {
-            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations"))
+            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations", "term_reconciliation_rules", "term_reconciliation_targets", "term_reconciliation_flags"))
                 this.entityManager.createNativeQuery("DELETE FROM " + table).executeUpdate();
             this.entityManager.createNativeQuery("UPDATE term_reconciliation_lock SET owner = NULL, locked_until = NULL").executeUpdate();
         });

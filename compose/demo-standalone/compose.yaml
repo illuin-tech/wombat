@@ -1,3 +1,5 @@
+name: wombat-distributed
+
 services:
   wombat:
     container_name: wombat

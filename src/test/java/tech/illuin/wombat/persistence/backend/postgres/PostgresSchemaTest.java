@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PostgresSchemaTest
 {
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        "server_metrics", "model_metrics", "environments", "assets", "asset_config_history",
+        "server_metrics", "model_metrics", "environments", "assets", "asset_profile_history", "asset_configuration_history",
         "users", "api_keys", "role_grants", "secrets", "modules", "core_deployments", "core_instances",
         "simulations", "simulation_assets",
         "terms", "term_links", "term_vocabularies", "term_reconciliations", "term_reconciliation_lock"
@@ -90,7 +90,7 @@ class PostgresSchemaTest
         assertEquals("timestamp with time zone", postgresColumnTypes("environments").get("created_at"));
         assertEquals("timestamp with time zone", postgresColumnTypes("environments").get("disabled_at"));
         assertEquals("timestamp with time zone", postgresColumnTypes("assets").get("deleted_at"));
-        assertEquals("timestamp with time zone", postgresColumnTypes("asset_config_history").get("changed_at"));
+        assertEquals("timestamp with time zone", postgresColumnTypes("asset_profile_history").get("valid_from"));
     }
 
     @Test

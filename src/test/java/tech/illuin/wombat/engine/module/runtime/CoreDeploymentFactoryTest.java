@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -76,7 +77,7 @@ class CoreDeploymentFactoryTest
         TimeRange range = TimeRange.between(Instant.EPOCH, Instant.EPOCH.plus(Duration.ofHours(1)));
 
         CoreDeployment deployment = factory(false, detected).create(1, "id", List.of(BareModule.TYPE.name(), second.type().name(), first.type().name()));
-        deployment.evaluator().computeActivity(asset, range, null);
+        deployment.evaluator().computeActivity(asset, asset.profile(), range, null);
 
         assertEquals(0, first.builds.get());
         assertEquals(1, second.builds.get());
@@ -123,9 +124,9 @@ class CoreDeploymentFactoryTest
         CountedAsset asset = new CountedAsset(AssetIdentity.of("a1", "e1", CountingModule.TYPE), null);
         TimeRange range = TimeRange.between(Instant.EPOCH, Instant.EPOCH.plus(Duration.ofHours(1)));
 
-        deployment.evaluator().computeActivity(asset, range, null);
+        deployment.evaluator().computeActivity(asset, asset.profile(), range, null);
         try (AssetEvaluator evaluator = deployment.newEvaluator()) {
-            evaluator.computeActivity(asset, range, null);
+            evaluator.computeActivity(asset, asset.profile(), range, null);
         }
 
         assertEquals(2, module.builds.get());
@@ -158,6 +159,7 @@ class CoreDeploymentFactoryTest
             () -> new ResolvedContext(List.of()),
             new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
             (identity, type, metrics) -> {},
+            VersionHistory.CURRENT,
             modules,
             new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of())
         );
@@ -195,7 +197,7 @@ class CoreDeploymentFactoryTest
         {
             return Optional.of((services, asset) -> {
                 this.builds.incrementAndGet();
-                return (a, range, filter) -> Optional.empty();
+                return (a, profile, range, filter) -> Optional.empty();
             });
         }
 
@@ -246,7 +248,7 @@ class CoreDeploymentFactoryTest
         {
             return Optional.of((services, asset) -> {
                 this.builds.incrementAndGet();
-                return (a, range, filter) -> Optional.empty();
+                return (a, profile, range, filter) -> Optional.empty();
             });
         }
     }

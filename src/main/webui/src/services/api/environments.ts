@@ -39,6 +39,40 @@ export function fetchEnvironment(id: string): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>(environmentPath(id), { messages: ENVIRONMENT_MESSAGES })
 }
 
+/** A period of an asset's history; `validTo` is null while it is open. */
+interface HistoryPeriod {
+  id: number
+  validFrom: string
+  validTo: string | null
+}
+
+/** A profile an asset declared; one left to infer is inferred as the asset is now. */
+export interface ProfilePeriod extends HistoryPeriod {
+  assetType: string
+  profile: unknown
+}
+
+/** A configuration an asset had: the fields of its definition its resolvers read when resolving. */
+export interface ConfigurationPeriod extends HistoryPeriod {
+  assetType: string
+  configuration: Record<string, unknown>
+}
+
+/** The history of an asset, oldest first: impacts and costs are evaluated with the profile and configuration of the time. */
+export interface AssetHistory {
+  profiles: ProfilePeriod[]
+  configurations: ConfigurationPeriod[]
+}
+
+function assetHistoryPath(environmentId: string, assetId: string): string {
+  return `${environmentPath(environmentId)}/assets/${encodeURIComponent(assetId)}`
+}
+
+/** The profiles and the configurations an asset had over time. */
+export function fetchAssetHistory(environmentId: string, assetId: string): Promise<AssetHistory> {
+  return request<AssetHistory>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
+}
+
 export function createEnvironment(body: EnvironmentCreation): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>('/api/environments', {
     method: 'POST',

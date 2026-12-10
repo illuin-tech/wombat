@@ -27,6 +27,7 @@ import ToggleSwitch from '@/components/ToggleSwitch.vue'
 import AssetEditorModal, { type AssetEditorAdapter } from '@/components/AssetEditorModal.vue'
 import AssetGrid from '@/components/AssetGrid.vue'
 import DashboardLink from '@/pages/environments/components/DashboardLink.vue'
+import AssetHistoryModal from '@/pages/environments/components/AssetHistoryModal.vue'
 import {
   DESCRIPTION_MAX_LENGTH,
   descriptionError,
@@ -60,6 +61,9 @@ const showErrors = ref(false)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
+
+/* The asset whose history is shown */
+const historyAsset = ref<AssetInfo | null>(null)
 
 const editedAsset = ref<AssetInfo | null>(null)
 const assetEditorOpen = ref(false)
@@ -128,6 +132,7 @@ async function load(): Promise<void> {
   loadError.value = null
   try {
     const modulesLoaded = fetchModules()
+    historyAsset.value = null
     if (creating.value) {
       environment.value = null
       Object.assign(form, { name: '', description: '', active: true })
@@ -292,9 +297,11 @@ onMounted(() => void load())
           :types-by-name="typesByName"
           :locked="locked"
           :can-add="canEditAssets"
+          history
           empty-text="No assets in this environment."
           @open="openAsset"
           @add="openAsset(null)"
+          @history="asset => historyAsset = asset"
         />
       </section>
       <p v-else-if="creating" class="form-hint">Assets can be added once the environment is created.</p>
@@ -312,6 +319,8 @@ onMounted(() => void load())
       @saved="onAssetSaved"
       @deleted="onAssetDeleted"
     />
+
+    <AssetHistoryModal v-if="environment" :environment-id="environment.id" :asset="historyAsset" @close="historyAsset = null" />
 
     <ConfirmDeleteDialog
       v-if="environment"

@@ -1,6 +1,7 @@
 package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
@@ -20,7 +21,8 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.model.AssetHistoryInfo;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
@@ -35,7 +37,7 @@ import java.util.List;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 /**
- * The environments, with their assets and the per-asset change history. Those declared by the monitored-environments
+ * The environments, with their assets, and per asset its profile and configuration history. Those declared by the monitored-environments
  * file or a worker are provisioned, kept in sync by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler}
  * and read-only here; the others are managed through this API. Soft-deleted environments are unknown.
  */
@@ -46,13 +48,22 @@ public class EnvironmentController
 {
     private final EnvironmentService service;
     private final AssetRepository assetRepository;
-    private final AssetConfigHistoryRepository historyRepository;
+    private final AssetProfileHistoryRepository profileHistoryRepository;
+    private final AssetConfigurationHistoryRepository configurationHistoryRepository;
+    private final JsonMapper mapper;
 
-    public EnvironmentController(EnvironmentService service, AssetRepository assetRepository, AssetConfigHistoryRepository historyRepository)
-    {
+    public EnvironmentController(
+        EnvironmentService service,
+        AssetRepository assetRepository,
+        AssetProfileHistoryRepository profileHistoryRepository,
+        AssetConfigurationHistoryRepository configurationHistoryRepository,
+        JsonMapper mapper
+    ) {
         this.service = service;
         this.assetRepository = assetRepository;
-        this.historyRepository = historyRepository;
+        this.profileHistoryRepository = profileHistoryRepository;
+        this.configurationHistoryRepository = configurationHistoryRepository;
+        this.mapper = mapper;
     }
 
     @GET
@@ -179,6 +190,11 @@ public class EnvironmentController
         }
     }
 
+    /**
+     * The history of the asset, even deleted: the profiles it declared, each with those inferred from it, and its
+     * configurations. Impacts and costs are resolved and evaluated with the profile and the configuration of the period
+     * they fall into.
+     */
     @GET
     @Path("/{id}/assets/{assetId}/history")
     @Produces(MediaType.APPLICATION_JSON)
@@ -189,20 +205,20 @@ public class EnvironmentController
             schema = @Schema(
                 properties = {
                     @SchemaProperty(name = "status", implementation = Status.class),
-                    @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = AssetHistoryInfo.class)
+                    @SchemaProperty(name = "payload", implementation = AssetHistoryInfo.class)
                 }
             )
         )
     )
-    public Response<List<AssetHistoryInfo>> history(@PathParam("id") String id, @PathParam("assetId") String assetId)
+    public Response<AssetHistoryInfo> history(@PathParam("id") String id, @PathParam("assetId") String assetId)
     {
         try {
             this.service.get(id);
-            return Response.success(
-                this.historyRepository.findByAsset(assetId).stream()
-                    .map(AssetHistoryInfo::from)
-                    .toList()
-            );
+            return Response.success(AssetHistoryInfo.from(
+                this.profileHistoryRepository.findByAsset(assetId, id),
+                this.configurationHistoryRepository.findByAsset(assetId, id),
+                this.mapper
+            ));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());

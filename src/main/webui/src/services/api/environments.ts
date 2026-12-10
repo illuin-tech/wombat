@@ -46,10 +46,18 @@ interface HistoryPeriod {
   validTo: string | null
 }
 
-/** A profile an asset declared; one left to infer is inferred as the asset is now. */
+/** A profile inferred from a declared one (e.g. from a cluster's nodes), as its module recorded it. */
+export interface InferredProfilePeriod extends HistoryPeriod {
+  /** The format its module recorded it in, e.g. `wombat.server.v1`. */
+  format: string
+  profile: unknown
+}
+
+/** A profile an asset declared, with the profiles inferred from it. */
 export interface ProfilePeriod extends HistoryPeriod {
   assetType: string
   profile: unknown
+  inferred: InferredProfilePeriod[]
 }
 
 /** A configuration an asset had: the fields of its definition its resolvers read when resolving. */

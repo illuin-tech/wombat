@@ -133,6 +133,10 @@ wombat:
       enabled: true
       maximum-size: 5000
       expire-after-write: 10m
+    inferred-profiles:
+      # How often the profiles inferred for the assets (e.g. from a cluster's nodes) are recorded, so that each period is
+      # evaluated with the one inferred then; "off" records none, see doc/provisioning.md
+      recording-interval: 10m
 
   module:
     # Modules are enabled or disabled from Settings > Modules

@@ -63,10 +63,10 @@ public class AssetEntity
     @Column(name = "properties", nullable = false)
     public String base;
 
-    /* Its latest profile and configuration: the open ones, the last ones once it is deleted */
+    /* Its latest declared profile and configuration: the open ones, the last ones once it is deleted */
     @Formula(
         "(SELECT p.profile FROM asset_profile_history p WHERE p.asset_id = id AND p.environment_id = environment_id"
-        + " ORDER BY p.valid_from DESC, p.id DESC LIMIT 1)"
+        + " AND p.kind = 'DECLARED' ORDER BY p.valid_from DESC, p.id DESC LIMIT 1)"
     )
     String latestProfile;
 

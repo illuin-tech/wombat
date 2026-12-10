@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -61,6 +62,16 @@ public class AssetRepository extends Repository<AssetEntity, String>
         return getEntityManager()
             .createQuery("FROM AssetEntity WHERE deletedAt IS NULL", AssetEntity.class)
             .getResultList();
+    }
+
+    /**
+     * @return the ids of the assets workers declared, which they sample and infer the profiles of
+     */
+    public Set<String> findWorkerOwnedIds()
+    {
+        return Set.copyOf(getEntityManager()
+            .createQuery("SELECT id FROM AssetEntity WHERE deletedAt IS NULL AND owner IS NOT NULL", String.class)
+            .getResultList());
     }
 
     public Optional<AssetEntity> findVisibleById(String id)

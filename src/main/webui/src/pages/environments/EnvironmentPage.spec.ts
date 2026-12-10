@@ -130,8 +130,8 @@ describe('EnvironmentPage', () => {
   it('opens the history of an asset from its card, without opening the asset', async () => {
     vi.mocked(fetchAssetHistory).mockResolvedValue({
       profiles: [
-        { id: 1, assetType: anthropic.type.name, profile: { location: 'FRA' }, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z' },
-        { id: 2, assetType: anthropic.type.name, profile: { location: 'USA' }, validFrom: '2026-11-02T00:00:00Z', validTo: null },
+        { id: 1, assetType: anthropic.type.name, profile: { location: 'FRA' }, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z', inferred: [] },
+        { id: 2, assetType: anthropic.type.name, profile: { location: 'USA' }, validFrom: '2026-11-02T00:00:00Z', validTo: null, inferred: [] },
       ],
       configurations: [
         { id: 3, assetType: anthropic.type.name, configuration: { scope: 'projects/lab' }, validFrom: '2026-11-01T00:00:00Z', validTo: null },

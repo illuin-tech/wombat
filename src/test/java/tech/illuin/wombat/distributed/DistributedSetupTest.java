@@ -14,6 +14,13 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
+import tech.illuin.wombat.endpoint.response.Response;
+import tech.illuin.wombat.engine.context.asset.InferredProfileSample;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
+import tech.illuin.wombat.persistence.backend.push.WombatProfileClient;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
@@ -73,6 +80,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
@@ -119,6 +127,9 @@ class DistributedSetupTest
 
     @Inject
     LLMModelMetricRepository llmMetrics;
+
+    @Inject
+    AssetProfileHistoryRepository profileHistory;
 
     private Worker east;
     private Worker west;
@@ -186,6 +197,38 @@ class DistributedSetupTest
         assertNull(this.asset("declared"));
         assertNull(this.environments.findById("east").deletedAt);
         assertNull(this.environments.findById("west").deletedAt);
+    }
+
+    /* The aggregator does not reach the workers' clusters: what they infer is recorded under their assets */
+    @Test
+    void workers_sendTheProfilesTheyInfer_whichTheAggregatorRecordsUnderTheirAssets_whenTheyChange()
+    {
+        this.east.declare(environment("east", cluster("east", "inferring")));
+        AssetIdentity inferring = AssetIdentity.of("inferring", "east", KUBERNETES_TYPE);
+        RecordedProfile cloud = new RecordedProfile("wombat.server.v1", "{\"shape\":\"cloud\",\"instanceType\":\"m5.xlarge\"}");
+        RecordedProfile bare = new RecordedProfile("wombat.server.v1", "{\"shape\":\"bare\"}");
+        Instant observed = Instant.now();
+
+        assertEquals(1, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed, cloud))).payload());
+        assertEquals(0, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed.plusSeconds(600), cloud))).payload());
+        AssetProfileHistory recorded = this.profileHistory.findOpen("east.inferring", "east", ProfileKind.INFERRED).orElseThrow();
+        assertEquals(cloud, recorded.recorded());
+        assertEquals(this.profileHistory.findOpen("east.inferring", "east", ProfileKind.DECLARED).orElseThrow().id, recorded.declaredId);
+
+        assertEquals(1, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed.plusSeconds(1200), bare))).payload());
+        assertEquals(bare, this.profileHistory.findOpen("east.inferring", "east", ProfileKind.INFERRED).orElseThrow().recorded());
+    }
+
+    @Test
+    void worker_sendsTheProfileOfAnAssetItHasNotDeclared_whichIsSkipped()
+    {
+        RecordedProfile cloud = new RecordedProfile("wombat.server.v1", "{\"shape\":\"cloud\"}");
+
+        Response<Integer> response = this.west.sendProfiles(List.of(new InferredProfileSample(AssetIdentity.of("undeclared", "west", KUBERNETES_TYPE), Instant.now(), cloud)));
+
+        assertEquals(0, response.payload());
+        assertTrue(response.status().metadata().get("errors").toString().contains("undeclared"));
+        assertTrue(this.profileHistory.findOpen("west.undeclared", "west", ProfileKind.INFERRED).isEmpty());
     }
 
     @Test
@@ -378,11 +421,13 @@ class DistributedSetupTest
         private final WombatStepMeterRegistry registry;
         private final WombatMetricPersister persister;
         private final WombatEnvironmentClient declarations;
+        private final WombatProfileClient profiles;
 
         Worker(String id, AggregatorProperties aggregator)
         {
             this.id = id;
             this.declarations = PushBackendConfig.createClient(WombatEnvironmentClient.class, aggregator, DistributedSetupTest.this.assetMapper);
+            this.profiles = PushBackendConfig.createClient(WombatProfileClient.class, aggregator, DistributedSetupTest.this.mapper);
             this.registry = new WombatStepMeterRegistry(manualConfig(), this.clock, PushBackendConfig.stores(aggregator, id, DistributedSetupTest.this.mapper));
             this.persister = new MicrometerMetricPersister(this.registry);
         }
@@ -395,6 +440,11 @@ class DistributedSetupTest
         void declare(MonitoredEnvironments environments)
         {
             this.declarations.declare(this.id, environments);
+        }
+
+        Response<Integer> sendProfiles(List<InferredProfileSample> samples)
+        {
+            return this.profiles.push(this.id, samples);
         }
 
         /** @return the start of the window closed, on this worker's clock */

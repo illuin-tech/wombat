@@ -36,7 +36,7 @@ The mode also sets which functionalities an instance serves:
 |-------------|--------------------------------------------------------------------------------|--------------|--------------|----------|
 | `ui`        | the web UI and its dashboards, `GET /api/app`                                  | ✓            | ✓            |          |
 | `api-read`  | `/api/impact`, `/api/simulation`, `/api/environments`, `/api/assets`, `/api/modules` | ✓            | ✓            |          |
-| `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments` |              | ✓            |          |
+| `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments`, `POST /api/workers/{worker}/profiles` |              | ✓            |          |
 | `admin`     | `/api/users`, `/api/keys`, `/api/secrets`                                      | ✓            | ✓            |          |
 
 A worker whose environments are also [managed through its API](#environments-managed-through-the-api) serves
@@ -56,7 +56,8 @@ WOMBAT_MODE=aggregator
 ```
 
 An aggregator stores and serves what its workers send: the environments they declare, on
-`PUT /api/workers/{worker}/environments`, and the metrics they sample, on `POST /api/workers/{worker}/metrics`. It samples nothing
+`PUT /api/workers/{worker}/environments`, the metrics they sample, on `POST /api/workers/{worker}/metrics`, and the profiles they
+infer, on `POST /api/workers/{worker}/profiles` (see [inferred profiles](#inferred-profiles)). It samples nothing
 itself, not even the assets of its own environments file: to also sample environments next to the aggregator, run a
 worker there.
 
@@ -99,6 +100,26 @@ declares in the same environment.
 * The aggregator does not check the secrets of declared assets: those of a sampled asset (e.g. a Prometheus password)
   are used by its source, on the worker, and the aggregator does not need to know them.
 * An environment is disabled once no declaration holds it, nor any of its assets.
+
+### Inferred profiles
+
+A cluster whose profile is left to infer has it inferred from its nodes, which only the worker sampling it reaches. So
+the worker infers it, every `wombat.evaluator.inferred-profiles.recording-interval` (10 minutes by default), and sends
+it to the aggregator, which records it under the worker's asset when it changed, from when the worker inferred it (see
+[provisioning](provisioning.md)). The aggregator never infers the profiles of its workers' assets, only reads back what
+they sent; it infers those of its own file's assets itself.
+
+* A worker sends every profile it infers at each run, changed or not: one that failed to be sent (aggregator unreachable)
+  is sent again with the next run, but a change that came and went in between is not recorded.
+* A profile is recorded under the asset's declared profile: one of an asset the aggregator holds no declaration of yet
+  (e.g. sent before the first declaration) is skipped and reported in the response status, then sent again with the
+  next run.
+* The endpoint requires `api.environment.write`, like the declarations.
+* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it would infer the profile itself,
+  without access to the cluster.
+* The aggregator reads the profiles back with its own module: those of the shipped server modules are recorded in a
+  neutral form both read whatever their versions, while a custom module recording its own format needs a version on the
+  aggregator that reads what its workers' version writes.
 
 ## Workers
 
@@ -183,8 +204,8 @@ The Anthropic asset has no source, so the aggregator declares it itself, and nee
 what their sources use.
 
 1. Create the environments of each instance from its template, then edit the clusters (`namespaces`, `profile`) and the
-   Anthropic asset to match yours. Keep the clusters' `profile` declared: an inferred one is read by the aggregator, which
-   has no kubeconfig.
+   Anthropic asset to match yours. A cluster's `profile` may be left to infer: its worker infers it and sends it to the
+   aggregator, see [inferred profiles](#inferred-profiles).
    ```sh
    for node in aggregator worker-east worker-west; do
      cp compose/demo-distributed/$node/monitored-environments.yaml.dist compose/demo-distributed/$node/monitored-environments.yaml

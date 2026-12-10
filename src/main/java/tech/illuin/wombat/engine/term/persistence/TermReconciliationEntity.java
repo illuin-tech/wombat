@@ -36,14 +36,6 @@ public class TermReconciliationEntity
     @Column
     public String error;
 
-    /** Each rule with what it applied to, by format, as JSON: the latest run's only */
-    @Column
-    public String rules;
-
-    /** What the rules flagged, by format, as JSON: the latest run's only */
-    @Column
-    public String flags;
-
     /** The figures of each format, as JSON */
     @Column
     public String kpis;

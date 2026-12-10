@@ -19,6 +19,7 @@ import tech.illuin.wombat.engine.term.persistence.TermLinkRepository;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationEntity;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
+import tech.illuin.wombat.engine.term.reconciliation.result.Flag;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
 import tech.illuin.wombat.engine.term.reconciliation.run.FormatKpis;
 
@@ -63,7 +64,7 @@ class TermReconciliationTest
     void emptyTheTerms()
     {
         QuarkusTransaction.requiringNew().run(() -> {
-            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations"))
+            for (String table : List.of("terms", "term_links", "term_vocabularies", "term_reconciliations", "term_reconciliation_rules", "term_reconciliation_targets", "term_reconciliation_flags"))
                 this.entityManager.createNativeQuery("DELETE FROM " + table).executeUpdate();
             this.entityManager.createNativeQuery("UPDATE term_reconciliation_lock SET owner = NULL, locked_until = NULL").executeUpdate();
         });
@@ -196,8 +197,8 @@ class TermReconciliationTest
         TermReconciliationEntity first = QuarkusTransaction.requiringNew().call(() -> this.entityManager.find(TermReconciliationEntity.class, NOW));
         TermReconciliationEntity latest = this.runs.latest().orElseThrow();
         assertEquals(NOW.plusSeconds(60), latest.startedAt);
-        assertNull(first.rules);
         assertNotNull(first.kpis);
+        assertEquals(ReconciliationPipelines.standard().of(TermFormat.MODEL_ID).orElseThrow().rules().size(), this.runs.rules().get(FORMAT).size());
         FormatKpis models = this.runs.kpis(latest).stream().filter(kpis -> kpis.format().equals(FORMAT)).findFirst().orElseThrow();
         assertEquals(3, models.terms());
         assertEquals(1, models.anchors());
@@ -206,8 +207,10 @@ class TermReconciliationTest
         assertEquals(3, models.listed());
         assertEquals(2, models.matched());
         assertEquals(List.of(new Coverage("hf", 2, 1, 0, 0, 1), new Coverage("modelsdev", 1, 1, 0, 0, 0)), models.coverage());
-        assertTrue(this.runs.flags(latest).get(FORMAT).stream().anyMatch(flag -> flag.category().equals(RunContext.TOO_FEW_VOCABULARIES) && flag.terms().equals(List.of("hf:Qwen/Qwen3-8B"))));
-        assertTrue(this.runs.rules(latest).get(FORMAT).stream().anyMatch(trace -> trace.info().id().equals("L4") && trace.targets().containsKey("hf:Qwen/Qwen3-32B")));
+        assertEquals(List.of(List.of("hf:Qwen/Qwen3-8B")), this.runs.flags(TermFormat.MODEL_ID, RunContext.TOO_FEW_VOCABULARIES, 0, 10).stream().map(Flag::terms).toList());
+        assertEquals(List.of(RunContext.TOO_FEW_VOCABULARIES), this.runs.flagsAbout(TermFormat.MODEL_ID, List.of("hf:Qwen/Qwen3-8B"), List.of()).stream().map(Flag::category).toList());
+        assertTrue(this.runs.rule(TermFormat.MODEL_ID, "L4").orElseThrow().applied() > 0);
+        assertTrue(this.runs.targets(TermFormat.MODEL_ID, "L4", 0, 10).containsKey("hf:Qwen/Qwen3-32B"));
     }
 
     @Test

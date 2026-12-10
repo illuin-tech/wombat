@@ -7,10 +7,9 @@ import tech.illuin.wombat.engine.term.persistence.TermLinkEntity;
 import tech.illuin.wombat.engine.term.persistence.TermLinkRepository;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationEntity;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository.CoveragePage;
+import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository.FlagCount;
 import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
-import tech.illuin.wombat.engine.term.reconciliation.result.Flag;
-import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage.Category;
 import tech.illuin.wombat.engine.term.reconciliation.run.Coverage;
 import tech.illuin.wombat.engine.term.report.GraphResponse.GraphEdge;
@@ -32,9 +31,6 @@ import java.util.stream.Collectors;
 /**
  * The reconciliation report (term-reconciliation-report D1): what the latest run did, read from what it kept, and how
  * the links leave each vocabulary, read from the links. Every figure is computed here, the webui lays them out.
- * <p>
- * shortcut: a rule's terms and the flags are read from the run's JSON on each call, a few MB at most; keep them in rows
- * if the report gets slow.
  */
 public class TermReconciliationReport
 {
@@ -56,8 +52,7 @@ public class TermReconciliationReport
     public Optional<ReconciliationResponse> latest()
     {
         return this.runs.latest().map(run -> {
-            Map<String, List<RuleTrace>> rules = this.runs.rules(run);
-            List<Pipeline> pipelines = rules.entrySet().stream()
+            List<Pipeline> pipelines = this.runs.rules().entrySet().stream()
                 .map(format -> Pipeline.of(format.getKey(), format.getValue()))
                 .toList();
             return new ReconciliationResponse(RunResponse.of(run, this.runs.kpis(run)), pipelines);
@@ -70,12 +65,11 @@ public class TermReconciliationReport
      */
     public Optional<RuleTermsResponse> rule(TermFormat format, String id, int offset, int limit)
     {
-        return this.runs.latest()
-            .flatMap(run -> this.runs.rules(run).getOrDefault(format.format(), List.of()).stream().filter(trace -> trace.info().id().equals(id)).findFirst())
-            .map(trace -> new RuleTermsResponse(
-                Rule.of(trace),
-                trace.targets().size(),
-                trace.targets().entrySet().stream().skip(offset).limit(limit).map(target -> new Target(target.getKey(), target.getValue())).toList()
+        return this.runs.rule(format, id)
+            .map(rule -> new RuleTermsResponse(
+                Rule.of(rule),
+                rule.applied(),
+                this.runs.targets(format, id, offset, limit).entrySet().stream().map(target -> new Target(target.getKey(), target.getValue())).toList()
             ));
     }
 
@@ -85,14 +79,14 @@ public class TermReconciliationReport
      */
     public Optional<List<FlagsResponse.Category>> flagCategories(TermFormat format)
     {
-        return this.runs.latest().map(run -> this.runs.flags(run).getOrDefault(format.format(), List.of()).stream()
-            .collect(Collectors.groupingBy(Flag::category, LinkedHashMap::new, Collectors.toList()))
+        return this.runs.latest().map(run -> this.runs.flagCounts(format).stream()
+            .collect(Collectors.groupingBy(FlagCount::category, LinkedHashMap::new, Collectors.toList()))
             .entrySet()
             .stream()
             .map(category -> new FlagsResponse.Category(
                 category.getKey(),
-                category.getValue().stream().map(Flag::severity).max(Comparator.naturalOrder()).orElseThrow(),
-                category.getValue().size()
+                category.getValue().stream().map(FlagCount::severity).max(Comparator.naturalOrder()).orElseThrow(),
+                category.getValue().stream().mapToLong(FlagCount::count).sum()
             ))
             .toList());
     }
@@ -103,12 +97,10 @@ public class TermReconciliationReport
      */
     public Optional<FlagsResponse> flags(TermFormat format, String category, int offset, int limit)
     {
-        return this.runs.latest().map(run -> {
-            List<Flag> flags = this.runs.flags(run).getOrDefault(format.format(), List.of()).stream()
-                .filter(flag -> category == null || flag.category().equals(category))
-                .toList();
-            return new FlagsResponse(flags.size(), flags.stream().skip(offset).limit(limit).toList());
-        });
+        return this.runs.latest().map(run -> new FlagsResponse(
+            this.runs.flagCounts(format).stream().filter(count -> category == null || count.category().equals(category)).mapToLong(FlagCount::count).sum(),
+            this.runs.flags(format, category, offset, limit)
+        ));
     }
 
     /**
@@ -154,12 +146,7 @@ public class TermReconciliationReport
 
         Set<String> keys = new LinkedHashSet<>();
         nodes.stream().filter(GraphNode::anchor).forEach(node -> keys.add(node.key()));
-        List<Flag> flags = this.runs.latest()
-            .map(run -> this.runs.flags(run).getOrDefault(format.format(), List.of()).stream()
-                .filter(flag -> flag.anchors().stream().anyMatch(keys::contains) || flag.terms().stream().anyMatch(listed::containsKey))
-                .toList())
-            .orElse(List.of());
-        return Optional.of(new GraphResponse(top, nodes, kept, flags));
+        return Optional.of(new GraphResponse(top, nodes, kept, this.runs.flagsAbout(format, listed.keySet(), keys)));
     }
 
     /**

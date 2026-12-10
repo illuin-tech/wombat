@@ -1,7 +1,7 @@
 package tech.illuin.wombat.engine.term.report;
 
+import tech.illuin.wombat.engine.term.persistence.TermReconciliationRepository.RuleRun;
 import tech.illuin.wombat.engine.term.reconciliation.Stage;
-import tech.illuin.wombat.engine.term.reconciliation.result.RuleTrace;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,12 +23,12 @@ public record ReconciliationResponse(RunResponse run, List<Pipeline> pipelines)
     public record Pipeline(String format, List<PipelineStage> stages)
     {
         /**
-         * @param traces the rules of a run, in the order they ran
+         * @param rules the rules of a run, in the order they ran
          */
-        public static Pipeline of(String format, List<RuleTrace> traces)
+        public static Pipeline of(String format, List<RuleRun> rules)
         {
-            Map<Stage, List<Rule>> stages = traces.stream()
-                .collect(Collectors.groupingBy(RuleTrace::stage, LinkedHashMap::new, Collectors.mapping(Rule::of, Collectors.toList())));
+            Map<Stage, List<Rule>> stages = rules.stream()
+                .collect(Collectors.groupingBy(RuleRun::stage, LinkedHashMap::new, Collectors.mapping(Rule::of, Collectors.toList())));
             return new Pipeline(format, stages.entrySet().stream().map(stage -> PipelineStage.of(stage.getKey(), stage.getValue())).toList());
         }
     }
@@ -56,9 +56,9 @@ public record ReconciliationResponse(RunResponse run, List<Pipeline> pipelines)
      */
     public record Rule(String id, String name, String description, Map<String, Object> settings, int applied)
     {
-        public static Rule of(RuleTrace trace)
+        public static Rule of(RuleRun rule)
         {
-            return new Rule(trace.info().id(), trace.info().name(), trace.info().description(), trace.settings(), trace.applied());
+            return new Rule(rule.info().id(), rule.info().name(), rule.info().description(), rule.settings(), rule.applied());
         }
     }
 }

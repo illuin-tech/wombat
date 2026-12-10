@@ -11,8 +11,8 @@ import { fieldChanges, orderHistory, profileSummary } from '@/pages/environments
 import HistoryEntry from '@/pages/environments/components/HistoryEntry.vue'
 
 /**
- * The history of an asset: the profiles it declared and its configurations, which impacts and costs are evaluated with
- * over each period.
+ * The history of an asset: the profiles it declared, each with the profiles inferred from it, and its configurations,
+ * which impacts and costs are evaluated with over each period.
  */
 const props = defineProps<{ environmentId: string; asset: AssetInfo | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -71,7 +71,7 @@ function dates(period: { validFrom: string; validTo: string | null }): string {
           <header class="asset-history-section-head">
             <h3 id="assetHistoryProfiles" class="asset-history-section-title">Profiles</h3>
             <span class="status-chip">{{ periodCount(ordered.profiles.length) }}</span>
-            <p class="form-hint">A profile left to infer (e.g. from a cluster's nodes) is inferred as the asset is now, for every period.</p>
+            <p class="form-hint">A profile left to infer (e.g. from a cluster's nodes) is recorded periodically, under the declared profile it was inferred from.</p>
           </header>
           <p v-if="ordered.profiles.length === 0" class="form-hint asset-history-empty">No profile recorded.</p>
           <ol v-else class="asset-history-list">
@@ -85,6 +85,20 @@ function dates(period: { validFrom: string; validTo: string | null }): string {
                 :value="profile.profile"
                 :changes="changesAt(ordered.profiles, index, period => period.profile)"
               />
+              <ol v-if="profile.inferred.length" class="asset-history-list asset-history-inferred" aria-label="Inferred from it">
+                <li v-for="(inferred, inferredIndex) in profile.inferred" :key="inferred.id" class="asset-history-item inferred">
+                  <div class="asset-history-item-head">
+                    <span class="status-chip" :class="{ good: inferred.validTo === null }">Inferred{{ inferred.validTo === null ? ' · current' : '' }}</span>
+                    <code class="tech-name" title="The format its module recorded it in">{{ inferred.format }}</code>
+                    <span class="asset-history-date">{{ dates(inferred) }}</span>
+                  </div>
+                  <HistoryEntry
+                    :summary="profileSummary(inferred.profile)"
+                    :value="inferred.profile"
+                    :changes="changesAt(profile.inferred, inferredIndex, period => period.profile)"
+                  />
+                </li>
+              </ol>
             </li>
           </ol>
         </section>

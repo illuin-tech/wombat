@@ -12,6 +12,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.configuration.AssetConfiguration;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -88,6 +89,13 @@ public class CachedAssetEvaluator extends AssetEvaluator
             new CostCacheKey(asset.identity(), declared, asset.configuration(), data),
             uncheck(k -> this.delegate.computeCost(asset, declared, data))
         );
+    }
+
+    /** Not cached: the profile-resolvers keep what they infer for as long as they see fit. */
+    @Override
+    public Optional<RecordedProfile> recordProfile(Asset asset) throws WombatEvaluationException
+    {
+        return this.delegate.recordProfile(asset);
     }
 
     @Override

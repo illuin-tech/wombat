@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -62,6 +63,12 @@ public class RuntimeAssetEvaluator extends AssetEvaluator
     public Optional<AssetEvaluation> computeCost(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
     {
         return this.runtime.current().evaluator().computeCost(asset, declared, activity);
+    }
+
+    @Override
+    public Optional<RecordedProfile> recordProfile(Asset asset) throws WombatEvaluationException
+    {
+        return this.runtime.current().evaluator().recordProfile(asset);
     }
 
     /** Resolvers are registered by {@link CoreDeploymentFactory}, from the deployed modules. */

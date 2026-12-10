@@ -8,6 +8,8 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.AssetVersion;
 import tech.illuin.wombat.core.asset.configuration.AssetConfiguration;
+import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistory;
@@ -28,6 +30,7 @@ import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,6 +56,7 @@ class RecordedVersionHistoryTest
     private RecordedVersionHistory history;
     private List<AssetProfileHistory> declared;
     private List<AssetConfigurationHistory> configured;
+    private final List<AssetProfileHistory> inferred = new ArrayList<>();
 
     @BeforeEach
     void setUp()
@@ -64,6 +68,10 @@ class RecordedVersionHistoryTest
         this.configured = new ArrayList<>();
         when(this.profiles.findOverlapping(any(), any(), any(), any())).thenAnswer(invocation -> List.copyOf(this.declared));
         when(configurations.findOverlapping(any(), any(), any(), any())).thenAnswer(invocation -> List.copyOf(this.configured));
+        when(this.profiles.findInferred(any(), any(), any())).thenAnswer(invocation -> {
+            Collection<Long> sources = invocation.getArgument(0);
+            return this.inferred.stream().filter(period -> sources.contains(period.declaredId)).toList();
+        });
     }
 
     @Test
@@ -134,6 +142,40 @@ class RecordedVersionHistoryTest
         this.declared(asset(LARGE), T0, null);
 
         assertEquals(List.of(AssetVersion.of(TimeRange.between(T0, Instant.MAX), LARGE, AssetConfiguration.NONE)), this.history.versions(asset(CURRENT), hours(0, 4)));
+    }
+
+    @Test
+    void inferred_handsBackAsRecordedTheProfilesInferredFromTheVersionsDeclaredProfile()
+    {
+        AssetProfileHistory small = this.declared(asset(SMALL), T0, T0.plus(Duration.ofHours(2)));
+        AssetProfileHistory large = this.declared(asset(LARGE), T0.plus(Duration.ofHours(2)), null);
+        this.inferredFrom(small, new RecordedProfile("acme.v1", "from-small"), T0, T0.plus(Duration.ofHours(2)));
+        this.inferredFrom(large, new RecordedProfile("acme.v1", "first"), T0.plus(Duration.ofHours(2)), T0.plus(Duration.ofHours(3)));
+        this.inferredFrom(large, new RecordedProfile("acme.v2", "second"), T0.plus(Duration.ofHours(3)), null);
+
+        List<RecordedProfilePeriod> periods = this.history.inferred(asset(CURRENT), AssetVersion.of(hours(2, 4), LARGE, AssetConfiguration.NONE));
+
+        assertEquals(List.of(
+            RecordedProfilePeriod.of(TimeRange.between(T0.plus(Duration.ofHours(2)), T0.plus(Duration.ofHours(3))), new RecordedProfile("acme.v1", "first")),
+            RecordedProfilePeriod.of(TimeRange.between(T0.plus(Duration.ofHours(3)), Instant.MAX), new RecordedProfile("acme.v2", "second"))
+        ), periods);
+    }
+
+    @Test
+    void inferred_tellsNothing_whenNoDeclaredPeriodHasTheVersionsProfile()
+    {
+        AssetProfileHistory small = this.declared(asset(SMALL), T0, null);
+        this.inferredFrom(small, new RecordedProfile("acme.v1", "from-small"), T0, null);
+
+        assertEquals(List.of(), this.history.inferred(asset(CURRENT), AssetVersion.of(hours(0, 4), LARGE, AssetConfiguration.NONE)));
+    }
+
+    private void inferredFrom(AssetProfileHistory declared, RecordedProfile recorded, Instant from, Instant to)
+    {
+        AssetProfileHistory period = AssetProfileHistory.inferred(declared, recorded, from);
+        period.id = 100L + this.inferred.size();
+        period.validTo = to;
+        this.inferred.add(period);
     }
 
     @Test

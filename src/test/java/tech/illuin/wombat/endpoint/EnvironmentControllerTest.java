@@ -254,6 +254,7 @@ class EnvironmentControllerTest
             .body("payload.profiles[0].profile.instanceType", is("wombat:c5.large"))
             .body("payload.profiles[0].validFrom", notNullValue())
             .body("payload.profiles[0].validTo", nullValue())
+            .body("payload.profiles[0].inferred", empty())
             .body("payload.configurations", hasSize(1))
             .body("payload.configurations[0].configuration.namespaces", hasItem("test-ns"))
             .body("payload.configurations[0].validTo", nullValue());

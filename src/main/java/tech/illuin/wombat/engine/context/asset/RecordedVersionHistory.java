@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetVersion;
+import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
 import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.engine.context.asset.AssetDefinitions.Parts;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
@@ -25,8 +26,9 @@ import java.util.stream.Stream;
 /**
  * The versions assets had over time, made of their profile history and their configuration history, which
  * {@link AssetHistoryRecorder} keeps for every change: a version starts whenever either does, and is read back by
- * assembling the asset's current base with the profile and the configuration it had then. Inferred profiles are not
- * part of it: a version left to infer is inferred as the asset is now.
+ * assembling the asset's current base with the profile and the configuration it had then. The profiles inferred over a
+ * version are those {@link InferredProfileRecorder} recorded from its declared profile, handed back as recorded: the
+ * module's profile-resolver reads them.
  * <p>
  * A recorded part that cannot be read back (e.g. recorded for another type of asset, or no longer valid) is the asset's
  * current one; an asset with no history over a range is as it is now: the history only starts with what was recorded.
@@ -88,6 +90,30 @@ public class RecordedVersionHistory implements VersionHistory
             versions.add(this.read(asset, current, profile, configuration).over(TimeRange.between(from, to)));
         }
         return versions;
+    }
+
+    /**
+     * The declared periods over the version's range with its profile are those its inferred profiles were inferred from.
+     */
+    @Override
+    public List<RecordedProfilePeriod> inferred(Asset asset, AssetVersion version)
+    {
+        Instant start = version.range().start().isBefore(EARLIEST) ? EARLIEST : version.range().start();
+        Instant end = version.range().end().isAfter(LATEST) ? LATEST : version.range().end();
+        if (!start.isBefore(end))
+            return List.of();
+
+        Parts current = this.definitions.split(asset);
+        List<Long> sources = this.profiles.findOverlapping(asset.identity().id(), asset.identity().environmentId(), start, end).stream()
+            .filter(period -> !isEmpty(period.validFrom, period.validTo))
+            .filter(period -> this.read(asset, current, period, null).profile().equals(version.profile()))
+            .map(period -> period.id)
+            .toList();
+
+        return this.profiles.findInferred(sources, start, end).stream()
+            .filter(period -> !isEmpty(period.validFrom, period.validTo))
+            .map(period -> RecordedProfilePeriod.of(TimeRange.between(period.validFrom, period.validTo != null ? period.validTo : Instant.MAX), period.recorded()))
+            .toList();
     }
 
     /**

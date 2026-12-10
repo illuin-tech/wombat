@@ -177,7 +177,7 @@ class WombatModuleConfigTest
             @Override
             public WombatProperties.EvaluatorProperties evaluator()
             {
-                return () -> null;
+                return null;
             }
 
             @Override

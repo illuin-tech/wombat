@@ -17,6 +17,7 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHis
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
@@ -87,32 +88,35 @@ class AssetHistoryRecorderTest
     }
 
     @Test
-    void aChangeOfProfileOpensAnotherPeriod()
+    void aChangeOfProfileOpensAnotherPeriod_andClosesTheInferredOne()
     {
-        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(asset(SMALL))));
+        when(this.profiles.findOpen("a1", "e1", ProfileKind.DECLARED)).thenReturn(Optional.of(declared(asset(SMALL))));
 
         this.recorder.record(AssetConfigAction.UPDATE, entity(asset(LARGE)));
 
         this.openedProfile();
         verify(this.configurations, never()).open(any());
+        verify(this.profiles).closeOpen(eq("a1"), eq("e1"), eq(ProfileKind.INFERRED), any());
     }
 
     @Test
-    void aChangeOfConfigurationOpensAnotherPeriod()
+    void aChangeOfConfigurationOpensAnotherPeriod_andClosesTheInferredProfile()
     {
-        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(vertex("projects/a", null))));
+        when(this.profiles.findOpen("a1", "e1", ProfileKind.DECLARED)).thenReturn(Optional.of(declared(vertex("projects/a", null))));
         when(this.configurations.findOpen("a1", "e1")).thenReturn(Optional.of(configured(vertex("projects/a", null))));
 
         this.recorder.record(AssetConfigAction.UPDATE, entity(vertex("projects/b", null)));
 
         verify(this.profiles, never()).open(any());
         assertTrue(this.openedConfiguration().configuration.contains("projects/b"));
+        // What was inferred was inferred within the former namespaces or scope
+        verify(this.profiles).closeOpen(eq("a1"), eq("e1"), eq(ProfileKind.INFERRED), any());
     }
 
     @Test
     void aChangeOfProfileOrConfigurationMarksTheAssetUpdated_aChangeOfNeitherDoesNot()
     {
-        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(vertex("projects/a", null))));
+        when(this.profiles.findOpen("a1", "e1", ProfileKind.DECLARED)).thenReturn(Optional.of(declared(vertex("projects/a", null))));
         when(this.configurations.findOpen("a1", "e1")).thenReturn(Optional.of(configured(vertex("projects/a", null))));
         AssetEntity unchanged = entity(vertex("projects/a", null));
         AssetEntity reconfigured = entity(vertex("projects/b", null));
@@ -128,7 +132,7 @@ class AssetHistoryRecorderTest
     @Test
     void aChangeOfAnotherSettingOnlyStoresTheBase()
     {
-        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(vertex("projects/a", null))));
+        when(this.profiles.findOpen("a1", "e1", ProfileKind.DECLARED)).thenReturn(Optional.of(declared(vertex("projects/a", null))));
         when(this.configurations.findOpen("a1", "e1")).thenReturn(Optional.of(configured(vertex("projects/a", null))));
         AssetEntity entity = entity(vertex("projects/a", "http://proxy:3128"));
 
@@ -137,6 +141,7 @@ class AssetHistoryRecorderTest
         assertTrue(entity.base.contains("http://proxy:3128"));
         verify(this.profiles, never()).open(any());
         verify(this.configurations, never()).open(any());
+        verify(this.profiles, never()).closeOpen(any(), any(), eq(ProfileKind.INFERRED), any());
     }
 
     @Test
@@ -144,7 +149,8 @@ class AssetHistoryRecorderTest
     {
         this.recorder.record(AssetConfigAction.DELETE, entity(vertex("projects/a", null)));
 
-        verify(this.profiles).closeOpen(eq("a1"), eq("e1"), any());
+        verify(this.profiles).closeOpen(eq("a1"), eq("e1"), eq(ProfileKind.DECLARED), any());
+        verify(this.profiles).closeOpen(eq("a1"), eq("e1"), eq(ProfileKind.INFERRED), any());
         verify(this.configurations).closeOpen(eq("a1"), eq("e1"), any());
         verify(this.profiles, never()).open(any());
     }
@@ -154,7 +160,7 @@ class AssetHistoryRecorderTest
     {
         AssetEntity entity = entity(asset(SMALL));
         entity.properties = new UnrecognizedAsset(entity.properties.identity(), MAPPER.writeValueAsString(asset(LARGE)));
-        when(this.profiles.findOpen("a1", "e1")).thenReturn(Optional.of(declared(asset(SMALL))));
+        when(this.profiles.findOpen("a1", "e1", ProfileKind.DECLARED)).thenReturn(Optional.of(declared(asset(SMALL))));
 
         this.recorder.record(AssetConfigAction.UPDATE, entity);
 

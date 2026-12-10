@@ -17,6 +17,7 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHis
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 
 import java.time.Instant;
@@ -27,7 +28,8 @@ import java.util.Optional;
  * Stores every change of an asset, those applied by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler}
  * and those made through the API, in the parts an asset is stored as ({@link AssetDefinitions}): its base on the
  * entity, and, when they change, a new period of its profile in {@link AssetProfileHistory} and of its configuration in
- * {@link AssetConfigurationHistory}. Inferred profiles are not recorded: they are inferred as the asset is now.
+ * {@link AssetConfigurationHistory}, closing the profile inferred from the former ones. Inferred profiles are recorded by
+ * {@link InferredProfileRecorder}.
  */
 @ApplicationScoped
 public class AssetHistoryRecorder
@@ -49,8 +51,8 @@ public class AssetHistoryRecorder
 
     /**
      * A deletion closes the asset's open periods. Another change stores the asset's base, and opens a new period of its
-     * profile or of its configuration when it changed (or its type did). A change of either is a change of the asset,
-     * though its row may be left as is: it is then marked updated.
+     * profile or of its configuration when it changed (or its type did), closing the inferred profile. A change of either
+     * is a change of the asset, though its row may be left as is: it is then marked updated.
      *
      * @throws IllegalStateException when the asset cannot be stored in parts, a module error
      */
@@ -60,7 +62,8 @@ public class AssetHistoryRecorder
         Instant at = EnvironmentEntity.now();
         if (action == AssetConfigAction.DELETE)
         {
-            this.profiles.closeOpen(entity.id, entity.environmentId, at);
+            this.profiles.closeOpen(entity.id, entity.environmentId, ProfileKind.DECLARED, at);
+            this.profiles.closeOpen(entity.id, entity.environmentId, ProfileKind.INFERRED, at);
             this.configurations.closeOpen(entity.id, entity.environmentId, at);
             return;
         }
@@ -70,7 +73,11 @@ public class AssetHistoryRecorder
         boolean profileChanged = this.recordProfile(entity, parts, at);
         boolean configurationChanged = this.recordConfiguration(entity, parts, at);
         if (profileChanged || configurationChanged)
+        {
+            /* What was inferred was inferred from the former profile and configuration, e.g. other namespaces */
+            this.profiles.closeOpen(entity.id, entity.environmentId, ProfileKind.INFERRED, at);
             entity.updatedAt = at;
+        }
     }
 
     /**
@@ -85,7 +92,7 @@ public class AssetHistoryRecorder
             logger.debug("The profile of asset {} cannot be read from its definition, its profile history is left as is", entity.id);
             return false;
         }
-        Optional<AssetProfileHistory> open = this.profiles.findOpen(entity.id, entity.environmentId);
+        Optional<AssetProfileHistory> open = this.profiles.findOpen(entity.id, entity.environmentId, ProfileKind.DECLARED);
         if (open.isPresent() && open.get().assetType.equals(entity.type) && this.sameProfile(entity.properties, parts, open.get().profile))
             return false;
 

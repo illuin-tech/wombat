@@ -23,7 +23,7 @@ public class CatalogTermResolver implements TermResolver
     }
 
     @Override
-    public TermResolution resolve(Term term, Vocabulary target)
+    public Optional<TermResolution> resolve(Term term, Vocabulary target)
     {
         return DIRECT.resolve(term, target);
     }

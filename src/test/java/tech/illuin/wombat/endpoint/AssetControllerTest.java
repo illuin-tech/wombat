@@ -9,10 +9,14 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetVersion;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
+import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.engine.context.asset.RecordedVersionHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
@@ -234,10 +238,20 @@ class AssetControllerTest
             .then().statusCode(200);
         assertEquals(versions, this.recordedVersions.versions(asset, today));
 
+        // A profile inferred from the declared one is handed back as its module recorded it, until the asset is deleted
+        AssetProfileHistory declared = this.profileHistory.findOpen(ASSET, ENVIRONMENT, ProfileKind.DECLARED).orElseThrow();
+        RecordedProfile inferred = new RecordedProfile("acme.v1", "{\"cpu\":4}");
+        this.profileHistory.open(AssetProfileHistory.inferred(declared, inferred, declared.validFrom));
+        AssetVersion versionToday = AssetVersion.current(asset, today);
+        assertEquals(List.of(inferred), this.recordedVersions.inferred(asset, versionToday).stream().map(RecordedProfilePeriod::profile).toList());
+
         given().when().delete("/api/assets/" + ASSET).then().statusCode(204);
         List<AssetVersion> deleted = this.recordedVersions.versions(asset, today);
         assertEquals(1, deleted.size());
         assertTrue(deleted.getFirst().range().end().isBefore(Instant.MAX));
+        List<RecordedProfilePeriod> deletedInferred = this.recordedVersions.inferred(asset, versionToday);
+        assertEquals(1, deletedInferred.size());
+        assertTrue(deletedInferred.getFirst().range().end().isBefore(Instant.MAX));
     }
 
     @Test

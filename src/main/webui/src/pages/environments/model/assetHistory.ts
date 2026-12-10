@@ -3,10 +3,12 @@ import type { AssetHistory } from '@/services/api/environments'
 const newestFirst = (a: { validFrom: string; id: number }, b: { validFrom: string; id: number }): number =>
   b.validFrom.localeCompare(a.validFrom) || b.id - a.id
 
-/** The history newest first: the profiles, and the configurations. */
+/** The history newest first: the profiles, each with the ones inferred from it newest first, and the configurations. */
 export function orderHistory(history: AssetHistory): AssetHistory {
   return {
-    profiles: [...history.profiles].sort(newestFirst),
+    profiles: [...history.profiles]
+      .sort(newestFirst)
+      .map(profile => ({ ...profile, inferred: [...profile.inferred].sort(newestFirst) })),
     configurations: [...history.configurations].sort(newestFirst),
   }
 }

@@ -6,8 +6,11 @@ describe('orderHistory', () => {
   it('lists the profiles and the configurations newest first', () => {
     const history: AssetHistory = {
       profiles: [
-        { id: 1, assetType: 't', profile: {}, validFrom: '2026-01-01', validTo: '2026-02-01' },
-        { id: 4, assetType: 't', profile: {}, validFrom: '2026-02-01', validTo: null },
+        { id: 1, assetType: 't', profile: {}, validFrom: '2026-01-01', validTo: '2026-02-01', inferred: [] },
+        { id: 4, assetType: 't', profile: {}, validFrom: '2026-02-01', validTo: null, inferred: [
+          { id: 5, format: 'f', profile: {}, validFrom: '2026-02-01', validTo: '2026-02-10' },
+          { id: 6, format: 'f', profile: {}, validFrom: '2026-02-10', validTo: null },
+        ] },
       ],
       configurations: [
         { id: 1, assetType: 't', configuration: {}, validFrom: '2026-01-01', validTo: '2026-03-01' },
@@ -18,6 +21,7 @@ describe('orderHistory', () => {
     const ordered = orderHistory(history)
 
     expect(ordered.profiles.map(profile => profile.id)).toEqual([4, 1])
+    expect(ordered.profiles[0].inferred.map(inferred => inferred.id)).toEqual([6, 5])
     expect(ordered.configurations.map(configuration => configuration.id)).toEqual([2, 1])
   })
 })

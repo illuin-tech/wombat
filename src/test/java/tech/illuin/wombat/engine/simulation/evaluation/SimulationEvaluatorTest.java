@@ -318,7 +318,7 @@ class SimulationEvaluatorTest
                 TimeRange range = invocation.getArgument(2);
                 List<ActivityData> slots = range.split().stream()
                     .limit(range.resolution().equals(Duration.between(range.start(), range.end())) ? 1 : this.coveredDays)
-                    .map(slot -> (ActivityData) new LLMActivityData(ActivityRegime.MODELED, Set.of("m"), slot, Map.of()))
+                    .map(slot -> (ActivityData) new LLMActivityData(ActivityRegime.MODELED, slot, Map.of()))
                     .toList();
                 return Optional.of(new AssetActivity(asset.identity(), slots));
             });

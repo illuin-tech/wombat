@@ -57,7 +57,7 @@ class EnvironmentControllerTest
             .body("payload.find { it.id == 'test' }.assets.id", hasItem("test-llm"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.namespaces", hasItem("test-ns"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.environmentId", is("test"))
-            .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.profile.'instanceType'", is("c5.large"))
+            .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.profile.'instanceType'", is("wombat:c5.large"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.provisioned", is(true))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.'createdAt'", notNullValue())
             .extract().asString();
@@ -177,9 +177,10 @@ class EnvironmentControllerTest
             .then()
             .statusCode(200)
             .body("payload.profiles", hasSize(1))
-            .body("payload.profiles[0].profile.instanceType", is("c5.large"))
+            .body("payload.profiles[0].profile.instanceType", is("wombat:c5.large"))
             .body("payload.profiles[0].validFrom", notNullValue())
             .body("payload.profiles[0].validTo", nullValue())
+            .body("payload.profiles[0].inferred", empty())
             .body("payload.configurations", hasSize(1))
             .body("payload.configurations[0].configuration.namespaces", hasItem("test-ns"))
             .body("payload.configurations[0].validTo", nullValue());

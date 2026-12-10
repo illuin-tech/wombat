@@ -48,6 +48,10 @@ services:
   boavizta:
     container_name: boavizta
     image: ghcr.io/boavizta/boaviztapi:2.6.0
+    # Rounds to 1% of its min-max spread instead of 10%: Wombat prorates the lifespan's rounded impacts to every slot
+    environment:
+      BOAVIZTA_UNCERTAINTY: "1"
+      BOAVIZTA_MAX_SIG_FIG: "6"
 
   ecologits:
     container_name: ecologits

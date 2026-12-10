@@ -1,6 +1,7 @@
 package tech.illuin.wombat.persistence.backend.push;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -41,7 +42,7 @@ class PushBackendTest
     @Test
     void pushedSamples_areSavedOnTheAggregator()
     {
-        WombatPushClient client = PushBackendConfig.createClient(WombatPushClient.class, this.properties(), this.mapper);
+        WombatPushClient client = PushBackendConfig.createClient(WombatPushClient.class, this.properties(), (JsonMapper) this.mapper);
         PushMetricStore<KubernetesData> store = new PushMetricStore<>(client, "east", this.mapper);
         AssetIdentity asset = AssetIdentity.of("pushed-cluster", "remote", "tech.illuin.wombat-module.kubernetes-api");
         AssetIdentity saved = AssetIdentity.of("east.pushed-cluster", "remote", "tech.illuin.wombat-module.kubernetes-api");

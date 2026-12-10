@@ -2,11 +2,11 @@ package tech.illuin.wombat.engine.context.asset.model;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.jsontype.NamedType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.NamedType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
@@ -49,7 +49,7 @@ import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
 
 class AssetInfoTest
 {
-    private ObjectMapper mapper;
+    private JsonMapper mapper;
 
     @BeforeEach
     void setUp()
@@ -57,12 +57,12 @@ class AssetInfoTest
         mapper = JsonMapper.builder()
             .findAndAddModules()
             .disable(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS)
+            .registerSubtypes(
+                new NamedType(KubernetesAPIAsset.class, "KUBERNETES_API"),
+                new NamedType(LLMPrometheusAsset.class, "LLM_PROMETHEUS"),
+                new NamedType(LLMStaticAsset.class, "LLM_STATIC")
+            )
             .build();
-        mapper.registerSubtypes(
-            new NamedType(KubernetesAPIAsset.class, "KUBERNETES_API"),
-            new NamedType(LLMPrometheusAsset.class, "LLM_PROMETHEUS"),
-            new NamedType(LLMStaticAsset.class, "LLM_STATIC")
-        );
     }
 
     @Test
@@ -161,7 +161,7 @@ class AssetInfoTest
     @Test
     void serializesDynamicModuleAssetTransparently() throws Exception
     {
-        mapper.registerSubtypes(new NamedType(DynamicAsset.class, "tech.illuin.custom"));
+        mapper = mapper.rebuild().registerSubtypes(new NamedType(DynamicAsset.class, "tech.illuin.custom")).build();
 
         AssetEntity entity = stamp(AssetEntity.from("env", new DynamicAsset(AssetIdentity.of("dyn1", "env", "tech.illuin.custom"), new DynamicProfile("prof-1", "test-val"), "custom-value")));
         entity.name = "Dynamic";

@@ -1,29 +1,29 @@
 package tech.illuin.wombat.engine.module.settings;
 
-import com.fasterxml.jackson.core.JsonPointer;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
-import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonPointer;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.util.NamingStrategyImpls;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.exc.ValueInstantiationException;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.WombatModule;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static com.fasterxml.jackson.databind.node.JsonNodeFactory.instance;
-import static com.fasterxml.jackson.databind.JsonNode.OverwriteMode.ALL;
+import static tools.jackson.databind.node.JsonNodeFactory.instance;
+import static tools.jackson.databind.JsonNode.OverwriteMode.ALL;
 
 /**
  * Reads the settings of the modules from {@code wombat.module.settings}: the properties given to a module make a
@@ -41,7 +41,7 @@ public final class ModuleSettingsReader
     private final Validator validator;
 
     public static final String PREFIX = "wombat.module.settings";
-    private static final PropertyNamingStrategies.NamingBase KEBAB_CASE = new PropertyNamingStrategies.KebabCaseStrategy();
+    private static final NamingStrategyImpls KEBAB_CASE = NamingStrategyImpls.KEBAB_CASE;
 
     private static final Logger logger = LoggerFactory.getLogger(ModuleSettingsReader.class);
 
@@ -92,10 +92,10 @@ public final class ModuleSettingsReader
             problems.addAll(violations);
             return violations.isEmpty() ? Optional.of(settings) : Optional.empty();
         }
-        catch (JsonMappingException e) {
+        catch (DatabindException e) {
             problems.add(key + path(e) + ": " + reason(e));
         }
-        catch (IOException e) {
+        catch (JacksonException e) {
             problems.add(key + ": " + e.getMessage());
         }
         return Optional.empty();
@@ -125,15 +125,15 @@ public final class ModuleSettingsReader
         return document;
     }
 
-    private static String path(JsonMappingException e)
+    private static String path(DatabindException e)
     {
         StringBuilder path = new StringBuilder();
-        for (JsonMappingException.Reference reference : e.getPath())
-            path.append(reference.getFieldName() != null ? "." + reference.getFieldName() : "[" + reference.getIndex() + "]");
+        for (DatabindException.Reference reference : e.getPath())
+            path.append(reference.getPropertyName() != null ? "." + reference.getPropertyName() : "[" + reference.getIndex() + "]");
         return path.toString();
     }
 
-    private static String reason(JsonMappingException e)
+    private static String reason(DatabindException e)
     {
         if (e instanceof UnrecognizedPropertyException)
             return "not a setting of this module";

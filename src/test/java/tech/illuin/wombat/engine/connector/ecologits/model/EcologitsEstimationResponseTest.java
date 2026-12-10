@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.connector.ecologits.model;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationResponse;
 import org.junit.jupiter.api.Test;
 

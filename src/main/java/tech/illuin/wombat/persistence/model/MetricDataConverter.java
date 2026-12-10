@@ -1,8 +1,9 @@
 package tech.illuin.wombat.persistence.model;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.persistence.AttributeConverter;
 import tech.illuin.wombat.core.source.data.MetricData;
 
@@ -17,7 +18,7 @@ public abstract class MetricDataConverter<T extends MetricData> implements Attri
 {
     private final Class<T> type;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     protected MetricDataConverter(Class<T> type)
     {
@@ -32,7 +33,7 @@ public abstract class MetricDataConverter<T extends MetricData> implements Attri
         try {
             return MAPPER.writeValueAsString(attribute);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize metric data", e);
         }
     }
@@ -45,7 +46,7 @@ public abstract class MetricDataConverter<T extends MetricData> implements Attri
         try {
             return MAPPER.readValue(dbData, this.type);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize metric data: " + dbData, e);
         }
     }

@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.context.asset;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -62,7 +62,7 @@ public class AssetDefinitionReader
                 return new UnrecognizedAsset(unrecognized.identity(), node.toString());
             return asset;
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new InvalidAssetException("Invalid properties for asset " + identity.id() + " of type " + identity.assetType() + ": " + e.getOriginalMessage());
         }
     }

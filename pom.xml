@@ -69,7 +69,7 @@
         <jdbc.sqlite.version>3.0.11</jdbc.sqlite.version>
         <aws.sdk.version>2.59.15</aws.sdk.version>
         <record-builder.version>53</record-builder.version>
-        <feign.version>13.18</feign.version>
+        <feign.version>13.19</feign.version>
         <jsonschema.version>4.38.0</jsonschema.version>
         <json-schema-validator.version>2.0.1</json-schema-validator.version>
         <rgxgen.version>3.1</rgxgen.version>

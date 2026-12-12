@@ -23,7 +23,7 @@ public class TermCatalogRefresh
     @Scheduled(
         identity = "wombat-term-catalog-refresh",
         every = "${wombat.module.referential.refresh-every:24h}",
-        delayed = "${wombat.module.referential.refresh-delay:15s}",
+        delayed = "${wombat.module.referential.refresh-delay:30s}",
         concurrentExecution = Scheduled.ConcurrentExecution.SKIP
     )
     void refresh()

@@ -53,7 +53,7 @@ public interface WombatModuleProperties
 
         /** How long after startup the terms are first listed, so that listing them doesn't slow the startup down. */
         @WithName("refresh-delay")
-        @WithDefault("15s")
+        @WithDefault("30s")
         String refreshDelay();
     }
 

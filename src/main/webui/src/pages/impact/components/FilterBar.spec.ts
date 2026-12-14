@@ -1,10 +1,21 @@
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import FilterBar from '@/pages/impact/components/FilterBar.vue'
 import DateRangePicker from '@/components/DateRangePicker.vue'
 import type {AssetInfo, LiveEnvironment} from '@/domain/environment'
 import {resetServices, servicesState} from '@/pages/impact/model/useDashboardQuery'
+
+const session = vi.hoisted(() => ({setPermissions: (_permissions: string[]): void => {}}))
+
+vi.mock('@/services/auth/session', async () => {
+  const {readonly, ref} = await import('vue')
+  const appInfo = ref<unknown>(null)
+  session.setPermissions = permissions => {
+    appInfo.value = {auth: {enabled: true}, user: {authenticated: true, name: 'someone', roles: [], permissions}, ui: {maxDateRange: {millis: 0, label: ''}}}
+  }
+  return {useAppInfo: () => ({appInfo: readonly(appInfo)}), loadAppInfo: vi.fn()}
+})
 
 const assetA: AssetInfo = {id: 'a', name: 'Asset A', namespace: 'one', type: 'container'}
 const assetB: AssetInfo = {id: 'b', name: 'Asset B', namespace: 'two', type: 'container'}
@@ -18,11 +29,15 @@ const to = '2026-11-01T00:00'
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: [{path: '/impact/:environment', name: 'impact', component: {template: '<div />'}}],
+    routes: [
+      {path: '/impact/:environment', name: 'impact', component: {template: '<div />'}},
+      {path: '/environments/:id', name: 'environment', component: {template: '<div />'}},
+    ],
   })
 }
 
-async function mountFilter(selection = new Map<string, string[]>()) {
+async function mountFilter(selection = new Map<string, string[]>(), permissions: string[] = []) {
+  session.setPermissions(permissions)
   const router = makeRouter()
   await router.push({name: 'impact', params: {environment: 'env'}, query: {from, to}})
   await router.isReady()
@@ -100,6 +115,22 @@ describe('FilterBar selection', () => {
 
     expect(servicesState.value).toEqual({environment: 'env', services: ['a=api', 'b=api']})
     expect(router.currentRoute.value.query).toEqual({from, to})
+    wrapper.unmount()
+  })
+
+  it('links to the environment configuration for those who may read it', async () => {
+    const {router, wrapper} = await mountFilter(new Map(), ['ui.dashboard.read', 'ui.environments.read'])
+    await wrapper.get('#envConfigure').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/environments/env')
+    wrapper.unmount()
+  })
+
+  it('leaves the link out for those who may not read environments', async () => {
+    const {wrapper} = await mountFilter(new Map(), ['ui.dashboard.read'])
+
+    expect(wrapper.find('#envConfigure').exists()).toBe(false)
     wrapper.unmount()
   })
 })

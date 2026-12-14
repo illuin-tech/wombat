@@ -149,6 +149,12 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .container-trigger:hover, .container-trigger.open { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }
 .trigger-chevron { color: var(--text-dim); transition: transform 0.2s; flex-shrink: 0; }
 .container-trigger.open .trigger-chevron { transform: rotate(180deg); }
+/* A button glued to the right of a picker, acting on what it picked */
+.picker-addon { display: flex; align-items: stretch; }
+.picker-addon .container-picker { flex: 1; }
+.picker-addon .container-picker:has(+ .picker-addon-button) .container-trigger { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.picker-addon-button { display: flex; align-items: center; padding: 0 10px; background: var(--surface2); border: 1.5px solid var(--border); border-left: none; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-muted); transition: color 0.15s, background 0.15s; }
+.picker-addon-button:hover, .picker-addon-button:focus-visible { color: var(--accent-green); background: var(--surface); }
 .container-dropdown { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 100; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm); min-width: 100%; width: max-content; max-width: 360px; box-shadow: var(--shadow); }
 .container-dropdown.open { display: flex; flex-direction: column; }
 .container-search { background: transparent; border: none; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; padding: 10px 14px; outline: none; width: 100%; }

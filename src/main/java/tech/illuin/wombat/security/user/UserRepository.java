@@ -1,7 +1,10 @@
 package tech.illuin.wombat.security.user;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
 import java.util.Collection;
 import java.util.List;
@@ -26,11 +29,14 @@ public class UserRepository extends Repository<UserEntity, String>
         return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
     }
 
-    public List<UserEntity> findAllByName()
+    /**
+     * @param query only the users whose name, or subject without one, or email contains it, every one when null
+     * @return the users by name, or subject without one, the oldest first among namesakes
+     */
+    public Page<UserEntity> findPage(String query, Slice slice)
     {
-        return getEntityManager()
-            .createQuery("FROM UserEntity ORDER BY LOWER(COALESCE(name, subject))", UserEntity.class)
-            .getResultList();
+        Where where = new Where().contains(query, "COALESCE(e.name, e.subject)", "e.email");
+        return this.findPage(where, "LOWER(COALESCE(e.name, e.subject)), e.createdAt, e.id", slice);
     }
 
     public List<UserEntity> findByIds(Collection<String> ids)

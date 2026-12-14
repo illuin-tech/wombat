@@ -95,6 +95,26 @@ export async function requestResponse<T>(url: string, options: RequestOptions = 
   return (await response.json()) as ApiResponse<T>
 }
 
+/** A page of a listing, with how many rows match its filters. */
+export interface Paged<T> {
+  rows: T[]
+  total: number
+}
+
+export type ListQuery = Record<string, string | number | boolean | readonly string[] | null | undefined>
+
+/** Requests a page of a listing: `query` leaves out empty and false values, and repeats arrays. */
+export async function requestPage<T>(url: string, query: ListQuery, options: RequestOptions = {}): Promise<Paged<T>> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query))
+    for (const item of Array.isArray(value) ? value : [value])
+      if (item !== null && item !== undefined && item !== '' && item !== false)
+        params.append(key, String(item))
+  const response = await requestResponse<T[]>(params.size > 0 ? `${url}?${params}` : url, options)
+  const total = statusMetadata(response.status).total
+  return { rows: response.payload, total: typeof total === 'number' ? total : response.payload.length }
+}
+
 /** What to tell the user about a failed call: the server's explanation of a refused request, otherwise the module's message. */
 export function errorText(error: unknown): string {
   if (error instanceof ApiError)

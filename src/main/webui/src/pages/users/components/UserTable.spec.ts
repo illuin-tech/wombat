@@ -23,7 +23,7 @@ const user: UserInfo = {
 
 describe('UserTable loading state', () => {
   it('keeps the table shell and renders placeholder rows while users load', () => {
-    const wrapper = mount(UserTable, { props: { users: [], canManage: true, loading: true } })
+    const wrapper = mount(UserTable, { props: { users: [], total: 0, canManage: true, loading: true } })
 
     expect(wrapper.find('.table-card').exists()).toBe(true)
     expect(wrapper.findAll('tbody tr')).toHaveLength(5)
@@ -35,7 +35,7 @@ describe('UserTable loading state', () => {
 
 describe('UserTable role interactions', () => {
   it('emits the user and role when granting or removing a role', async () => {
-    const wrapper = mount(UserTable, { props: { users: [user], canManage: true } })
+    const wrapper = mount(UserTable, { props: { users: [user], total: 1, canManage: true } })
 
     await wrapper.get('.user-grant').trigger('click')
     expect(wrapper.emitted('grant')).toEqual([[user, 'operator']])
@@ -46,7 +46,7 @@ describe('UserTable role interactions', () => {
   })
 
   it('hides grant controls when the viewer cannot manage users', () => {
-    const wrapper = mount(UserTable, { props: { users: [user], canManage: false } })
+    const wrapper = mount(UserTable, { props: { users: [user], total: 1, canManage: false } })
 
     expect(wrapper.findAll('thead th').map((header) => header.text())).not.toContain('Grant')
     expect(wrapper.find('.user-grant').exists()).toBe(false)
@@ -54,7 +54,7 @@ describe('UserTable role interactions', () => {
   })
 
   it('disables grant and role-removal controls while an action is pending', () => {
-    const wrapper = mount(UserTable, { props: { users: [user], canManage: true, pending: true } })
+    const wrapper = mount(UserTable, { props: { users: [user], total: 1, canManage: true, pending: true } })
 
     expect((wrapper.get('.user-grant').element as HTMLButtonElement).disabled).toBe(true)
     expect((wrapper.get('.user-role-remove').element as HTMLButtonElement).disabled).toBe(true)

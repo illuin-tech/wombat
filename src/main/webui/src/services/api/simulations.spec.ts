@@ -6,7 +6,7 @@ import {
   duplicateSimulation,
   evaluateSimulation,
   fetchSimulation,
-  fetchSimulations,
+  fetchSimulationPage,
   syncSimulationAsset,
   updateSimulationAsset,
 } from '@/services/api/simulations'
@@ -29,12 +29,12 @@ function call(index = 0): { url: string; method: string; body: unknown } {
 
 describe('simulations API', () => {
   it('reaches the sandbox of the simulation endpoints', async () => {
-    await fetchSimulations()
+    await fetchSimulationPage({ q: 'what if', offset: 25, limit: 25 })
     await fetchSimulation('what if')
     await createSimulation({ id: 'what-if', name: 'What if', description: null, sourceEnvironmentId: 'prod', assetIds: ['chatbot'] })
     await duplicateSimulation('what-if', { id: 'what-if-2', name: 'What if (copy)' })
 
-    expect(call(0)).toMatchObject({ url: '/api/simulation/sandbox', method: 'GET' })
+    expect(call(0)).toMatchObject({ url: '/api/simulation/sandbox?q=what+if&offset=25&limit=25', method: 'GET' })
     expect(call(1)).toMatchObject({ url: '/api/simulation/sandbox/what%20if', method: 'GET' })
     expect(call(2)).toEqual({ url: '/api/simulation/sandbox', method: 'POST', body: { id: 'what-if', name: 'What if', description: null, sourceEnvironmentId: 'prod', assetIds: ['chatbot'] } })
     expect(call(3)).toMatchObject({ url: '/api/simulation/sandbox/what-if/duplicate', method: 'POST', body: { id: 'what-if-2', name: 'What if (copy)' } })

@@ -9,25 +9,6 @@ export const STATUS_LABELS: Record<EnvironmentStatus, string> = {
   provisioned: 'Provisioned',
 }
 
-export function environmentStatuses(environment: EnvironmentInfo): EnvironmentStatus[] {
-  const statuses: EnvironmentStatus[] = [environment.disabledAt ? 'disabled' : 'active']
-  if (environment.provisioned) statuses.push('provisioned')
-  return statuses
-}
-
-/** The environments whose id, name or description contains the query, and which have one of the statuses, if any. */
-export function filterEnvironments(environments: readonly EnvironmentInfo[], query: string, statuses: readonly EnvironmentStatus[]): EnvironmentInfo[] {
-  const needle = query.trim().toLowerCase()
-  return environments.filter(environment => {
-    if (statuses.length > 0 && !environmentStatuses(environment).some(status => statuses.includes(status)))
-      return false
-    if (!needle)
-      return true
-    return [environment.id, environment.name, environment.description]
-      .some(text => text?.toLowerCase().includes(needle))
-  })
-}
-
 export interface FamilyCount {
   family: ServiceFamily
   count: number

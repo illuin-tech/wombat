@@ -1,29 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sourceEnvironmentRemoved, type SimulationInfo, type SimulationSummary } from '@/domain/simulation'
 import { errorText } from '@/services/api/client'
-import { fetchSimulations } from '@/services/api/simulations'
+import { fetchSimulationPage } from '@/services/api/simulations'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
-import { useAsync } from '@/services/tools/useAsync'
-import { LIST_PAGE_SIZES, useFilter, usePage } from '@/services/tools/usePage'
+import { LIST_PAGE_SIZES, useFilter, usePagedListing } from '@/services/tools/usePage'
 import DataTable from '@/components/DataTable.vue'
 import ListPager from '@/components/ListPager.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
 import PageHead from '@/layout/PageHead.vue'
 import DuplicateSimulationDialog from '@/pages/simulations/components/DuplicateSimulationDialog.vue'
-import { filterSimulations } from '@/pages/simulations/model/simulationList'
 
 const router = useRouter()
 const { appInfo } = useAppInfo()
-const listing = useAsync(fetchSimulations)
-const search = useFilter('q')
+const { input: search, value: query } = useFilter('q')
+const { listing, offset, size } = usePagedListing(slice => fetchSimulationPage({ q: query.value, ...slice }), query)
 const duplicated = ref<SimulationSummary | null>(null)
 const canManage = computed(() => can(appInfo.value?.user, 'ui.simulations.manage') && can(appInfo.value?.user, 'api.simulation.write'))
-const shown = computed(() => filterSimulations(listing.data.value ?? [], search.value))
-const { offset, page, size } = usePage(shown)
 const skeletonRows = [0, 1, 2]
 
 function open(simulation: { id: string }): void {
@@ -34,8 +30,6 @@ function onDuplicated(simulation: SimulationInfo): void {
   duplicated.value = null
   open(simulation)
 }
-
-onMounted(() => listing.run())
 </script>
 
 <template>
@@ -61,7 +55,7 @@ onMounted(() => listing.run())
           </template>
           <template v-else-if="listing.data.value">
             <tr
-              v-for="simulation in page"
+              v-for="simulation in listing.data.value.rows"
               :key="simulation.id"
               class="record-row"
               tabindex="0"
@@ -86,10 +80,10 @@ onMounted(() => listing.run())
           </template>
         </tbody>
       </table>
-      <div v-if="listing.data.value && shown.length === 0" class="table-empty">
-        {{ listing.data.value.length === 0 ? 'No simulations yet.' : 'No simulation matches this filter.' }}
+      <div v-if="listing.data.value && listing.data.value.total === 0" class="table-empty">
+        {{ query ? 'No simulation matches this filter.' : 'No simulations yet.' }}
       </div>
-      <ListPager v-if="shown.length > LIST_PAGE_SIZES[0]" :offset="offset" :shown="page.length" :total="shown.length" :size="size" :sizes="LIST_PAGE_SIZES" @page="offset = $event" @size="size = $event" />
+      <ListPager v-if="listing.data.value && listing.data.value.total > LIST_PAGE_SIZES[0]" :offset="offset" :shown="listing.data.value.rows.length" :total="listing.data.value.total" :size="size" :sizes="LIST_PAGE_SIZES" @page="offset = $event" @size="size = $event" />
     </DataTable>
 
     <DuplicateSimulationDialog :source="duplicated" @close="duplicated = null" @duplicated="onDuplicated" />

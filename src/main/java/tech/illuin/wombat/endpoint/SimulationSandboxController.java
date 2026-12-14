@@ -8,6 +8,8 @@ import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -43,6 +45,7 @@ import tech.illuin.wombat.engine.simulation.model.SimulationSummary;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
 
@@ -80,25 +83,34 @@ public class SimulationSandboxController
         this.identity = identity;
     }
 
+    /**
+     * @param query only the simulations whose id, name, description or source environment's name contains it, ignoring
+     *              case
+     * @param limit the most simulations to return, every one when absent
+     */
     @GET
-        @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
-        @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = SimulationSummary.class)
-    })))
-    public Response<List<SimulationSummary>> list()
-    {
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(
+        responseCode = "200",
+        description = "The simulations by name, from offset; status.metadata.total counts those matching the filter",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+            @SchemaProperty(name = "status", implementation = Status.class),
+            @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = SimulationSummary.class)
+        }))
+    )
+    @APIResponse(responseCode = "400", description = "The offset or limit is out of bounds")
+    public Response<List<SimulationSummary>> list(
+        @QueryParam("q") String query,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
         Map<String, Long> counts = this.service.assetCounts();
         Map<String, String> environmentNames = this.service.environmentNames();
-        return Response.success(
-            this.service.list().stream()
-                .map(simulation -> SimulationSummary.from(
-                    simulation,
-                    simulation.sourceEnvironmentId == null ? null : environmentNames.get(simulation.sourceEnvironmentId),
-                    counts.getOrDefault(simulation.id, 0L)
-                ))
-                .toList()
-        );
+        return Response.success(this.service.list(query, new Slice(offset, limit)).map(simulation -> SimulationSummary.from(
+            simulation,
+            simulation.sourceEnvironmentId == null ? null : environmentNames.get(simulation.sourceEnvironmentId),
+            counts.getOrDefault(simulation.id, 0L)
+        )));
     }
 
     @GET

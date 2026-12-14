@@ -1,5 +1,6 @@
 import type { EnvironmentInfo, LiveEnvironment } from '@/domain/environment'
-import { request, type StatusMessages } from '@/services/api/client'
+import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
+import type { ListSlice } from '@/services/tools/usePage'
 
 export type { AssetInfo, EnvironmentInfo, LiveEnvironment } from '@/domain/environment'
 
@@ -29,6 +30,11 @@ export function fetchLiveEnvironments(): Promise<LiveEnvironment[]> {
 /** Every environment record, enabled or not, with its undeleted assets. */
 export function fetchEnvironments(): Promise<EnvironmentInfo[]> {
   return request<EnvironmentInfo[]>('/api/environments')
+}
+
+/** The environments whose id, name or description contains `q`, with one of `statuses`, by name. */
+export function fetchEnvironmentPage(filters: { q: string; statuses: readonly string[] } & ListSlice): Promise<Paged<EnvironmentInfo>> {
+  return requestPage<EnvironmentInfo>('/api/environments', { q: filters.q, status: filters.statuses, offset: filters.offset, limit: filters.limit })
 }
 
 function environmentPath(id: string): string {

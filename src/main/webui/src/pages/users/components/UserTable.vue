@@ -5,13 +5,18 @@ import DataTable from '@/components/DataTable.vue'
 import UserRoleChip from '@/pages/users/components/UserRoleChip.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 
-defineProps<{users: UserInfo[]; canManage: boolean; pending?: boolean; loading?: boolean}>()
+/** A page of users, `total` counting those matching the `search`; the `pager` slot goes below the table. */
+defineProps<{users: UserInfo[]; total: number; canManage: boolean; pending?: boolean; loading?: boolean}>()
+const search = defineModel<string>('search', { default: '' })
 const skeletonRows = [0, 1, 2, 3, 4]
 const emit = defineEmits<{ grant: [user: UserInfo, role: string]; remove: [user: UserInfo, role: string] }>()
 </script>
 
 <template>
-  <DataTable :title="loading ? 'Users' : `${users.length} ${users.length === 1 ? 'user' : 'users'}`">
+  <DataTable :title="loading ? 'Users' : `${total} ${total === 1 ? 'user' : 'users'}`">
+    <template #controls>
+      <input v-model="search" type="search" class="search-input" placeholder="Filter by name or email" aria-label="Filter users by name or email" />
+    </template>
     <table>
       <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th v-if="canManage">Grant</th><th>First seen</th><th>Last seen</th></tr></thead>
       <tbody>
@@ -37,6 +42,7 @@ const emit = defineEmits<{ grant: [user: UserInfo, role: string]; remove: [user:
         </template>
       </tbody>
     </table>
-    <div v-if="!loading && users.length === 0" class="table-empty">No one has signed in yet.</div>
+    <div v-if="!loading && total === 0" class="table-empty">{{ search ? 'No user matches this filter.' : 'No one has signed in yet.' }}</div>
+    <slot name="pager" />
   </DataTable>
 </template>

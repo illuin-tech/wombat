@@ -1,4 +1,5 @@
-import { request, type StatusMessages } from '@/services/api/client'
+import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
+import type { ListSlice } from '@/services/tools/usePage'
 
 import type { UserInfo, UserRole } from '@/domain/access'
 export type { UserInfo, UserRole } from '@/domain/access'
@@ -12,8 +13,9 @@ export const USER_ROLE_MESSAGES: StatusMessages = {
   409: 'You cannot remove your own admin role: ask another admin.',
 }
 
-export function fetchUsers(): Promise<UserInfo[]> {
-  return request<UserInfo[]>('/api/users', { messages: USER_ROLE_MESSAGES })
+/** The users whose name or email contains `q`, by name. */
+export function fetchUserPage(filters: { q: string } & ListSlice): Promise<Paged<UserInfo>> {
+  return requestPage<UserInfo>('/api/users', { ...filters }, { messages: USER_ROLE_MESSAGES })
 }
 
 function rolePath(userId: string, role: string): string {

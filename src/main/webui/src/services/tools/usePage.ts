@@ -1,20 +1,31 @@
-import { computed, type Ref, type WritableComputedRef } from 'vue'
+import { computed, ref, watch, type Ref, type WatchSource, type WritableComputedRef } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw, type LocationQueryValue, type Router } from 'vue-router'
+import type { Paged } from '@/services/api/client'
+import { useAsync } from '@/services/tools/useAsync'
 
 /** The page sizes a listing offers, and the one it starts with. */
 export const LIST_PAGE_SIZES = [10, 25, 50, 100] as const
 export const LIST_PAGE_SIZE = 25
+/** How long a text filter waits for the typing to stop before it applies. */
+export const FILTER_DELAY_MS = 200
 
 /** The rows a page shows, as `1–50 of 720`. */
 export function pageText(offset: number, shown: number, total: number): string {
   return total === 0 ? '' : `${offset + 1}–${offset + shown} of ${total.toLocaleString('en-US')}`
 }
 
+/** The rows a listing asks the API for. */
+export interface ListSlice {
+  offset: number
+  limit: number
+}
+
 /**
- * A page of rows already loaded, kept in the URL's `offset` and `size` so it can be shared.
- * A new size goes back to the first page; an offset past the rows shows the last page.
+ * A listing the API serves a page at a time, the page and its size kept in the URL's `offset` and `size` so it can be
+ * shared. It loads again when they or `filters` change; a new size goes back to the first page, and an offset past the
+ * rows to the last one.
  */
-export function usePage<T>(rows: Ref<readonly T[]>) {
+export function usePagedListing<T>(load: (slice: ListSlice) => Promise<Paged<T>>, filters: WatchSource) {
   const replaceQuery = useReplaceQuery()
   const route = useRoute()
   const size = computed({
@@ -25,24 +36,45 @@ export function usePage<T>(rows: Ref<readonly T[]>) {
     set: value => replaceQuery({ size: value === LIST_PAGE_SIZE ? null : value, offset: null }),
   })
   const offset = computed({
-    get: () => {
-      const last = Math.max(0, Math.ceil(rows.value.length / size.value) - 1) * size.value
-      return Math.min(Math.max(0, Number(first(route.query.offset)) || 0), last)
-    },
+    get: () => Math.max(0, Number(first(route.query.offset)) || 0),
     set: value => replaceQuery({ offset: value || null }),
   })
-  const page = computed(() => rows.value.slice(offset.value, offset.value + size.value))
-  return { offset, page, size }
+  const listing = useAsync(load)
+  const reload = () => listing.run({ offset: offset.value, limit: size.value })
+  watch([offset, size, filters], reload, { immediate: true })
+  watch(listing.data, page => {
+    if (page && page.rows.length === 0 && offset.value > 0)
+      offset.value = Math.max(0, Math.ceil(page.total / size.value) - 1) * size.value
+  })
+  return { listing, offset, size, reload }
 }
 
-/** A listing's text filter, kept in the URL's `name`; a new one goes back to the first page. */
-export function useFilter(name: string): WritableComputedRef<string> {
+/**
+ * A listing's text filter, kept in the URL's `name`: `input` follows the typing, `value` the URL, written once the typing
+ * stops. A new one goes back to the first page.
+ */
+export function useFilter(name: string): { input: Ref<string>; value: Ref<string> } {
   const replaceQuery = useReplaceQuery()
   const route = useRoute()
-  return computed({
-    get: () => first(route.query[name]) ?? '',
-    set: value => replaceQuery({ [name]: value || null, offset: null }),
+  const value = computed(() => first(route.query[name]) ?? '')
+  const input = ref(value.value)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /* A URL changed elsewhere, e.g. going back, shows in the input unless typing is under way */
+  watch(value, applied => {
+    if (timer === undefined)
+      input.value = applied
   })
+  watch(input, typed => {
+    clearTimeout(timer)
+    timer = undefined
+    if (typed === value.value)
+      return
+    timer = setTimeout(() => {
+      timer = undefined
+      replaceQuery({ [name]: typed || null, offset: null })
+    }, FILTER_DELAY_MS)
+  })
+  return { input, value }
 }
 
 /** A listing's filter on some of `values`, kept in the URL's `name`, repeated; unknown values are left out. */

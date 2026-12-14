@@ -1,5 +1,6 @@
 import type { EvaluationScope, SimulationAssetInfo, SimulationEvaluation, SimulationInfo, SimulationPeriod, SimulationSummary } from '@/domain/simulation'
-import { request, type StatusMessages } from '@/services/api/client'
+import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
+import type { ListSlice } from '@/services/tools/usePage'
 
 export type { SimulationAssetInfo, SimulationEvaluation, SimulationInfo, SimulationSummary } from '@/domain/simulation'
 
@@ -64,8 +65,9 @@ function assetPath(simulationId: string, assetId: string): string {
   return `${simulationPath(simulationId)}/assets/${encodeURIComponent(assetId)}`
 }
 
-export function fetchSimulations(): Promise<SimulationSummary[]> {
-  return request<SimulationSummary[]>(SANDBOX, { messages: SIMULATION_MESSAGES })
+/** The simulations whose id, name, description or source environment's name contains `q`, by name. */
+export function fetchSimulationPage(filters: { q: string } & ListSlice): Promise<Paged<SimulationSummary>> {
+  return requestPage<SimulationSummary>(SANDBOX, { ...filters }, { messages: SIMULATION_MESSAGES })
 }
 
 export function fetchSimulation(id: string): Promise<SimulationInfo> {

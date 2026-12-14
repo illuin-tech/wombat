@@ -2,6 +2,7 @@ package tech.illuin.wombat.persistence.backend.api.repository;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
@@ -90,5 +91,21 @@ public abstract class Repository<Entity, Id>
         this.entityManager
             .createQuery("DELETE FROM " + this.entityClass.getSimpleName())
             .executeUpdate();
+    }
+
+    /**
+     * @param orderBy a JPQL ordering on the alias {@code e}, total so that slices do not overlap
+     * @return the slice of the entities matching {@code where}, with how many match
+     */
+    protected Page<Entity> findPage(Where where, String orderBy, Slice slice)
+    {
+        String from = " FROM " + this.entityClass.getSimpleName() + " e " + where.joins() + " WHERE " + where.condition();
+        TypedQuery<Long> count = this.entityManager.createQuery("SELECT count(e)" + from, Long.class);
+        TypedQuery<Entity> rows = this.entityManager.createQuery("SELECT e" + from + " ORDER BY " + orderBy, this.entityClass);
+        where.parameters().forEach((name, value) -> {
+            count.setParameter(name, value);
+            rows.setParameter(name, value);
+        });
+        return new Page<>(slice.apply(rows).getResultList(), count.getSingleResult());
     }
 }

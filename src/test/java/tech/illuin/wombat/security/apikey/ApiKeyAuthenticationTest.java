@@ -27,7 +27,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -221,6 +224,34 @@ class ApiKeyAuthenticationTest
     }
 
     @Test
+    @TestSecurity(user = "boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
+    @OidcSecurity(claims = {
+        @Claim(key = "iss", value = "https://idp"),
+        @Claim(key = "sub", value = "boss"),
+        @Claim(key = "email", value = "boss@example.com"),
+    })
+    void list_filtersByTextAndActivity_andSlices()
+    {
+        String prefix = "listing-" + UUID.randomUUID();
+        String revoked = this.createKey(prefix + "-revoked");
+        String active = this.createKey(prefix + "-active");
+        given().when().delete("/api/keys/" + revoked).then().statusCode(200);
+
+        given().queryParam("q", prefix.toUpperCase()).when().get("/api/keys").then().statusCode(200)
+            .body("payload.id", containsInAnyOrder(revoked, active))
+            .body("status.metadata.total", is(2));
+        given().queryParam("q", prefix).queryParam("active", true).when().get("/api/keys").then().statusCode(200)
+            .body("payload.id", contains(active))
+            .body("status.metadata.total", is(1));
+        given().queryParam("q", prefix).queryParam("offset", 1).queryParam("limit", 1).when().get("/api/keys").then().statusCode(200)
+            .body("payload", hasSize(1))
+            .body("status.metadata.total", is(2));
+        /* By the owner's name */
+        given().queryParam("q", "BOSS@example").queryParam("all", true).when().get("/api/keys").then().statusCode(200)
+            .body("payload.id", hasItem(active));
+    }
+
+    @Test
     @TestSecurity(user = "alice", roles = "wombat-users", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = {
         @Claim(key = "iss", value = "https://idp"),
@@ -299,6 +330,17 @@ class ApiKeyAuthenticationTest
             .when().post("/api/keys")
             .then()
             .statusCode(200);
+    }
+
+    private String createKey(String name)
+    {
+        return given()
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", name, "permissions", List.of(Permission.Names.API_ENVIRONMENT_READ), "expiresAt", Instant.now().plus(Duration.ofDays(1)).toString()))
+            .when().post("/api/keys")
+            .then()
+            .statusCode(200)
+            .extract().path("payload.id");
     }
 
     private ApiKeyService.Issued issue(Caller caller, List<String> permissions)

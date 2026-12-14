@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.context.asset;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.core.asset.Asset;

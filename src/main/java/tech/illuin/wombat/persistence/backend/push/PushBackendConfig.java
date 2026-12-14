@@ -1,12 +1,12 @@
 package tech.illuin.wombat.persistence.backend.push;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import feign.Client;
 import feign.Feign;
 import feign.Request;
-import feign.jackson.JacksonDecoder;
-import feign.jackson.JacksonEncoder;
+import feign.jackson3.Jackson3Decoder;
+import feign.jackson3.Jackson3Encoder;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
@@ -70,7 +70,8 @@ public class PushBackendConfig
             /* Not declared at the backend setup: the database is only filled from the file afterwards */
             List.of(),
             List.of(new ProcessSupplier("environment-declaration", DECLARATION_CRON, declaration)),
-            stores(aggregator, worker, mapper.get())
+            /* Quarkus' mapper, a JsonMapper since Quarkus 4: injecting JsonMapper would resolve to the asset one */
+            stores(aggregator, worker, (JsonMapper) mapper.get())
         );
     }
 
@@ -86,7 +87,7 @@ public class PushBackendConfig
         return new MonitoredEnvironments(environments);
     }
 
-    public static MetricStoreContainer stores(AggregatorProperties properties, String worker, ObjectMapper mapper)
+    public static MetricStoreContainer stores(AggregatorProperties properties, String worker, JsonMapper mapper)
     {
         WombatPushClient client = createClient(WombatPushClient.class, properties, mapper);
         return new MetricStoreContainer(Map.of(
@@ -95,12 +96,12 @@ public class PushBackendConfig
         ));
     }
 
-    public static <T> T createClient(Class<T> type, AggregatorProperties properties, ObjectMapper mapper)
+    public static <T> T createClient(Class<T> type, AggregatorProperties properties, JsonMapper mapper)
     {
         Duration timeout = properties.timeout().orElse(DEFAULT_TIMEOUT);
         Feign.Builder builder = Feign.builder()
-            .encoder(new JacksonEncoder(mapper))
-            .decoder(new JacksonDecoder(mapper))
+            .encoder(new Jackson3Encoder(mapper))
+            .decoder(new Jackson3Decoder(mapper))
             .requestInterceptor(template -> template.header(ApiKeyAuthenticationMechanism.HEADER, properties.apiKey()))
             .options(new Request.Options(timeout, timeout, true));
 

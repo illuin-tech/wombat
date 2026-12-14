@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.term.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.Query;
@@ -386,7 +386,7 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
         try {
             return new TermEntry(format.read(entity.term), entity.name, this.mapper.readerFor(METADATA).readValue(entity.metadata));
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Could not read the metadata of term " + entity.term, e);
         }
     }
@@ -396,7 +396,7 @@ public class TermRepository extends Repository<TermEntity, TermEntity.Key>
         try {
             return this.mapper.writerFor(METADATA).writeValueAsString(metadata);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Could not write metadata as JSON", e);
         }
     }

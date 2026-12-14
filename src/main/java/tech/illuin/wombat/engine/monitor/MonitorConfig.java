@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.monitor;
 
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Singleton;
 import jakarta.validation.ConstraintViolation;

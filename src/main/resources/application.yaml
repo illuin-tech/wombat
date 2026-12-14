@@ -38,6 +38,8 @@ quarkus:
   jackson:
     # Asset properties are served as they are declared, e.g. `duration: PT2H`, matching their JSON schema
     write-durations-as-timestamps: false
+    # An omitted primitive, e.g. `disabled` or an asset type's defaulted number, takes its default rather than a 400
+    fail-on-null-for-primitives: false
   rest-client:
     logging:
       scope: none

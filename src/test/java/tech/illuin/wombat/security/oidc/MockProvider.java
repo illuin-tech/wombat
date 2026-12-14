@@ -44,10 +44,12 @@ final class MockProvider
     static final String USER_INFO_PATH = REALM_PATH + "/protocol/openid-connect/userinfo";
 
     private final WireMockServer server;
+    private final String issuer;
 
-    MockProvider(WireMockServer server)
+    MockProvider(WireMockServer server, String issuer)
     {
         this.server = server;
+        this.issuer = issuer;
     }
 
     /** The configuration pointing the default tenant at the mock server, verifying tokens against {@code issuer}. */
@@ -116,6 +118,8 @@ final class MockProvider
             .build();
         Response signedIn = given().redirects().follow(false)
             .cookies(challenge.cookies())
+            /* the mock's discovery advertises RFC 9207, so the callback carries the issuer as a real provider's does */
+            .queryParam("iss", this.issuer)
             .when().get(callback)
             .then().statusCode(302)
             .extract().response();

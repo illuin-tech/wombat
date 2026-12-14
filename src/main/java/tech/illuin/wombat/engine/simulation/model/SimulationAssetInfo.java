@@ -3,20 +3,18 @@ package tech.illuin.wombat.engine.simulation.model;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.util.NameTransformer;
-import com.fasterxml.jackson.databind.util.TokenBuffer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.jsontype.TypeSerializer;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.util.NameTransformer;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.InferableProfile;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
 
@@ -75,27 +73,23 @@ public record SimulationAssetInfo(
 
     /* Writes the asset's fields in place, as @JsonUnwrapped does, but the environment of its identity: that one is
        unwrapped twice over, which a property's @JsonIgnoreProperties does not reach */
-    static final class WithoutEnvironment extends JsonSerializer<Asset>
+    static final class WithoutEnvironment extends ValueSerializer<Asset>
     {
         @Override
-        public void serialize(Asset asset, JsonGenerator generator, SerializerProvider provider) throws IOException
+        public void serialize(Asset asset, JsonGenerator generator, SerializationContext provider)
         {
-            ObjectNode node;
-            try (TokenBuffer buffer = new TokenBuffer(generator.getCodec(), false)) {
-                provider.defaultSerializeValue(asset, buffer);
-                node = buffer.asParser().readValueAsTree();
-            }
+            ObjectNode node = provider.valueToTree(asset);
             node.remove("environmentId");
             for (Map.Entry<String, JsonNode> field : node.properties())
             {
-                generator.writeFieldName(field.getKey());
+                generator.writeName(field.getKey());
                 generator.writeTree(field.getValue());
             }
         }
 
         /* The type id is an existing property, written with the others */
         @Override
-        public void serializeWithType(Asset asset, JsonGenerator generator, SerializerProvider provider, TypeSerializer typeSerializer) throws IOException
+        public void serializeWithType(Asset asset, JsonGenerator generator, SerializationContext provider, TypeSerializer typeSerializer)
         {
             this.serialize(asset, generator, provider);
         }
@@ -107,7 +101,7 @@ public record SimulationAssetInfo(
         }
 
         @Override
-        public JsonSerializer<Asset> unwrappingSerializer(NameTransformer unwrapper)
+        public ValueSerializer<Asset> unwrappingSerializer(NameTransformer unwrapper)
         {
             return this;
         }

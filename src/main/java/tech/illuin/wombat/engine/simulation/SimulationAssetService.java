@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.simulation;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.core.asset.Asset;
@@ -320,7 +320,7 @@ public class SimulationAssetService
             node.remove(IDENTITY_FIELDS);
             return node;
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to read the stored definition of asset " + asset.identity().id(), e);
         }
     }

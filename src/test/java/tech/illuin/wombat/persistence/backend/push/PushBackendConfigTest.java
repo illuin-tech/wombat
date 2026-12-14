@@ -1,6 +1,6 @@
 package tech.illuin.wombat.persistence.backend.push;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -14,13 +14,13 @@ class PushBackendConfigTest
     @Test
     void createClient_acceptsAProxyWithAHostAndAPort()
     {
-        assertNotNull(PushBackendConfig.createClient(WombatPushClient.class, properties("http://proxy.example.com:3128"), new ObjectMapper()));
+        assertNotNull(PushBackendConfig.createClient(WombatPushClient.class, properties("http://proxy.example.com:3128"), new JsonMapper()));
     }
 
     @Test
     void createClient_rejectsAProxyWithoutAPort()
     {
-        assertThrows(IllegalArgumentException.class, () -> PushBackendConfig.createClient(WombatPushClient.class, properties("http://proxy.example.com"), new ObjectMapper()));
+        assertThrows(IllegalArgumentException.class, () -> PushBackendConfig.createClient(WombatPushClient.class, properties("http://proxy.example.com"), new JsonMapper()));
     }
 
     private static AggregatorProperties properties(String proxyUrl)

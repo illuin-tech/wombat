@@ -1,10 +1,10 @@
 package tech.illuin.wombat.engine.context.asset.model;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
 
@@ -22,7 +22,7 @@ public record AssetHistoryInfo(
         try {
             return new AssetHistoryInfo(entity.action, entity.changedAt, MAPPER.readTree(entity.snapshot));
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to parse asset config snapshot for " + entity.assetId, e);
         }
     }

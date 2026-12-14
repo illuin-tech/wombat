@@ -4,7 +4,6 @@ import io.quarkus.arc.All;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduler;
-import io.vertx.core.impl.ConcurrentHashSet;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -38,8 +37,8 @@ public class PersistenceEngine implements AutoCloseable
     public PersistenceEngine(Scheduler scheduler, @All List<PersistenceBackend> backends)
     {
         this.backends = new ConcurrentHashMap<>();
-        this.hooks = new ConcurrentHashSet<>();
-        this.processes = new ConcurrentHashSet<>();
+        this.hooks = ConcurrentHashMap.newKeySet();
+        this.processes = ConcurrentHashMap.newKeySet();
         this.scheduler = scheduler;
         this.mount(backends);
     }

@@ -1,8 +1,8 @@
 package tech.illuin.wombat.engine.term.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.Query;
@@ -363,7 +363,7 @@ public class TermReconciliationRepository extends Repository<TermReconciliationE
         try {
             return this.mapper.writeValueAsString(value);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("could not write a run's details: " + e.getMessage(), e);
         }
     }
@@ -373,7 +373,7 @@ public class TermReconciliationRepository extends Repository<TermReconciliationE
         try {
             return this.mapper.readValue(json, type);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("could not read a run's details: " + e.getMessage(), e);
         }
     }

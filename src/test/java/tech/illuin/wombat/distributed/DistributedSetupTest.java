@@ -1,7 +1,7 @@
 package tech.illuin.wombat.distributed;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import feign.FeignException;
 import io.micrometer.core.instrument.MockClock;
 import io.micrometer.core.instrument.step.StepRegistryConfig;
@@ -383,7 +383,7 @@ class DistributedSetupTest
         {
             this.id = id;
             this.declarations = PushBackendConfig.createClient(WombatEnvironmentClient.class, aggregator, DistributedSetupTest.this.assetMapper);
-            this.registry = new WombatStepMeterRegistry(manualConfig(), this.clock, PushBackendConfig.stores(aggregator, id, DistributedSetupTest.this.mapper));
+            this.registry = new WombatStepMeterRegistry(manualConfig(), this.clock, PushBackendConfig.stores(aggregator, id, (JsonMapper) DistributedSetupTest.this.mapper));
             this.persister = new MicrometerMetricPersister(this.registry);
         }
 

@@ -1,7 +1,7 @@
 package tech.illuin.wombat.engine.context.asset.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.AttributeConverter;
@@ -32,7 +32,7 @@ public class AssetConverter implements AttributeConverter<Asset, String>
                 return unrecognized.rawJson();
             return this.mapper.writeValueAsString(attribute);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize asset data", e);
         }
     }
@@ -48,7 +48,7 @@ public class AssetConverter implements AttributeConverter<Asset, String>
                 return new UnrecognizedAsset(unrecognized.identity(), dbData);
             return asset;
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize asset data: " + dbData, e);
         }
     }

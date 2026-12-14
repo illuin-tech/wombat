@@ -48,7 +48,7 @@ class GoogleOidcTest
     @BeforeEach
     void setUp()
     {
-        this.provider = new MockProvider(this.server);
+        this.provider = new MockProvider(this.server, ISSUER);
     }
 
     @Test

@@ -39,12 +39,3 @@ export function apiKeyStatus(key: ApiKeyInfo, now: Date = new Date()): ApiKeySta
   if (key.expiresAt && new Date(key.expiresAt).getTime() <= now.getTime()) return 'expired'
   return 'active'
 }
-
-export function filterApiKeys(keys: ApiKeyInfo[], query: string, activeOnly: boolean, now: Date = new Date()): ApiKeyInfo[] {
-  const normalized = query.trim().toLowerCase()
-  return keys.filter((key) => {
-    if (activeOnly && apiKeyStatus(key, now) !== 'active') return false
-    if (!normalized) return true
-    return key.name.toLowerCase().includes(normalized) || (key.owner ?? '').toLowerCase().includes(normalized)
-  })
-}

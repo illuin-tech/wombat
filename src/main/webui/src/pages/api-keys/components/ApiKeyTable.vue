@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
 import type { ApiKeyInfo } from '@/domain/access'
-import { apiKeyStatus, filterApiKeys } from '@/pages/api-keys/apiKeyExpiry'
+import { apiKeyStatus } from '@/pages/api-keys/apiKeyExpiry'
 import DataTable from '@/components/DataTable.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 
-const props = defineProps<{keys: ApiKeyInfo[]; loading?: boolean; canViewAll?: boolean}>()
+/** A page of keys matching the filters; the `pager` slot goes below the table. */
+defineProps<{keys: ApiKeyInfo[]; loading?: boolean; canViewAll?: boolean}>()
 const emit = defineEmits<{ revoke: [key: ApiKeyInfo] }>()
 /** Every user's keys instead of the caller's own, offered with `canViewAll`. */
 const showAll = defineModel<boolean>('showAll', { default: false })
 const skeletonRows = [0, 1, 2, 3, 4]
-const search = ref('')
-const activeOnly = ref(true)
-const shown = computed(() => filterApiKeys(props.keys, search.value, activeOnly.value))
+const search = defineModel<string>('search', { default: '' })
+const activeOnly = defineModel<boolean>('activeOnly', { default: true })
 const dateFormatter = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 function formatDate(value: string | null): string {
@@ -45,7 +44,7 @@ function requestRevoke(key: ApiKeyInfo): void {
           </tr>
         </template>
         <template v-else>
-        <tr v-for="key in shown" :key="key.id" :class="{ inactive: apiKeyStatus(key) !== 'active' }">
+        <tr v-for="key in keys" :key="key.id" :class="{ inactive: apiKeyStatus(key) !== 'active' }">
           <td class="name">{{ key.name }}</td>
           <td><div class="apikey-perms"><span v-for="permission in key.permissions" :key="permission" class="apikey-perm">{{ permission }}</span></div></td>
           <td>{{ key.owner ?? '—' }}</td>
@@ -58,6 +57,7 @@ function requestRevoke(key: ApiKeyInfo): void {
         </template>
       </tbody>
     </table>
-    <div v-if="!loading && shown.length === 0" class="table-empty">{{ keys.length === 0 ? 'No keys yet.' : 'No key matches these filters.' }}</div>
+    <div v-if="!loading && keys.length === 0" class="table-empty">{{ search ? 'No key matches these filters.' : activeOnly ? 'No active key.' : 'No keys yet.' }}</div>
+    <slot name="pager" />
   </DataTable>
 </template>

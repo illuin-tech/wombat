@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, request, requestResponse } from '@/services/api/client'
+import { ApiError, request, requestPage, requestResponse } from '@/services/api/client'
 
 function respond(status: number, body: string): void {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status, headers: { 'Content-Type': 'application/json' } })))
@@ -53,5 +53,24 @@ describe('request envelope', () => {
     const response = await requestResponse<number[]>('/api/impact', { method: 'POST', body: {} })
     expect(response.payload).toEqual([1])
     expect(response.status.metadata).toEqual({ failures: [] })
+  })
+})
+
+describe('request page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends the filters, repeating arrays and leaving out empty ones, and reads the total', async () => {
+    respond(200, JSON.stringify({ status: { message: 'Success', metadata: { total: 42 } }, payload: [1, 2] }))
+    const page = await requestPage<number>('/api/environments', { q: '', status: ['active', 'disabled'], active: false, all: true, offset: 0, limit: 25 })
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/environments?status=active&status=disabled&all=true&offset=0&limit=25')
+    expect(page).toEqual({ rows: [1, 2], total: 42 })
+  })
+
+  it('counts the rows when the server gives no total', async () => {
+    respond(200, JSON.stringify({ status: { message: 'Success' }, payload: [1, 2] }))
+    expect(await requestPage<number>('/api/environments', {})).toEqual({ rows: [1, 2], total: 2 })
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/environments')
   })
 })

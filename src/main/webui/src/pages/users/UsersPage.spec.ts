@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import type { UserInfo } from '@/domain/access'
 import type { AppInfo } from '@/domain/app'
-import { fetchUsers, grantRole, removeRole } from '@/services/api/users'
+import { fetchUserPage, grantRole, removeRole } from '@/services/api/users'
 import UsersPage from './UsersPage.vue'
 
 const sessionMocks = vi.hoisted(() => ({
@@ -22,12 +23,12 @@ vi.mock('@/services/auth/session', async () => {
 })
 
 vi.mock('@/services/api/users', () => ({
-  fetchUsers: vi.fn(),
+  fetchUserPage: vi.fn(),
   grantRole: vi.fn(),
   removeRole: vi.fn(),
 }))
 
-const fetchUsersMock = vi.mocked(fetchUsers)
+const fetchUsersMock = vi.mocked(fetchUserPage)
 const grantRoleMock = vi.mocked(grantRole)
 const removeRoleMock = vi.mocked(removeRole)
 
@@ -73,6 +74,16 @@ function appInfo(authEnabled = true): AppInfo {
   }
 }
 
+function page(...users: UserInfo[]) {
+  return { rows: users, total: users.length }
+}
+
+async function mountPage(url = '/users') {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/users', component: { template: '<div />' } }] })
+  await router.push(url)
+  return mount(UsersPage, { global: { plugins: [router] } })
+}
+
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void
   let reject!: (reason?: unknown) => void
@@ -91,7 +102,7 @@ beforeEach(() => {
     sessionMocks.setAppInfo(info)
     return info
   })
-  fetchUsersMock.mockResolvedValue([])
+  fetchUsersMock.mockResolvedValue(page())
   grantRoleMock.mockResolvedValue(undefined)
   removeRoleMock.mockResolvedValue(undefined)
 })
@@ -107,7 +118,7 @@ describe('UsersPage API integration', () => {
       sessionMocks.setAppInfo(disabledInfo)
       return disabledInfo
     })
-    const wrapper = mount(UsersPage)
+    const wrapper = await mountPage()
 
     await flushPromises()
 
@@ -119,10 +130,10 @@ describe('UsersPage API integration', () => {
   })
 
   it('loads users, grants the selected role, and refreshes the displayed list', async () => {
-    fetchUsersMock.mockResolvedValueOnce([user]).mockResolvedValueOnce([userWithOperator])
+    fetchUsersMock.mockResolvedValueOnce(page(user)).mockResolvedValueOnce(page(userWithOperator))
     const grantPending = deferred<void>()
     grantRoleMock.mockReturnValueOnce(grantPending.promise)
-    const wrapper = mount(UsersPage)
+    const wrapper = await mountPage()
 
     await flushPromises()
 
@@ -148,8 +159,8 @@ describe('UsersPage API integration', () => {
   })
 
   it('removes a confirmed role using the user ID and refreshes the list', async () => {
-    fetchUsersMock.mockResolvedValueOnce([userForRemoval]).mockResolvedValueOnce([userAfterRemoval])
-    const wrapper = mount(UsersPage)
+    fetchUsersMock.mockResolvedValueOnce(page(userForRemoval)).mockResolvedValueOnce(page(userAfterRemoval))
+    const wrapper = await mountPage()
 
     await flushPromises()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -165,8 +176,8 @@ describe('UsersPage API integration', () => {
   })
 
   it('does not mutate or refresh when either role change is cancelled', async () => {
-    fetchUsersMock.mockResolvedValueOnce([user])
-    const wrapper = mount(UsersPage)
+    fetchUsersMock.mockResolvedValueOnce(page(user))
+    const wrapper = await mountPage()
 
     await flushPromises()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -184,9 +195,9 @@ describe('UsersPage API integration', () => {
   })
 
   it('shows mutation errors and clears pending state without refreshing', async () => {
-    fetchUsersMock.mockResolvedValueOnce([user])
+    fetchUsersMock.mockResolvedValueOnce(page(user))
     grantRoleMock.mockRejectedValueOnce(new Error('Grant denied'))
-    const wrapper = mount(UsersPage)
+    const wrapper = await mountPage()
 
     await flushPromises()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -200,9 +211,22 @@ describe('UsersPage API integration', () => {
     wrapper.unmount()
   })
 
+  it('asks the API for the users matching the filter, from the URL', async () => {
+    const wrapper = await mountPage('/users?q=lena&offset=10&size=10')
+
+    await flushPromises()
+
+    expect(fetchUsersMock).toHaveBeenNthCalledWith(1, { q: 'lena', offset: 10, limit: 10 })
+    /* Nothing past the matches: back to the first page */
+    expect(fetchUsersMock).toHaveBeenLastCalledWith({ q: 'lena', offset: 0, limit: 10 })
+    expect((wrapper.get('.search-input').element as HTMLInputElement).value).toBe('lena')
+    expect(wrapper.text()).toContain('No user matches this filter.')
+    wrapper.unmount()
+  })
+
   it('shows refresh errors after a successful role mutation', async () => {
-    fetchUsersMock.mockResolvedValueOnce([user]).mockRejectedValueOnce(new Error('Refresh unavailable'))
-    const wrapper = mount(UsersPage)
+    fetchUsersMock.mockResolvedValueOnce(page(user)).mockRejectedValueOnce(new Error('Refresh unavailable'))
+    const wrapper = await mountPage()
 
     await flushPromises()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

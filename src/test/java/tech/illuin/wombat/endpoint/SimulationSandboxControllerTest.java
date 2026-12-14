@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
@@ -102,6 +103,26 @@ class SimulationSandboxControllerTest
         given().when().get("/api/simulation/sandbox").then().statusCode(200)
             .body("payload.find { it.id == '" + CREATED + "' }.assetCount", is(1))
             .body("payload.find { it.id == '" + CREATED + "' }.sourceEnvironmentName", is("test"));
+    }
+
+    @Test
+    void list_filtersByTextOrSourceEnvironmentName_andSlices()
+    {
+        this.create(CREATED, Map.of("sourceEnvironmentId", "test")).then().statusCode(201);
+        this.create(DUPLICATED, Map.of()).then().statusCode(201);
+
+        given().queryParam("q", "SIM-CONTROLLER").when().get("/api/simulation/sandbox").then().statusCode(200)
+            .body("payload.id", contains(CREATED, DUPLICATED))
+            .body("status.metadata.total", is(2));
+        /* The source environment is named "test" */
+        given().queryParam("q", "test").when().get("/api/simulation/sandbox").then().statusCode(200)
+            .body("payload.id", hasItem(CREATED))
+            .body("payload.id", not(hasItem(DUPLICATED)));
+        given().queryParam("q", "sim-controller").queryParam("offset", 1).queryParam("limit", 1)
+            .when().get("/api/simulation/sandbox").then().statusCode(200)
+            .body("payload.id", contains(DUPLICATED))
+            .body("status.metadata.total", is(2));
+        given().queryParam("limit", 201).when().get("/api/simulation/sandbox").then().statusCode(400);
     }
 
     @Test

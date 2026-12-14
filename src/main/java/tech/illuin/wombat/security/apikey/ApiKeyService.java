@@ -5,6 +5,8 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.AuthProperties;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
@@ -88,31 +90,35 @@ public class ApiKeyService
         return new Issued(key, token);
     }
 
-    /** The caller's keys, or every user's keys when {@code all} is set (admins only), newest first with their owner's name. */
+    /**
+     * The caller's keys, or every user's keys when {@code all} is set (admins only), newest first with their owner's name.
+     *
+     * @param query      only the keys whose name or owner's name contains it, every one when null
+     * @param activeOnly only the keys neither revoked nor expired
+     */
     @Transactional
-    public List<Listed> list(Caller caller, boolean all)
+    public Page<Listed> list(Caller caller, boolean all, String query, boolean activeOnly, Slice slice)
     {
-        List<ApiKeyEntity> listed;
+        Instant activeAt = activeOnly ? now() : null;
+        Page<ApiKeyEntity> listed;
         if (all)
         {
             if (!caller.permissions().contains(Permission.API_APIKEY_ADMIN))
                 throw new ForbiddenException("Only admins can list every API key");
-            listed = this.keys.findAllNewestFirst();
+            listed = this.keys.findPage(null, query, activeAt, slice);
         }
         else
             listed = this.users.findByIdentity(caller.issuer(), caller.subject())
-                .map(user -> this.keys.findByOwnerNewestFirst(user.id))
-                .orElse(List.of());
+                .map(user -> this.keys.findPage(user.id, query, activeAt, slice))
+                .orElse(new Page<>(List.of(), 0));
 
-        List<String> ownerIds = listed.stream().map(key -> key.ownerId).distinct().toList();
+        List<String> ownerIds = listed.rows().stream().map(key -> key.ownerId).distinct().toList();
         Map<String, UserEntity> owners = ownerIds.isEmpty()
             ? Map.of()
             : this.users.findByIds(ownerIds)
                 .stream().collect(Collectors.toMap(user -> user.id, Function.identity()));
 
-        return listed.stream()
-            .map(key -> new Listed(key, displayName(owners.get(key.ownerId), key.ownerId)))
-            .toList();
+        return listed.map(key -> new Listed(key, displayName(owners.get(key.ownerId), key.ownerId)));
     }
 
     /** Owners revoke their own keys, admins any key; someone else's key answers 404 so its existence is not disclosed. */

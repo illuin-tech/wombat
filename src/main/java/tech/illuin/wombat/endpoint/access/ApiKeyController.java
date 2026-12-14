@@ -3,6 +3,8 @@ package tech.illuin.wombat.endpoint.access;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -13,6 +15,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.AuthProperties;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
@@ -67,10 +70,16 @@ public class ApiKeyController
         ));
     }
 
+    /**
+     * @param query      only the keys whose name or owner's name contains it, ignoring case
+     * @param activeOnly only the keys neither revoked nor expired
+     * @param limit      the most keys to return, every one when absent
+     */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(
         responseCode = "200",
+        description = "The keys, newest first, from offset; status.metadata.total counts those matching the filters",
         content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(
@@ -81,10 +90,16 @@ public class ApiKeyController
             )
         )
     )
-    public Response<List<ApiKeyInfo>> list(@QueryParam("all") @DefaultValue("false") boolean all)
-    {
+    @APIResponse(responseCode = "400", description = "The offset or limit is out of bounds")
+    public Response<List<ApiKeyInfo>> list(
+        @QueryParam("all") @DefaultValue("false") boolean all,
+        @QueryParam("q") String query,
+        @QueryParam("active") @DefaultValue("false") boolean activeOnly,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
         this.requireAuthentication();
-        return Response.success(this.service.list(this.caller(), all).stream().map(ApiKeyInfo::from).toList());
+        return Response.success(this.service.list(this.caller(), all, query, activeOnly, new Slice(offset, limit)).map(ApiKeyInfo::from));
     }
 
     @POST

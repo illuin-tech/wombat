@@ -3,11 +3,13 @@ package tech.illuin.wombat.engine.context.environment;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
+import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,9 +29,9 @@ public class EnvironmentService
     }
 
     @Transactional
-    public List<EnvironmentEntity> list()
+    public Page<EnvironmentEntity> list(EnvironmentFilter filter, Slice slice)
     {
-        return this.repository.findVisible();
+        return this.repository.findVisible(filter, slice);
     }
 
     @Transactional

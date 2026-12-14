@@ -2,9 +2,12 @@ package tech.illuin.wombat.security.user;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Role;
 
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -65,9 +68,18 @@ public class UserService
         });
     }
 
+    /**
+     * @param query only the users whose name or email contains it, every one when null
+     */
     @Transactional
-    public List<UserEntity> list()
+    public Page<UserEntity> list(String query, Slice slice)
     {
-        return this.users.findAllByName();
+        return this.users.findPage(query, slice);
+    }
+
+    @Transactional
+    public List<UserEntity> byIds(Collection<String> ids)
+    {
+        return ids.isEmpty() ? List.of() : this.users.findByIds(ids);
     }
 }

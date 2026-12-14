@@ -12,6 +12,8 @@ import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -48,10 +50,14 @@ public class SimulationService
         this.assetRepository = assetRepository;
     }
 
+    /**
+     * @param query only the simulations whose id, name, description or source environment's name contains it, every
+     *              one when null
+     */
     @Transactional
-    public List<SimulationEntity> list()
+    public Page<SimulationEntity> list(String query, Slice slice)
     {
-        return this.repository.findAllByName();
+        return this.repository.findPage(query, slice);
     }
 
     @Transactional

@@ -1,35 +1,29 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { UserInfo } from '@/domain/access'
-import { fetchUsers, grantRole, removeRole } from '@/services/api/users'
+import { fetchUserPage, grantRole, removeRole } from '@/services/api/users'
 import { loadAppInfo, useAppInfo } from '@/services/auth/session'
-import { useAsync } from '@/services/tools/useAsync'
+import { LIST_PAGE_SIZES, useFilter, usePagedListing } from '@/services/tools/usePage'
+import ListPager from '@/components/ListPager.vue'
 import UserTable from '@/pages/users/components/UserTable.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import PageHead from '@/layout/PageHead.vue'
 
 const { appInfo } = useAppInfo()
-const userList = useAsync(fetchUsers)
-const users = userList.data
+const { input: search, value: query } = useFilter('q')
+const { listing: userList, offset, size, reload } = usePagedListing(async slice => {
+  const info = await loadAppInfo()
+  return info.auth.enabled ? fetchUserPage({ q: query.value, ...slice }) : { rows: [], total: 0 }
+}, query)
+const users = computed(() => userList.data.value?.rows ?? [])
+const total = computed(() => userList.data.value?.total ?? 0)
 const pending = ref(false)
 const error = ref('')
 const canManage = computed(() => appInfo.value?.user.permissions.includes('api.user.manage') ?? false)
-const tableLoading = computed(() => !appInfo.value || userList.loading.value)
+const tableLoading = computed(() => !appInfo.value || (!userList.data.value && !userList.error.value))
 
 function errorText(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback
-}
-
-async function load(): Promise<void> {
-  try {
-    const info = await loadAppInfo()
-    if (info.auth.enabled) {
-      await userList.run()
-      if (userList.error.value) error.value = errorText(userList.error.value, 'Users could not be loaded.')
-    }
-  } catch (caught) {
-    error.value = errorText(caught, 'Users could not be loaded.')
-  }
 }
 
 async function grant(user: UserInfo, role: string): Promise<void> {
@@ -48,7 +42,7 @@ async function changeRole(user: UserInfo, role: string, operation: 'grant' | 're
   try {
     if (operation === 'grant') await grantRole(user.id, role)
     else await removeRole(user.id, role)
-    await userList.run()
+    await reload()
     if (userList.error.value) error.value = errorText(userList.error.value, 'The role was changed, but the users list could not be refreshed.')
   } catch (caught) {
     error.value = errorText(caught, 'The role could not be changed.')
@@ -56,8 +50,6 @@ async function changeRole(user: UserInfo, role: string, operation: 'grant' | 're
     pending.value = false
   }
 }
-
-onMounted(load)
 </script>
 
 <template>
@@ -72,7 +64,11 @@ onMounted(load)
     </NoticeCard>
     <template v-else>
       <NoticeCard v-if="error || userList.error.value" title="Users error" tone="error">{{ error || errorText(userList.error.value, 'Users could not be loaded.') }}</NoticeCard>
-      <UserTable :users="users ?? []" :can-manage="canManage" :pending="pending" :loading="tableLoading" @grant="grant" @remove="remove" />
+      <UserTable v-model:search="search" :users="users" :total="total" :can-manage="canManage" :pending="pending" :loading="tableLoading" @grant="grant" @remove="remove">
+        <template #pager>
+          <ListPager v-if="total > LIST_PAGE_SIZES[0]" :offset="offset" :shown="users.length" :total="total" :size="size" :sizes="LIST_PAGE_SIZES" @page="offset = $event" @size="size = $event" />
+        </template>
+      </UserTable>
     </template>
   </div>
 </template>

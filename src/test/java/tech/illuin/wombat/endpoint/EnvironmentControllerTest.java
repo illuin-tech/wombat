@@ -9,11 +9,14 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRep
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -25,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class EnvironmentControllerTest
 {
     private static final String CREATED = "env-controller";
+    /* Named in the reverse order of their ids, to tell the name order from the id order */
+    private static final List<String> LISTED = List.of("env-listing-c", "env-listing-b", "env-listing-a");
 
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
@@ -33,7 +38,9 @@ class EnvironmentControllerTest
     @AfterEach
     void clean()
     {
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(CREATED), List.of("env-controller-asset"));
+        List<String> created = new ArrayList<>(LISTED);
+        created.add(CREATED);
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, created, List.of("env-controller-asset"));
     }
 
     @Test
@@ -59,6 +66,70 @@ class EnvironmentControllerTest
             .extract().asString();
         assertFalse(response.contains("\"environment-id\""));
         assertFalse(response.contains("\"instance-type\""));
+    }
+
+    @Test
+    void list_filtersByTextAndStatus_byName()
+    {
+        this.createListed();
+
+        given().queryParam("q", "ENV-LISTING")
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", contains("env-listing-c", "env-listing-b", "env-listing-a"))
+            .body("status.metadata.total", is(3));
+        given().queryParam("q", "listing").queryParam("status", "disabled")
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", contains("env-listing-a"))
+            .body("status.metadata.total", is(1));
+        given().queryParam("status", "provisioned")
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", hasItem("test"))
+            .body("payload.id", not(hasItem("env-listing-c")));
+        given().queryParam("status", "provisioned").queryParam("status", "disabled")
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", hasItem("test"))
+            .body("payload.id", hasItem("env-listing-a"))
+            .body("payload.id", not(hasItem("env-listing-c")));
+    }
+
+    @Test
+    void list_slicesTheMatches_countingThemAll()
+    {
+        this.createListed();
+
+        given().queryParam("q", "env-listing").queryParam("offset", 1).queryParam("limit", 1)
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", contains("env-listing-b"))
+            .body("status.metadata.total", is(3));
+    }
+
+    @Test
+    void list_matchesWildcardsLiterally()
+    {
+        given().queryParam("q", "%")
+            .when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload", empty())
+            .body("status.metadata.total", is(0));
+    }
+
+    @Test
+    void list_refusesAnUnknownStatusOrSlice()
+    {
+        given().queryParam("status", "sleeping").when().get("/api/environments").then().statusCode(400);
+        given().queryParam("limit", 0).when().get("/api/environments").then().statusCode(400);
+        given().queryParam("offset", -1).when().get("/api/environments").then().statusCode(400);
     }
 
     @Test
@@ -184,6 +255,19 @@ class EnvironmentControllerTest
             .when().get("/api/environments/does-not-exist/assets/whatever/history")
             .then()
             .statusCode(404);
+    }
+
+    /* env-listing-c, -b and -a, named Listing A, B and C; env-listing-a is disabled */
+    private void createListed()
+    {
+        for (int i = 0; i < LISTED.size(); i++)
+        {
+            Map<String, Object> body = new HashMap<>();
+            body.put("id", LISTED.get(i));
+            body.put("name", "Listing " + (char) ('A' + i));
+            body.put("disabled", i == LISTED.size() - 1);
+            given().contentType(ContentType.JSON).body(body).when().post("/api/environments").then().statusCode(201);
+        }
     }
 
     private io.restassured.response.Response create(String id)

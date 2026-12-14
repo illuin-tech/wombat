@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiKeyExpiryBounds, apiKeyStatus, clampApiKeyExpiry, filterApiKeys } from '@/pages/api-keys/apiKeyExpiry'
+import { apiKeyExpiryBounds, apiKeyStatus, clampApiKeyExpiry } from '@/pages/api-keys/apiKeyExpiry'
 import type { ApiKeyInfo } from '@/domain/access'
 
 const keys: ApiKeyInfo[] = [
@@ -16,12 +16,9 @@ describe('admin view helpers', () => {
     expect(clampApiKeyExpiry('2025-05-01', bounds)).toBe(bounds.max)
   })
 
-  it('filters keys by name or creator and hides inactive keys by default', () => {
+  it('tells an active key from an expired or revoked one', () => {
     const now = new Date('2025-01-15T00:00:00Z')
-    expect(filterApiKeys(keys, '', true, now).map(key => key.id)).toEqual(['1'])
-    expect(filterApiKeys(keys, 'BUILDER', false, now).map(key => key.id)).toEqual(['2'])
-    expect(filterApiKeys(keys, 'ci-pip', false, now).map(key => key.id)).toEqual(['1'])
-    expect(apiKeyStatus(keys[2], now)).toBe('revoked')
+    expect(keys.map(key => apiKeyStatus(key, now))).toEqual(['active', 'expired', 'revoked'])
   })
 
 })

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -25,9 +27,11 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
+import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentInfo;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Permission;
 
 import java.util.List;
@@ -55,10 +59,16 @@ public class EnvironmentController
         this.historyRepository = historyRepository;
     }
 
+    /**
+     * @param query    only the environments whose id, name or description contains it, ignoring case
+     * @param statuses only the environments with one of these: {@code active}, {@code disabled}, {@code provisioned}
+     * @param limit    the most environments to return, every one when absent
+     */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(
         responseCode = "200",
+        description = "The environments by name, from offset; status.metadata.total counts those matching the filters",
         content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(
@@ -69,13 +79,21 @@ public class EnvironmentController
             )
         )
     )
-    public Response<List<EnvironmentInfo>> list()
-    {
-        return Response.success(
-            this.service.list().stream()
-                .map(this::toInfo)
-                .toList()
-        );
+    @APIResponse(responseCode = "400", description = "A status is not one, or the offset or limit is out of bounds")
+    public Response<List<EnvironmentInfo>> list(
+        @QueryParam("q") String query,
+        @QueryParam("status") List<String> statuses,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
+        EnvironmentFilter filter;
+        try {
+            filter = EnvironmentFilter.of(query, statuses);
+        }
+        catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
+        }
+        return Response.success(this.service.list(filter, new Slice(offset, limit)).map(this::toInfo));
     }
 
     @GET

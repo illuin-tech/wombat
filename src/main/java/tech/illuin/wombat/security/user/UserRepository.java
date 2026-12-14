@@ -1,10 +1,13 @@
 package tech.illuin.wombat.security.user;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -26,11 +29,21 @@ public class UserRepository extends Repository<UserEntity, String>
         return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
     }
 
-    public List<UserEntity> findAllByName()
+    /**
+     * @param query only the users whose name, or subject without one, or email contains it, every one when null
+     * @return the users by name, or subject without one
+     */
+    public Page<UserEntity> findPage(String query, Slice slice)
     {
-        return getEntityManager()
-            .createQuery("FROM UserEntity ORDER BY LOWER(COALESCE(name, subject))", UserEntity.class)
-            .getResultList();
+        String orderBy = "LOWER(COALESCE(e.name, e.subject)), e.id";
+        if (query == null || query.isBlank())
+            return this.findPage("1 = 1", Map.of(), orderBy, slice);
+        return this.findPage(
+            "(LOWER(COALESCE(e.name, e.subject)) LIKE :query ESCAPE '!' OR LOWER(e.email) LIKE :query ESCAPE '!')",
+            Map.of("query", contains(query)),
+            orderBy,
+            slice
+        );
     }
 
     public List<UserEntity> findByIds(Collection<String> ids)

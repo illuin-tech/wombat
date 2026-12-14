@@ -69,23 +69,26 @@ describe('ApiKeyTable interactions', () => {
     wrapper.unmount()
   })
 
-  it('filters inactive keys and shows an empty-search message', async () => {
+  it('shows the keys it is given, telling the inactive ones, and hands the filters over', async () => {
     const wrapper = mount(ApiKeyTable, { props: { keys: [activeKey, expiredKey, revokedKey] } })
 
-    expect(wrapper.findAll('tbody .name').map((name) => name.text())).toEqual(['My pipeline'])
+    expect(wrapper.findAll('tbody tr').map((row) => row.classes().includes('inactive'))).toEqual([false, true, true])
 
     await wrapper.get('.form-check input').setValue(false)
-    expect(wrapper.findAll('tbody .name').map((name) => name.text())).toEqual([
-      'My pipeline',
-      'Read-only key',
-      'Legacy automation',
-    ])
-
     await wrapper.get('.search-input').setValue('richard')
-    expect(wrapper.findAll('tbody .name').map((name) => name.text())).toEqual(['Read-only key'])
+    expect(wrapper.emitted('update:activeOnly')).toEqual([[false]])
+    expect(wrapper.emitted('update:search')).toEqual([['richard']])
+    wrapper.unmount()
+  })
 
-    await wrapper.get('.search-input').setValue('no matching key')
-    expect(wrapper.findAll('tbody .name')).toHaveLength(0)
+  it('says why no key shows', async () => {
+    const wrapper = mount(ApiKeyTable, { props: { keys: [], search: '', activeOnly: false } })
+    expect(wrapper.find('.table-empty').text()).toBe('No keys yet.')
+
+    await wrapper.setProps({ activeOnly: true })
+    expect(wrapper.find('.table-empty').text()).toBe('No active key.')
+
+    await wrapper.setProps({ search: 'no matching key' })
     expect(wrapper.find('.table-empty').text()).toBe('No key matches these filters.')
     wrapper.unmount()
   })

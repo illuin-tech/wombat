@@ -7,6 +7,7 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.PermissionAugmentor;
 import tech.illuin.wombat.security.Role;
@@ -19,6 +20,7 @@ import java.util.EnumSet;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -40,7 +42,7 @@ class UserControllerTest
             .then()
             .statusCode(200);
 
-        UserEntity admin = this.users.list().stream()
+        UserEntity admin = this.users.list(null, Slice.ALL).rows().stream()
             .filter(user -> "boss@example.com".equals(user.email))
             .findFirst()
             .orElseThrow();
@@ -89,6 +91,17 @@ class UserControllerTest
             .body("payload.find { it.email == 'boss@example.com' }.roles.find { it.role == 'admin' }.fromProvider", is(true))
             .body("payload.find { it.email == 'boss@example.com' }.roles.find { it.role == 'admin' }.grant.grantedAt", notNullValue())
             .body("payload.find { it.email == 'boss@example.com' }.roles.find { it.role == 'admin' }.removable", is(false));
+
+        given()
+            .queryParam("q", "TARGET-" + suffix)
+            .queryParam("limit", 1)
+            .when().get("/api/users")
+            .then()
+            .statusCode(200)
+            .body("payload.email", contains("target-" + suffix + "@example.com"))
+            .body("status.metadata.total", is(1))
+            /* The grantor sits outside the page */
+            .body("payload[0].roles.find { it.role == 'admin' }.grant.grantedBy", is("Grantor Name"));
     }
 
     @Test

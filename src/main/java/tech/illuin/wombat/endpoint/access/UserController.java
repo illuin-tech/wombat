@@ -3,10 +3,14 @@ package tech.illuin.wombat.endpoint.access;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -16,6 +20,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.AuthProperties;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
@@ -28,6 +34,7 @@ import tech.illuin.wombat.security.user.UserService;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Path("api/users")
@@ -48,10 +55,15 @@ public class UserController
         this.properties = properties;
     }
 
+    /**
+     * @param query only the users whose name or email contains it, ignoring case
+     * @param limit the most users to return, every one when absent
+     */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(
         responseCode = "200",
+        description = "The users by name, from offset; status.metadata.total counts those matching the filter",
         content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(
@@ -62,19 +74,26 @@ public class UserController
             )
         )
     )
-    public Response<List<UserInfo>> list()
-    {
+    @APIResponse(responseCode = "400", description = "The offset or limit is out of bounds")
+    public Response<List<UserInfo>> list(
+        @QueryParam("q") String query,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
         if (!this.properties.enabled())
             throw new NotFoundException();
 
         Caller caller = Caller.from(this.identity, this.properties);
         Map<String, Map<Role, RoleGrantEntity>> grants = this.roleGrants.byUser();
-        List<UserEntity> users = this.userService.list();
-        Map<String, String> names = users.stream().collect(Collectors.toMap(user -> user.id, UserController::displayName));
-        List<UserInfo> views = users.stream()
-            .map(user -> view(user, grants.getOrDefault(user.id, Map.of()), names, caller))
-            .toList();
-        return Response.success(views);
+        Page<UserEntity> users = this.userService.list(query, new Slice(offset, limit));
+        /* The grantors may sit outside the page */
+        Set<String> grantors = users.rows().stream()
+            .flatMap(user -> grants.getOrDefault(user.id, Map.of()).values().stream())
+            .map(grant -> grant.grantedBy)
+            .collect(Collectors.toSet());
+        Map<String, String> names = this.userService.byIds(grantors).stream()
+            .collect(Collectors.toMap(user -> user.id, UserController::displayName));
+        return Response.success(users.map(user -> view(user, grants.getOrDefault(user.id, Map.of()), names, caller)));
     }
 
     private static UserInfo view(UserEntity user, Map<Role, RoleGrantEntity> granted, Map<String, String> names, Caller caller)

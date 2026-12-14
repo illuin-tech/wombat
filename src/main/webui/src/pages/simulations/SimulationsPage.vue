@@ -7,7 +7,9 @@ import { fetchSimulations } from '@/services/api/simulations'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
+import { LIST_PAGE_SIZES, useFilter, usePage } from '@/services/tools/usePage'
 import DataTable from '@/components/DataTable.vue'
+import ListPager from '@/components/ListPager.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
 import PageHead from '@/layout/PageHead.vue'
@@ -17,10 +19,11 @@ import { filterSimulations } from '@/pages/simulations/model/simulationList'
 const router = useRouter()
 const { appInfo } = useAppInfo()
 const listing = useAsync(fetchSimulations)
-const search = ref('')
+const search = useFilter('q')
 const duplicated = ref<SimulationSummary | null>(null)
 const canManage = computed(() => can(appInfo.value?.user, 'ui.simulations.manage') && can(appInfo.value?.user, 'api.simulation.write'))
 const shown = computed(() => filterSimulations(listing.data.value ?? [], search.value))
+const { offset, page, size } = usePage(shown)
 const skeletonRows = [0, 1, 2]
 
 function open(simulation: { id: string }): void {
@@ -58,7 +61,7 @@ onMounted(() => listing.run())
           </template>
           <template v-else-if="listing.data.value">
             <tr
-              v-for="simulation in shown"
+              v-for="simulation in page"
               :key="simulation.id"
               class="record-row"
               tabindex="0"
@@ -86,6 +89,7 @@ onMounted(() => listing.run())
       <div v-if="listing.data.value && shown.length === 0" class="table-empty">
         {{ listing.data.value.length === 0 ? 'No simulations yet.' : 'No simulation matches this filter.' }}
       </div>
+      <ListPager v-if="shown.length > LIST_PAGE_SIZES[0]" :offset="offset" :shown="page.length" :total="shown.length" :size="size" :sizes="LIST_PAGE_SIZES" @page="offset = $event" @size="size = $event" />
     </DataTable>
 
     <DuplicateSimulationDialog :source="duplicated" @close="duplicated = null" @duplicated="onDuplicated" />

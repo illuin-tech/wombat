@@ -33,7 +33,7 @@ const environments: EnvironmentInfo[] = [
 let wrapper: VueWrapper
 let router: Router
 
-async function render(permissions: string[]): Promise<void> {
+async function render(permissions: string[], url = '/environments'): Promise<void> {
   session.setPermissions(permissions)
   router = createRouter({
     history: createMemoryHistory(),
@@ -44,7 +44,7 @@ async function render(permissions: string[]): Promise<void> {
       { path: '/impact/:environment', name: 'impact', component: { template: '<div />' } },
     ],
   })
-  await router.push('/environments')
+  await router.push(url)
   wrapper = mount(EnvironmentsPage, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
 }
@@ -84,9 +84,53 @@ describe('EnvironmentsPage', () => {
     await render(['ui.environments.read'])
 
     await wrapper.find('.search-input').setValue('pre')
+    await flushPromises()
     expect(wrapper.findAll('.record-row')).toHaveLength(1)
+    expect(router.currentRoute.value.query).toEqual({ q: 'pre' })
     await wrapper.find('.search-input').setValue('nothing like it')
+    await flushPromises()
     expect(wrapper.find('.table-empty').text()).toBe('No environment matches these filters.')
+  })
+
+  it('pages the environments 25 at a time or at the picked size, back to the first page under a new filter', async () => {
+    vi.mocked(fetchEnvironments).mockResolvedValue(Array.from({ length: 30 }, (_, index) => ({ id: `env-${String(index).padStart(2, '0')}`, name: null, assets: [] })))
+    await render(['ui.environments.read'])
+
+    expect(wrapper.findAll('.record-row')).toHaveLength(25)
+    expect(wrapper.find('.list-pager').text()).toContain('1–25 of 30')
+    await wrapper.findAll('.list-pager button').find(button => button.text() === 'Next')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.record-row')).toHaveLength(5)
+    expect(wrapper.find('.list-pager').text()).toContain('26–30 of 30')
+    expect(router.currentRoute.value.query).toEqual({ offset: '25' })
+
+    await wrapper.find('.list-pager select').setValue('10')
+    await flushPromises()
+    expect(wrapper.findAll('.record-row')).toHaveLength(10)
+    expect(wrapper.find('.list-pager').text()).toContain('1–10 of 30')
+    await wrapper.find('.list-pager select').setValue('50')
+    await flushPromises()
+    expect(wrapper.findAll('.record-row')).toHaveLength(30)
+
+    await wrapper.find('.search-input').setValue('env-0')
+    await flushPromises()
+    expect(wrapper.findAll('.record-row')).toHaveLength(10)
+    expect(wrapper.find('.list-pager').exists()).toBe(false)
+  })
+
+  it('opens on the filters a shared URL names', async () => {
+    await render(['ui.environments.read'], '/environments?status=disabled')
+
+    expect(wrapper.findAll('.record-row').map(row => row.find('.record-row-name').text())).toEqual(['Lab'])
+    expect(wrapper.find('#envStatusPicker').text()).toContain('Disabled')
+  })
+
+  it('opens on the page a shared URL names', async () => {
+    vi.mocked(fetchEnvironments).mockResolvedValue(Array.from({ length: 30 }, (_, index) => ({ id: `env-${String(index).padStart(2, '0')}`, name: null, assets: [] })))
+    await render(['ui.environments.read'], '/environments?offset=10&size=10')
+
+    expect(wrapper.find('.list-pager').text()).toContain('11–20 of 30')
+    expect((wrapper.find('.list-pager select').element as HTMLSelectElement).value).toBe('10')
   })
 
   it('opens an environment from its row', async () => {

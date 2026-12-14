@@ -119,11 +119,6 @@ export function neighbourGroups(neighbours: readonly Neighbour[]): { label: stri
   ].filter(group => group.neighbours.length > 0)
 }
 
-/** The rows a page shows, as `1–50 of 720`. */
-export function pageText(offset: number, shown: number, total: number): string {
-  return total === 0 ? '' : `${offset + 1}–${offset + shown} of ${total.toLocaleString('en-US')}`
-}
-
 /** A query parameter's single value, empty when absent. */
 export function queryValue(query: LocationQuery, name: string): string {
   const value = query[name]

@@ -256,6 +256,7 @@ async function remove(): Promise<void> {
           <AssetTypeTag v-if="module" :family="module.type.family" />
           <code class="asset-card-id">{{ typeName ?? 'Unknown type' }}</code>
           <LockBadge v-if="asset && readonly && asset.provisioned" />
+          <span v-if="asset?.owner" class="status-chip" title="The worker declaring the asset">Worker {{ asset.owner }}</span>
           <span v-if="module && !module.enabled" class="status-chip">Module disabled</span>
           <button v-if="creating" class="btn-link-inline" type="button" @click="selectType(null)">Change type</button>
         </div>

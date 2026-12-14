@@ -48,6 +48,7 @@ function knownRegime(asset: AssetInfo): ActivityRegime | null {
         <RegimePill v-if="knownRegime(asset)" :regime="knownRegime(asset)!" />
         <span v-if="asset.inferredProfile" class="status-chip" title="The hardware is inferred by the asset's module rather than declared">Inferred profile</span>
         <span v-if="asset.disabledAt" class="status-chip">Disabled</span>
+        <span v-if="asset.owner" class="status-chip" title="The worker declaring the asset">Worker {{ asset.owner }}</span>
         <slot name="badges" :asset="asset" />
       </span>
       <code v-if="assetTypeName(asset)" class="tech-name">{{ assetTypeName(asset) }}</code>

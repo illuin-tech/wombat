@@ -84,8 +84,11 @@ describe('EnvironmentsPage', () => {
     await render(['ui.environments.read'])
 
     await wrapper.find('.search-input').setValue('pre')
+    await flushPromises()
     expect(wrapper.findAll('.record-row')).toHaveLength(1)
+    expect(router.currentRoute.value.query).toEqual({ q: 'pre' })
     await wrapper.find('.search-input').setValue('nothing like it')
+    await flushPromises()
     expect(wrapper.find('.table-empty').text()).toBe('No environment matches these filters.')
   })
 
@@ -113,6 +116,13 @@ describe('EnvironmentsPage', () => {
     await flushPromises()
     expect(wrapper.findAll('.record-row')).toHaveLength(10)
     expect(wrapper.find('.list-pager').exists()).toBe(false)
+  })
+
+  it('opens on the filters a shared URL names', async () => {
+    await render(['ui.environments.read'], '/environments?status=disabled')
+
+    expect(wrapper.findAll('.record-row').map(row => row.find('.record-row-name').text())).toEqual(['Lab'])
+    expect(wrapper.find('#envStatusPicker').text()).toContain('Disabled')
   })
 
   it('opens on the page a shared URL names', async () => {

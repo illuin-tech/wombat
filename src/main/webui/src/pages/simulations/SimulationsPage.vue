@@ -7,7 +7,7 @@ import { fetchSimulations } from '@/services/api/simulations'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
-import { LIST_PAGE_SIZES, usePage } from '@/services/tools/usePage'
+import { LIST_PAGE_SIZES, useFilter, usePage } from '@/services/tools/usePage'
 import DataTable from '@/components/DataTable.vue'
 import ListPager from '@/components/ListPager.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -19,11 +19,11 @@ import { filterSimulations } from '@/pages/simulations/model/simulationList'
 const router = useRouter()
 const { appInfo } = useAppInfo()
 const listing = useAsync(fetchSimulations)
-const search = ref('')
+const search = useFilter('q')
 const duplicated = ref<SimulationSummary | null>(null)
 const canManage = computed(() => can(appInfo.value?.user, 'ui.simulations.manage') && can(appInfo.value?.user, 'api.simulation.write'))
 const shown = computed(() => filterSimulations(listing.data.value ?? [], search.value))
-const { offset, page, size } = usePage(shown, search)
+const { offset, page, size } = usePage(shown)
 const skeletonRows = [0, 1, 2]
 
 function open(simulation: { id: string }): void {

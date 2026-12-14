@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { assetTypesByName } from '@/domain/module'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { byDisplayName, displayName, type AssetType, type EnvironmentInfo } from '@/domain/environment'
 import { errorText } from '@/services/api/client'
@@ -9,7 +9,7 @@ import { fetchModules } from '@/services/api/modules'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
-import { LIST_PAGE_SIZES, usePage } from '@/services/tools/usePage'
+import { LIST_PAGE_SIZES, useFilter, useFilters, usePage } from '@/services/tools/usePage'
 import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import DataTable from '@/components/DataTable.vue'
 import ListPager from '@/components/ListPager.vue'
@@ -44,13 +44,13 @@ async function loadListing(): Promise<EnvironmentListing> {
 const router = useRouter()
 const { appInfo } = useAppInfo()
 const listing = useAsync(loadListing)
-const search = ref('')
-const statuses = ref<EnvironmentStatus[]>([])
+const search = useFilter('q')
+const statuses = useFilters('status', Object.keys(STATUS_LABELS) as EnvironmentStatus[])
 const statusOptions = (Object.keys(STATUS_LABELS) as EnvironmentStatus[]).map(value => ({ value, label: STATUS_LABELS[value] }))
 const statusSummary = computed(() => statuses.value.length === 0 ? 'Any status' : statuses.value.map(status => STATUS_LABELS[status]).join(', '))
 const canCreate = computed(() => can(appInfo.value?.user, 'ui.environments.manage') && can(appInfo.value?.user, 'api.environment.write'))
 const shown = computed(() => filterEnvironments(listing.data.value?.environments ?? [], search.value, statuses.value))
-const { offset, page, size } = usePage(shown, () => [search.value, statuses.value])
+const { offset, page, size } = usePage(shown)
 const skeletonRows = [0, 1, 2]
 
 function open(environment: EnvironmentInfo): void {

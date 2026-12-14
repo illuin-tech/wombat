@@ -67,6 +67,8 @@ describe('SimulationsPage', () => {
     expect(wrapper.find('.sim-duplicate-action').exists()).toBe(false)
 
     await wrapper.find('.search-input').setValue('prod')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ q: 'prod' })
     expect(wrapper.findAll('.record-row')).toHaveLength(1)
     expect(wrapper.find('.list-pager').exists()).toBe(false)
   })

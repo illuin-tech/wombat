@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { pageText, usePage } from './usePage'
+import { pageText, useFilter, useFilters, usePage } from './usePage'
 
 describe('pageText', () => {
   it('says which rows are shown of how many', () => {
@@ -12,14 +12,18 @@ describe('pageText', () => {
 })
 
 describe('page', () => {
-  /* 30 rows, filtered by `filter` */
+  /* 30 rows, with a text filter `q` and a filter on colours */
   async function setup(url: string) {
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: { template: '<div />' } }] })
     await router.push(url)
-    const filter = ref('')
-    let paged!: ReturnType<typeof usePage<number>>
-    mount(defineComponent({ setup: () => { paged = usePage(ref(Array.from({ length: 30 }, (_, index) => index)), filter); return () => null } }), { global: { plugins: [router] } })
-    return { router, filter, ...paged }
+    let listing!: ReturnType<typeof usePage<number>> & { filter: ReturnType<typeof useFilter>; colours: ReturnType<typeof useFilters<'red' | 'blue'>> }
+    mount(defineComponent({
+      setup: () => {
+        listing = { ...usePage(ref(Array.from({ length: 30 }, (_, index) => index))), filter: useFilter('q'), colours: useFilters('colour', ['red', 'blue'] as const) }
+        return () => null
+      },
+    }), { global: { plugins: [router] } })
+    return { router, ...listing }
   }
 
   it('starts on the first page of 25 rows', async () => {
@@ -53,9 +57,24 @@ describe('page', () => {
     expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('goes back to the first page under a new filter', async () => {
-    const { router, filter } = await setup('/list?offset=25&size=10')
-    filter.value = 'something'
+  it('reads the filters from the URL, leaving unknown values out', async () => {
+    const { filter, colours } = await setup('/list?q=lab&colour=red&colour=green')
+    expect(filter.value).toBe('lab')
+    expect(colours.value).toEqual(['red'])
+  })
+
+  it('writes the filters to the URL, going back to the first page', async () => {
+    const { router, filter, colours } = await setup('/list?offset=25&size=10')
+    filter.value = 'lab'
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ size: '10', q: 'lab' })
+
+    colours.value = ['red', 'blue']
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ size: '10', q: 'lab', colour: ['red', 'blue'] })
+
+    filter.value = ''
+    colours.value = []
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ size: '10' })
   })

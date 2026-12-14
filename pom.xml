@@ -61,12 +61,12 @@
         <maven.compiler.release>25</maven.compiler.release>
         <maven-checkstyle.version>3.6.0</maven-checkstyle.version>
         <!-- Runtime deps -->
-        <quarkus.platform.version>4.0.1</quarkus.platform.version>
+        <quarkus.platform.version>4.0.2</quarkus.platform.version>
         <quarkus-vault.version>5.0.0</quarkus-vault.version>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus-quinoa.version>4.0.1</quarkus-quinoa.version>
-        <jdbc.sqlite.version>3.0.11</jdbc.sqlite.version>
+        <jdbc.sqlite.version>4.0.0</jdbc.sqlite.version>
         <aws.sdk.version>2.59.15</aws.sdk.version>
         <record-builder.version>53</record-builder.version>
         <feign.version>13.18</feign.version>

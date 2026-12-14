@@ -37,6 +37,7 @@ import RegimePill from '@/components/RegimePill.vue'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LockBadge from '@/components/LockBadge.vue'
+import WorkerChip from '@/components/WorkerChip.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import Modal from '@/components/Modal.vue'
@@ -256,6 +257,7 @@ async function remove(): Promise<void> {
           <AssetTypeTag v-if="module" :family="module.type.family" />
           <code class="asset-card-id">{{ typeName ?? 'Unknown type' }}</code>
           <LockBadge v-if="asset && readonly && asset.provisioned" />
+          <WorkerChip v-if="asset?.owner" :worker="asset.owner" />
           <span v-if="module && !module.enabled" class="status-chip">Module disabled</span>
           <button v-if="creating" class="btn-link-inline" type="button" @click="selectType(null)">Change type</button>
         </div>

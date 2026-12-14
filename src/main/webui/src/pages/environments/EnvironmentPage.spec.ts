@@ -70,7 +70,7 @@ const lab: EnvironmentInfo = {
   createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-02T00:00:00Z', assets: [anthropicAsset],
 }
 const empty: EnvironmentInfo = { ...lab, id: 'empty', name: 'Empty', assets: [] }
-const provisioned: EnvironmentInfo = { ...lab, id: 'preprod', name: 'Preprod', provisioned: true }
+const provisioned: EnvironmentInfo = { ...lab, id: 'preprod', name: 'Preprod', provisioned: true, assets: [{ ...anthropicAsset, provisioned: true, owner: 'worker-eu' }] }
 
 let wrapper: VueWrapper
 let router: Router
@@ -126,6 +126,23 @@ describe('EnvironmentPage', () => {
     expect(wrapper.find('.record-id-line .lock-badge').exists()).toBe(true)
     expect(wrapper.find('.record-name-input').exists()).toBe(false)
     expect(wrapper.find('.asset-card-add').exists()).toBe(false)
+  })
+
+  it('names the worker declaring an asset, on its card and in its editor', async () => {
+    await render('/environments/preprod', READER)
+
+    const chip = wrapper.find('.asset-card .worker-chip')
+    expect(chip.text()).toContain('worker-eu')
+    expect(chip.attributes('title')).toBe('Declared by worker worker-eu')
+    await wrapper.find('.asset-card').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.asset-editor-head .worker-chip')?.textContent).toContain('worker-eu')
+  })
+
+  it('names no worker for an asset declared otherwise', async () => {
+    await render('/environments/lab', READER)
+
+    expect(wrapper.find('.asset-card .worker-chip').exists()).toBe(false)
   })
 
   it('saves the environment once its edition pauses', async () => {

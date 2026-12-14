@@ -4,6 +4,7 @@ import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import LockBadge from '@/components/LockBadge.vue'
 import RegimePill from '@/components/RegimePill.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
+import WorkerChip from '@/components/WorkerChip.vue'
 
 /** The assets of an environment or a simulation as cards; the `badges` slot adds to each one's tags. */
 const props = withDefaults(defineProps<{
@@ -48,6 +49,7 @@ function knownRegime(asset: AssetInfo): ActivityRegime | null {
         <RegimePill v-if="knownRegime(asset)" :regime="knownRegime(asset)!" />
         <span v-if="asset.inferredProfile" class="status-chip" title="The hardware is inferred by the asset's module rather than declared">Inferred profile</span>
         <span v-if="asset.disabledAt" class="status-chip">Disabled</span>
+        <WorkerChip v-if="asset.owner" :worker="asset.owner" />
         <slot name="badges" :asset="asset" />
       </span>
       <code v-if="assetTypeName(asset)" class="tech-name">{{ assetTypeName(asset) }}</code>

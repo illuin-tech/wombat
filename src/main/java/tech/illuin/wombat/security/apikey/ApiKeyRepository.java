@@ -4,12 +4,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -38,27 +36,11 @@ public class ApiKeyRepository extends Repository<ApiKeyEntity, String>
      */
     public Page<ApiKeyEntity> findPage(String ownerId, String query, Instant activeAt, Slice slice)
     {
-        List<String> where = new ArrayList<>(List.of("1 = 1"));
-        Map<String, Object> parameters = new HashMap<>();
-        if (ownerId != null)
-        {
-            where.add("e.ownerId = :ownerId");
-            parameters.put("ownerId", ownerId);
-        }
-        if (query != null && !query.isBlank())
-        {
-            where.add("""
-                (LOWER(e.name) LIKE :query ESCAPE '!' OR EXISTS (
-                    SELECT 1 FROM UserEntity owner
-                    WHERE owner.id = e.ownerId AND LOWER(COALESCE(owner.name, owner.subject)) LIKE :query ESCAPE '!'
-                ))""");
-            parameters.put("query", contains(query));
-        }
-        if (activeAt != null)
-        {
-            where.add("e.revokedAt IS NULL AND (e.expiresAt IS NULL OR e.expiresAt > :activeAt)");
-            parameters.put("activeAt", activeAt);
-        }
-        return this.findPage(String.join(" AND ", where), parameters, "e.createdAt DESC, e.id", slice);
+        Where where = new Where()
+            .join("LEFT JOIN UserEntity owner ON owner.id = e.ownerId")
+            .and("e.ownerId = :ownerId", "ownerId", ownerId)
+            .contains(query, "e.name", "COALESCE(owner.name, owner.subject)")
+            .and("e.revokedAt IS NULL AND (e.expiresAt IS NULL OR e.expiresAt > :activeAt)", "activeAt", activeAt);
+        return this.findPage(where, "e.createdAt DESC, e.id", slice);
     }
 }

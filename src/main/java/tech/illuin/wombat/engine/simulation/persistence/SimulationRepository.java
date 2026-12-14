@@ -4,8 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
-
-import java.util.Map;
+import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
 @ApplicationScoped
 public class SimulationRepository extends Repository<SimulationEntity, String>
@@ -22,18 +21,9 @@ public class SimulationRepository extends Repository<SimulationEntity, String>
      */
     public Page<SimulationEntity> findPage(String query, Slice slice)
     {
-        if (query == null || query.isBlank())
-            return this.findPage("1 = 1", Map.of(), "e.name, e.id", slice);
-        return this.findPage(
-            """
-            (LOWER(e.id) LIKE :query ESCAPE '!' OR LOWER(e.name) LIKE :query ESCAPE '!' OR LOWER(e.description) LIKE :query ESCAPE '!'
-            OR EXISTS (
-                SELECT 1 FROM EnvironmentEntity source
-                WHERE source.id = e.sourceEnvironmentId AND source.deletedAt IS NULL AND LOWER(source.name) LIKE :query ESCAPE '!'
-            ))""",
-            Map.of("query", contains(query)),
-            "e.name, e.id",
-            slice
-        );
+        Where where = new Where()
+            .join("LEFT JOIN EnvironmentEntity source ON source.id = e.sourceEnvironmentId AND source.deletedAt IS NULL")
+            .contains(query, "e.id", "e.name", "e.description", "source.name");
+        return this.findPage(where, "e.name, e.id", slice);
     }
 }

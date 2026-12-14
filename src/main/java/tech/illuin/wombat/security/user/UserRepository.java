@@ -4,10 +4,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -35,15 +35,8 @@ public class UserRepository extends Repository<UserEntity, String>
      */
     public Page<UserEntity> findPage(String query, Slice slice)
     {
-        String orderBy = "LOWER(COALESCE(e.name, e.subject)), e.id";
-        if (query == null || query.isBlank())
-            return this.findPage("1 = 1", Map.of(), orderBy, slice);
-        return this.findPage(
-            "(LOWER(COALESCE(e.name, e.subject)) LIKE :query ESCAPE '!' OR LOWER(e.email) LIKE :query ESCAPE '!')",
-            Map.of("query", contains(query)),
-            orderBy,
-            slice
-        );
+        Where where = new Where().contains(query, "COALESCE(e.name, e.subject)", "e.email");
+        return this.findPage(where, "LOWER(COALESCE(e.name, e.subject)), e.id", slice);
     }
 
     public List<UserEntity> findByIds(Collection<String> ids)

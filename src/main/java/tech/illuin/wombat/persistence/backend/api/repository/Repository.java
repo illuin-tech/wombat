@@ -6,7 +6,6 @@ import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public abstract class Repository<Entity, Id>
@@ -95,32 +94,18 @@ public abstract class Repository<Entity, Id>
     }
 
     /**
-     * @param where   a JPQL condition on the alias {@code e}, its parameters bound from {@code parameters}
      * @param orderBy a JPQL ordering on the alias {@code e}, total so that slices do not overlap
-     * @return the slice of the matching entities, with how many match
+     * @return the slice of the entities matching {@code where}, with how many match
      */
-    protected Page<Entity> findPage(String where, Map<String, Object> parameters, String orderBy, Slice slice)
+    protected Page<Entity> findPage(Where where, String orderBy, Slice slice)
     {
-        String from = " FROM " + this.entityClass.getSimpleName() + " e WHERE " + where;
+        String from = " FROM " + this.entityClass.getSimpleName() + " e " + where.joins() + " WHERE " + where.condition();
         TypedQuery<Long> count = this.entityManager.createQuery("SELECT count(e)" + from, Long.class);
         TypedQuery<Entity> rows = this.entityManager.createQuery("SELECT e" + from + " ORDER BY " + orderBy, this.entityClass);
-        parameters.forEach((name, value) -> {
+        where.parameters().forEach((name, value) -> {
             count.setParameter(name, value);
             rows.setParameter(name, value);
         });
         return new Page<>(slice.apply(rows).getResultList(), count.getSingleResult());
-    }
-
-    /**
-     * @return the {@code LIKE} pattern matching {@code text} anywhere in a lowercased value, with {@code !} as the
-     * escape character
-     */
-    protected static String contains(String text)
-    {
-        String escaped = text.trim().toLowerCase()
-            .replace("!", "!!")
-            .replace("%", "!%")
-            .replace("_", "!_");
-        return "%" + escaped + "%";
     }
 }

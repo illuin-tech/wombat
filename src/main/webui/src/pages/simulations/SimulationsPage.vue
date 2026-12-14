@@ -23,7 +23,7 @@ const search = ref('')
 const duplicated = ref<SimulationSummary | null>(null)
 const canManage = computed(() => can(appInfo.value?.user, 'ui.simulations.manage') && can(appInfo.value?.user, 'api.simulation.write'))
 const shown = computed(() => filterSimulations(listing.data.value ?? [], search.value))
-const { offset, page, size } = usePage(shown)
+const { offset, page, size } = usePage(shown, search)
 const skeletonRows = [0, 1, 2]
 
 function open(simulation: { id: string }): void {

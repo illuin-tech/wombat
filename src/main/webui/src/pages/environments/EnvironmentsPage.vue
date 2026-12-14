@@ -50,7 +50,7 @@ const statusOptions = (Object.keys(STATUS_LABELS) as EnvironmentStatus[]).map(va
 const statusSummary = computed(() => statuses.value.length === 0 ? 'Any status' : statuses.value.map(status => STATUS_LABELS[status]).join(', '))
 const canCreate = computed(() => can(appInfo.value?.user, 'ui.environments.manage') && can(appInfo.value?.user, 'api.environment.write'))
 const shown = computed(() => filterEnvironments(listing.data.value?.environments ?? [], search.value, statuses.value))
-const { offset, page, size } = usePage(shown)
+const { offset, page, size } = usePage(shown, () => [search.value, statuses.value])
 const skeletonRows = [0, 1, 2]
 
 function open(environment: EnvironmentInfo): void {

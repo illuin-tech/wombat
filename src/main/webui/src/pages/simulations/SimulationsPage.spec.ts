@@ -77,6 +77,8 @@ describe('SimulationsPage', () => {
 
     expect(wrapper.findAll('.record-row')).toHaveLength(25)
     await wrapper.findAll('.list-pager button').find(button => button.text() === 'Next')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ offset: '25' })
     expect(wrapper.findAll('.record-row').map(row => row.find('.record-row-name').text())).toEqual(['Simulation 25'])
   })
 

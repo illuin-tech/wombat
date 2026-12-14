@@ -9,7 +9,7 @@ import { fetchModules } from '@/services/api/modules'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
-import { usePage } from '@/services/tools/usePage'
+import { LIST_PAGE_SIZES, usePage } from '@/services/tools/usePage'
 import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import DataTable from '@/components/DataTable.vue'
 import ListPager from '@/components/ListPager.vue'
@@ -115,7 +115,7 @@ onMounted(() => listing.run())
       <div v-if="listing.data.value && shown.length === 0" class="table-empty">
         {{ listing.data.value.environments.length === 0 ? 'No environments yet.' : 'No environment matches these filters.' }}
       </div>
-      <ListPager v-if="shown.length > size" :offset="offset" :shown="page.length" :total="shown.length" :size="size" @page="offset = $event" />
+      <ListPager v-if="shown.length > LIST_PAGE_SIZES[0]" :offset="offset" :shown="page.length" :total="shown.length" :size="size" :sizes="LIST_PAGE_SIZES" @page="offset = $event" @size="size = $event" />
     </DataTable>
   </div>
 </template>

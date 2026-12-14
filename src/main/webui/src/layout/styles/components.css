@@ -117,7 +117,9 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 .search-input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }
 .table-empty { padding: 22px 26px; font-size: 13px; color: var(--text-dim); }
 .list-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
-.list-pager-buttons { display: flex; gap: 8px; }
+.list-pager-buttons { display: flex; align-items: center; gap: 8px; }
+.list-pager-size { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+.list-pager-size select { min-width: 0; padding: 5px 30px 5px 10px; }
 
 /* A technical name, e.g. an asset type, a namespace or a class: shown as such */
 .tech-name { font-family: monospace; font-size: 11px; color: var(--text-muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; overflow-wrap: anywhere; }

@@ -89,7 +89,7 @@ describe('EnvironmentsPage', () => {
     expect(wrapper.find('.table-empty').text()).toBe('No environment matches these filters.')
   })
 
-  it('pages the environments 25 at a time, back to the first page under a new filter', async () => {
+  it('pages the environments 25 at a time or at the picked size, back to the first page under a new filter', async () => {
     vi.mocked(fetchEnvironments).mockResolvedValue(Array.from({ length: 30 }, (_, index) => ({ id: `env-${String(index).padStart(2, '0')}`, name: null, assets: [] })))
     await render(['ui.environments.read'])
 
@@ -98,6 +98,12 @@ describe('EnvironmentsPage', () => {
     await wrapper.findAll('.list-pager button').find(button => button.text() === 'Next')!.trigger('click')
     expect(wrapper.findAll('.record-row')).toHaveLength(5)
     expect(wrapper.find('.list-pager').text()).toContain('26–30 of 30')
+
+    await wrapper.find('.list-pager select').setValue('10')
+    expect(wrapper.findAll('.record-row')).toHaveLength(10)
+    expect(wrapper.find('.list-pager').text()).toContain('1–10 of 30')
+    await wrapper.find('.list-pager select').setValue('50')
+    expect(wrapper.findAll('.record-row')).toHaveLength(30)
 
     await wrapper.find('.search-input').setValue('env-0')
     expect(wrapper.findAll('.record-row')).toHaveLength(10)

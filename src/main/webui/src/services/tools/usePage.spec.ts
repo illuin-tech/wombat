@@ -32,4 +32,14 @@ describe('page', () => {
     expect(offset.value).toBe(0)
     expect(page.value).toEqual([4, 5])
   })
+
+  it('goes back to the first page when the page size changes', async () => {
+    const rows = ref([1, 2, 3, 4, 5])
+    const { offset, page, size } = scope.run(() => usePage(rows, 2))!
+    offset.value = 2
+    size.value = 3
+    await nextTick()
+    expect(offset.value).toBe(0)
+    expect(page.value).toEqual([1, 2, 3])
+  })
 })

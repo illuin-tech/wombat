@@ -7,6 +7,8 @@ import {encodeFilters, includedServices} from '@/pages/impact/model/dashboard'
 import {applyServices, datesQuery} from '@/pages/impact/model/useDashboardQuery'
 import DropdownPicker from '@/components/DropdownPicker.vue'
 import DateRangePicker from '@/components/DateRangePicker.vue'
+import {can} from '@/services/auth/permissions'
+import {useAppInfo} from '@/services/auth/session'
 
 const props = defineProps<{
   environments: LiveEnvironment[]
@@ -23,6 +25,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{reset: []}>()
 const router = useRouter()
+const {appInfo} = useAppInfo()
+const canConfigure = computed(() => can(appInfo.value?.user, 'ui.environments.read'))
 const environmentId = ref(props.environmentId)
 const from = ref(props.from)
 const to = ref(props.to)
@@ -92,7 +96,10 @@ function apply(): void {
       <DateRangePicker v-model:from="from" :to="to" :max-span-ms="maxSpanMs" @update:to="selectDates" />
     </div>
     <div class="filter-group">
-      <span class="filter-label">Environment</span>
+      <span class="filter-label filter-label-row">
+        Environment
+        <RouterLink v-if="canConfigure" id="envConfigure" class="btn-link-inline" :to="{name: 'environment', params: {id: environmentId}}" title="Open the environment's configuration">Configure</RouterLink>
+      </span>
       <DropdownPicker picker-id="envPicker" input-name="environment" label="Environment" :options="environmentOptions" :model-value="[environmentId]" :summary="environmentSummary" :multiple="false" :disabled="environmentsLoading || environments.length === 0" @update:model-value="selectEnvironment" />
     </div>
     <div class="filter-group">

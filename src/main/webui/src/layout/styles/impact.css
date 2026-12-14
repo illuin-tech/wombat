@@ -140,6 +140,9 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .filter-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 32px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
 .filter-group { display: flex; flex-direction: column; gap: 5px; }
 .filter-label { font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.filter-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.filter-label-row .btn-link-inline { font-size: 11px; text-decoration: none; }
+.filter-label-row .btn-link-inline:hover { text-decoration: underline; }
 .filter-bar select,
 .filter-bar input[type="date"] { background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 12px; border-radius: var(--radius-sm); outline: none; cursor: pointer; appearance: none; min-width: 160px; transition: border-color 0.15s, box-shadow 0.15s; }
 .filter-bar select:focus,

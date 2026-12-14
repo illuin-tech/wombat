@@ -139,6 +139,7 @@ code.wombat-mark { padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1
 .status-chip.good { background: var(--accent-green-soft); color: var(--accent-green); border-color: transparent; }
 .status-chip.warn { background: var(--accent-yellow-soft); color: var(--accent-yellow); border-color: var(--accent-yellow); }
 .status-chip.bad { color: var(--accent-orange); }
+.worker-chip { display: inline-flex; align-items: center; gap: 4px; padding-left: 7px; }
 
 /* Record pages, e.g. environments, modules, simulations: a list of records, then one record's page */
 .list-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

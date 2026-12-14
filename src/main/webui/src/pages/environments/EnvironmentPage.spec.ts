@@ -131,16 +131,18 @@ describe('EnvironmentPage', () => {
   it('names the worker declaring an asset, on its card and in its editor', async () => {
     await render('/environments/preprod', READER)
 
-    expect(wrapper.find('.asset-card').text()).toContain('Worker worker-eu')
+    const chip = wrapper.find('.asset-card .worker-chip')
+    expect(chip.text()).toContain('worker-eu')
+    expect(chip.attributes('title')).toBe('Declared by worker worker-eu')
     await wrapper.find('.asset-card').trigger('click')
     await flushPromises()
-    expect(document.querySelector('.asset-editor-head')?.textContent).toContain('Worker worker-eu')
+    expect(document.querySelector('.asset-editor-head .worker-chip')?.textContent).toContain('worker-eu')
   })
 
   it('names no worker for an asset declared otherwise', async () => {
     await render('/environments/lab', READER)
 
-    expect(wrapper.find('.asset-card').text()).not.toContain('Worker')
+    expect(wrapper.find('.asset-card .worker-chip').exists()).toBe(false)
   })
 
   it('saves the environment once its edition pauses', async () => {

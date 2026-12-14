@@ -17,7 +17,7 @@ import { useAsync } from '@/services/tools/useAsync'
 import DataTable from '@/components/DataTable.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import PageHead from '@/layout/PageHead.vue'
-import ListPager from '@/pages/encyclopaedia/components/ListPager.vue'
+import ListPager from '@/components/ListPager.vue'
 import RuleReasons from '@/pages/encyclopaedia/components/RuleReasons.vue'
 import { termLocation, termType } from '@/pages/encyclopaedia/model/encyclopaedia'
 import {

@@ -10,7 +10,8 @@ import DataTable from '@/components/DataTable.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import PageHead from '@/layout/PageHead.vue'
 import TermDetails from '@/pages/encyclopaedia/components/TermDetails.vue'
-import { PAGE_SIZE, pageText, queryValue, sortOptions, termType } from '@/pages/encyclopaedia/model/encyclopaedia'
+import { PAGE_SIZE, queryValue, sortOptions, termType } from '@/pages/encyclopaedia/model/encyclopaedia'
+import { pageText } from '@/services/tools/usePage'
 
 const route = useRoute()
 const router = useRouter()
@@ -143,9 +144,9 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           </tbody>
         </table>
         <div v-if="listing.data.value && total === 0" class="table-empty">No term matches.</div>
-        <div v-if="total > 0" class="encyclopaedia-pager">
+        <div v-if="total > 0" class="list-pager">
           <span>{{ pageText(offset, shown.length, total) }}</span>
-          <span class="encyclopaedia-pager-buttons">
+          <span class="list-pager-buttons">
             <button class="btn-reset" type="button" :disabled="offset === 0" @click="navigate({ offset: Math.max(0, offset - PAGE_SIZE) || null })">Previous</button>
             <button class="btn-reset" type="button" :disabled="offset + PAGE_SIZE >= total" @click="navigate({ offset: offset + PAGE_SIZE })">Next</button>
           </span>

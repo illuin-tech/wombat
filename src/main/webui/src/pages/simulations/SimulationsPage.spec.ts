@@ -68,6 +68,16 @@ describe('SimulationsPage', () => {
 
     await wrapper.find('.search-input').setValue('prod')
     expect(wrapper.findAll('.record-row')).toHaveLength(1)
+    expect(wrapper.find('.list-pager').exists()).toBe(false)
+  })
+
+  it('pages the simulations 25 at a time', async () => {
+    vi.mocked(fetchSimulations).mockResolvedValue(Array.from({ length: 26 }, (_, index) => ({ id: `sim-${index}`, name: `Simulation ${index}`, referenceWindow: 'MONTH', assetCount: 0 })))
+    await render(READER)
+
+    expect(wrapper.findAll('.record-row')).toHaveLength(25)
+    await wrapper.findAll('.list-pager button').find(button => button.text() === 'Next')!.trigger('click')
+    expect(wrapper.findAll('.record-row').map(row => row.find('.record-row-name').text())).toEqual(['Simulation 25'])
   })
 
   it('opens a simulation', async () => {

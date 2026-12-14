@@ -32,8 +32,6 @@
 .encyclopaedia-browse > .table-card::after { display: none; }
 .record-table tr.selected td, .record-table .record-row.selected:hover td { background: var(--accent-indigo-soft); }
 .term-key { font-family: monospace; font-size: 13px; overflow-wrap: anywhere; }
-.encyclopaedia-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
-.encyclopaedia-pager-buttons { display: flex; gap: 8px; }
 .term-details { flex: 1 1 480px; max-width: 820px; box-sizing: border-box; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .term-details-empty { margin: 0; }
 .term-details-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

@@ -81,7 +81,7 @@ describe('TermTypePage', () => {
     expect(browseTerms).toHaveBeenCalledWith({ format: 'model-id', vocabulary: 'ecologits', query: 'claude', sort: 'key', descending: false, offset: 50, limit: 50 })
     expect(wrapper.find('h2').text()).toBe('Models')
     expect(wrapper.findAll('.term-key').map(key => key.text())).toEqual(['claude-fable-5', 'anthropic/claude-4.5-sonnet-20250929'])
-    expect(wrapper.find('.encyclopaedia-pager').text()).toContain('51–52 of 120')
+    expect(wrapper.find('.list-pager').text()).toContain('51–52 of 120')
     expect(wrapper.find('thead').text()).not.toContain('Metadata')
   })
 
@@ -94,7 +94,7 @@ describe('TermTypePage', () => {
   it('pages forward and back through the query', async () => {
     await render('/encyclopaedia/model-id')
 
-    const [previous, next] = wrapper.findAll('.encyclopaedia-pager button')
+    const [previous, next] = wrapper.findAll('.list-pager button')
     expect(previous.attributes('disabled')).toBeDefined()
     await next.trigger('click')
     await flushPromises()

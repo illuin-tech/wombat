@@ -80,7 +80,7 @@ describe('ReconciliationPage', () => {
     await wrapper.findAll('.reconciliation-reason').find(chip => chip.text().includes('Names disagree'))!.trigger('click')
     await flushPromises()
     expect(fetchFlags).toHaveBeenCalledWith('model-id', 'Names disagree', 0, 15)
-    const next = wrapper.findAll('.encyclopaedia-pager button').find(button => button.text() === 'Next')!
+    const next = wrapper.findAll('.list-pager button').find(button => button.text() === 'Next')!
     await next.trigger('click')
     await flushPromises()
     expect(fetchFlags).toHaveBeenLastCalledWith('model-id', 'Names disagree', 15, 15)
@@ -107,7 +107,7 @@ describe('ReconciliationPage', () => {
 
     expect(fetchRuleTerms).toHaveBeenCalledWith('model-id', 'L4', 0, 15)
     expect(wrapper.findAll('.reconciliation-targets a').map(link => link.text())).toEqual(['hf:Qwen/Qwen3-32B', 'modelsdev:alibaba/qwen3-32b'])
-    expect(wrapper.find('.reconciliation-list .encyclopaedia-pager').text()).toContain('1–2 of 2')
+    expect(wrapper.find('.reconciliation-list .list-pager').text()).toContain('1–2 of 2')
   })
 
   it('draws each vocabulary\'s coverage, and lists the terms behind a figure', async () => {
@@ -118,7 +118,7 @@ describe('ReconciliationPage', () => {
     await flushPromises()
 
     expect(fetchCoveredTerms).toHaveBeenCalledWith('model-id', 'hf', 'same', 0, 15)
-    expect(wrapper.find('.reconciliation-list .encyclopaedia-pager').text()).toContain('1–1 of 1')
+    expect(wrapper.find('.reconciliation-list .list-pager').text()).toContain('1–1 of 1')
     expect(wrapper.find('td .coverage-text-same').exists()).toBe(true)
     expect(wrapper.find('.reconciliation-list').text()).toContain('hf:Qwen/Qwen3-8B')
   })
@@ -132,7 +132,7 @@ describe('ReconciliationPage', () => {
     expect(fetchFlags).toHaveBeenCalledWith('model-id', 'Too few vocabularies', 0, 15)
     expect(wrapper.find('.reconciliation-list').text()).toContain('A1')
     expect(wrapper.find('.reconciliation-list').text()).toContain('hf:Qwen/Qwen3-8B')
-    expect(wrapper.find('.reconciliation-list .encyclopaedia-pager').text()).toContain('1–1 of 1')
+    expect(wrapper.find('.reconciliation-list .list-pager').text()).toContain('1–1 of 1')
   })
 
   it('says so before any run', async () => {

@@ -9,8 +9,10 @@ import { fetchModules } from '@/services/api/modules'
 import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
+import { usePage } from '@/services/tools/usePage'
 import AssetTypeTag from '@/components/AssetTypeTag.vue'
 import DataTable from '@/components/DataTable.vue'
+import ListPager from '@/components/ListPager.vue'
 import DropdownPicker from '@/components/DropdownPicker.vue'
 import LockBadge from '@/components/LockBadge.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -48,6 +50,7 @@ const statusOptions = (Object.keys(STATUS_LABELS) as EnvironmentStatus[]).map(va
 const statusSummary = computed(() => statuses.value.length === 0 ? 'Any status' : statuses.value.map(status => STATUS_LABELS[status]).join(', '))
 const canCreate = computed(() => can(appInfo.value?.user, 'ui.environments.manage') && can(appInfo.value?.user, 'api.environment.write'))
 const shown = computed(() => filterEnvironments(listing.data.value?.environments ?? [], search.value, statuses.value))
+const { offset, page, size } = usePage(shown)
 const skeletonRows = [0, 1, 2]
 
 function open(environment: EnvironmentInfo): void {
@@ -81,7 +84,7 @@ onMounted(() => listing.run())
           </template>
           <template v-else-if="listing.data.value">
             <tr
-              v-for="environment in shown"
+              v-for="environment in page"
               :key="environment.id"
               class="record-row"
               :class="{ inactive: environment.disabledAt }"
@@ -112,6 +115,7 @@ onMounted(() => listing.run())
       <div v-if="listing.data.value && shown.length === 0" class="table-empty">
         {{ listing.data.value.environments.length === 0 ? 'No environments yet.' : 'No environment matches these filters.' }}
       </div>
+      <ListPager v-if="shown.length > size" :offset="offset" :shown="page.length" :total="shown.length" :size="size" @page="offset = $event" />
     </DataTable>
   </div>
 </template>

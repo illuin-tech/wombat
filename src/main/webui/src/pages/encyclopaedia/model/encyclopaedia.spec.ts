@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Neighbour, TermEntry, VocabularyState } from '@/domain/term'
 import type { GlossaryKey, MetadataValue } from '@/domain/term'
-import { neighbourGroups, metadataEntries, metadataText, pageText, queryValue, sortOptions, typeCards, vocabularyTypes } from './encyclopaedia'
+import { neighbourGroups, metadataEntries, metadataText, queryValue, sortOptions, typeCards, vocabularyTypes } from './encyclopaedia'
 
 const vocabulary = (name: string, counts: Record<string, number>): VocabularyState => ({
   vocabulary: name, module: `tech.illuin.wombat-module.${name}`, total: Object.values(counts).reduce((a, b) => a + b, 0), counts,
@@ -66,13 +66,6 @@ describe('metadataEntries', () => {
 
   it('keeps the vocabulary order without a glossary', () => {
     expect(metadataEntries({ b: text('1'), a: text('2') }).map(entry => entry.key)).toEqual(['b', 'a'])
-  })
-})
-
-describe('pageText', () => {
-  it('says which rows are shown of how many', () => {
-    expect(pageText(50, 50, 2331)).toBe('51–100 of 2,331')
-    expect(pageText(0, 0, 0)).toBe('')
   })
 })
 

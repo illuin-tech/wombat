@@ -123,7 +123,6 @@ export type CPUUsage = { type: 'nanocores'; nanocores: number } | { type: 'relat
 
 export interface KubernetesActivityData {
   regime: ActivityRegime
-  serviceIds: string[]
   range: TimeRangeJson
   cpuUsage: CPUUsage
   containerShares: Record<string, number>
@@ -132,7 +131,6 @@ export interface KubernetesActivityData {
 
 export interface LLMActivityData {
   regime: ActivityRegime
-  serviceIds: string[]
   range: TimeRangeJson
   services: Record<string, { provider: string; model: string; location: string; tokens: TokenUsage; requestCount: number }>
 }

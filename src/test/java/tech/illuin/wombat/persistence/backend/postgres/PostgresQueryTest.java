@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -72,6 +73,27 @@ class PostgresQueryTest
             + " AND asset_id IN ('c1')";
 
         assertEquals(2L, scalar(sql).longValue());
+    }
+
+    @Test
+    void json_takesTheTermMetadataKeyAsABoundParameter() throws SQLException
+    {
+        String entry = POSTGRESQL.json("metadata") + " -> ?";
+        String sql = "SELECT " + entry + " ->> 'type', " + entry + " -> 'money' ->> 'USD'"
+            + " FROM (SELECT '{\"input-price\":{\"type\":\"price\",\"money\":{\"USD\":\"3\"}}}'::text AS metadata) terms";
+
+        try (Connection conn = PostgresTestContainer.connect(jdbcUrl);
+             PreparedStatement statement = conn.prepareStatement(sql))
+        {
+            statement.setString(1, "input-price");
+            statement.setString(2, "input-price");
+            try (ResultSet result = statement.executeQuery())
+            {
+                assertTrue(result.next());
+                assertEquals("price", result.getString(1));
+                assertEquals("3", result.getString(2));
+            }
+        }
     }
 
     @Test

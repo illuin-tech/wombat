@@ -9,7 +9,8 @@ import java.util.Map;
  * A vocabulary a module declares, with what the catalog holds of it.
  *
  * @param vocabulary  the vocabulary, e.g. {@code ecologits}
- * @param module      the full name of the module declaring it
+ * @param module      the full name of the module declaring it; null for the wombat vocabulary, which the reconciliation
+ *                    generates
  * @param total       how many terms it lists, none before its first listing
  * @param counts      how many terms it lists of each term format, e.g. {@code model-id}
  * @param refreshedAt when its terms were last listed, null before

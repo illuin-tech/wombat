@@ -1,4 +1,4 @@
-import type { GlossaryKey, TermEntry, TermPage, VocabularyState } from '@/domain/term'
+import type { Neighbours, GlossaryKey, TermEntry, TermPage, VocabularyState } from '@/domain/term'
 import { request } from '@/services/api/client'
 
 /** A page of the terms of a format the modules know containing `query`, by key: those starting with it first. */
@@ -14,16 +14,21 @@ export interface TermBrowse {
   format?: string | null
   vocabulary?: string | null
   query?: string
+  /** `key` (the default), `name`, `vocabulary` or `metadata.<key>`. */
+  sort?: string | null
+  descending?: boolean
   offset?: number
   limit?: number
 }
 
 /** A page of the terms the modules know, by key: those starting with the query first. */
-export function browseTerms({ format, vocabulary, query, offset = 0, limit = 50 }: TermBrowse): Promise<TermPage> {
+export function browseTerms({ format, vocabulary, query, sort, descending, offset = 0, limit = 50 }: TermBrowse): Promise<TermPage> {
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
   if (format) params.set('format', format)
   if (vocabulary) params.set('vocabulary', vocabulary)
   if (query) params.set('q', query)
+  if (sort) params.set('sort', sort)
+  if (descending) params.set('order', 'desc')
   return request<TermPage>(`/api/terms?${params}`, {
     messages: { 400: 'Unknown term format or vocabulary.', 403: 'You are not allowed to read the modules.' },
   })
@@ -33,6 +38,14 @@ export function browseTerms({ format, vocabulary, query, offset = 0, limit = 50 
 export function fetchTermEntry(format: string, term: string): Promise<TermEntry> {
   const params = new URLSearchParams({ format, term })
   return request<TermEntry>(`/api/terms/entry?${params}`, {
+    messages: { 400: 'Unknown term format.', 403: 'You are not allowed to read the modules.', 404: 'No module lists this term.' },
+  })
+}
+
+/** What names the same model or thing as `term`, and its variants one link away: the term itself first. */
+export function fetchNeighbours(format: string, term: string): Promise<Neighbours> {
+  const params = new URLSearchParams({ format, term })
+  return request<Neighbours>(`/api/terms/neighbours?${params}`, {
     messages: { 400: 'Unknown term format.', 403: 'You are not allowed to read the modules.', 404: 'No module lists this term.' },
   })
 }

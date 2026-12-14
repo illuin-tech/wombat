@@ -7,6 +7,8 @@ sampled for them, and their results are not stored.
 Simulations are managed from the **Simulations** page, or through `api/simulation/sandbox`. The stateless
 `POST /api/simulation`, which evaluates an ad-hoc payload at once, is unrelated to them.
 
+![screenshot.simulation.png](resources/wombat/screenshot.simulation.png)
+
 ## Simulations and their assets
 
 A simulation has an id, a name, a description, notes and a [reference window](#evaluation). It is created:

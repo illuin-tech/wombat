@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type {LLMPanel} from '@/pages/impact/model/aggregate'
-import {asDecimal} from '@/services/format/formatters'
+import {asDecimal, asQuantity} from '@/services/format/formatters'
 import AssetTypeParam from '@/pages/impact/components/AssetTypeParam.vue'
 
 defineProps<{panel: LLMPanel}>()
@@ -26,12 +26,12 @@ defineProps<{panel: LLMPanel}>()
     <div class="asset-load-row">
       <template v-if="panel.regime === 'MODELED'">
         <div class="param-item"><span class="param-key">Requests</span><span class="param-val">{{ asDecimal(panel.requestCount) }}</span></div>
-        <div class="param-item"><span class="param-key">GWP / request</span><span class="param-val">{{ asDecimal(panel.gwpPerRequest.value) }} {{ panel.gwpPerRequest.unit }}</span></div>
+        <div class="param-item"><span class="param-key">GWP / request</span><span class="param-val">{{ asQuantity(panel.gwpPerRequest.value) }} {{ panel.gwpPerRequest.unit }}</span></div>
       </template>
-      <div class="param-item"><span class="param-key">GWP total</span><span class="param-val">{{ asDecimal(panel.gwpTotal.value) }} {{ panel.gwpTotal.unit }}</span></div>
-      <div class="param-item"><span class="param-key">Energy total</span><span class="param-val">{{ asDecimal(panel.energyTotal.value) }} {{ panel.energyTotal.unit }}</span></div>
-      <div class="param-item"><span class="param-key">PE total</span><span class="param-val">{{ asDecimal(panel.peTotal.value) }} {{ panel.peTotal.unit }}</span></div>
-      <div class="param-item"><span class="param-key">ADPe total</span><span class="param-val">{{ asDecimal(panel.adpeTotal.value) }} {{ panel.adpeTotal.unit }}</span></div>
+      <div class="param-item"><span class="param-key">GWP total</span><span class="param-val">{{ asQuantity(panel.gwpTotal.value) }} {{ panel.gwpTotal.unit }}</span></div>
+      <div class="param-item"><span class="param-key">Energy total</span><span class="param-val">{{ asQuantity(panel.energyTotal.value) }} {{ panel.energyTotal.unit }}</span></div>
+      <div class="param-item"><span class="param-key">PE total</span><span class="param-val">{{ asQuantity(panel.peTotal.value) }} {{ panel.peTotal.unit }}</span></div>
+      <div class="param-item"><span class="param-key">ADPe total</span><span class="param-val">{{ asQuantity(panel.adpeTotal.value) }} {{ panel.adpeTotal.unit }}</span></div>
     </div>
     <div class="asset-load-note">
       {{ panel.regime === 'MODELED' ? 'Computed with EcoLogits from modeled behaviour and prorated over the selected period.' : 'Computed with EcoLogits from output tokens measured over the selected period; not affected by the service filter above.' }}

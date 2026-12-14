@@ -28,4 +28,11 @@ class JsonPathDialectTest
         assertEquals("payload ->> 'profileId'", JsonPathDialect.SQLITE.text("payload", "profileId"));
         assertEquals("payload::jsonb ->> 'profileId'", JsonPathDialect.POSTGRESQL.text("payload", "profileId"));
     }
+
+    @Test
+    void json_readsTheTextColumnAsJson()
+    {
+        assertEquals("metadata", JsonPathDialect.SQLITE.json("metadata"));
+        assertEquals("metadata::jsonb", JsonPathDialect.POSTGRESQL.json("metadata"));
+    }
 }

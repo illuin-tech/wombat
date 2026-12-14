@@ -5,8 +5,8 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.term.Term;
-import tech.illuin.wombat.core.term.glossary.Glossary;
 import tech.illuin.wombat.core.term.glossary.Glossary.Chapter;
+import tech.illuin.wombat.core.term.glossary.Glossary;
 
 import java.util.Arrays;
 import java.util.List;

@@ -84,7 +84,6 @@ public record SimulationRequest(
                 );
                 return new LLMActivityData(
                     ActivityRegime.MODELED,
-                    Set.of(serviceId),
                     this.range,
                     Map.of(serviceId, serviceActivity)
                 );
@@ -111,7 +110,6 @@ public record SimulationRequest(
             {
                 return new KubernetesActivityData(
                     ActivityRegime.MODELED,
-                    this.containerShares.keySet(),
                     this.range,
                     this.cpuUsage,
                     this.containerShares,

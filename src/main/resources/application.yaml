@@ -151,7 +151,7 @@ wombat:
       # Ecologits and Boavizta APIs, which the asset forms suggest; "off" never lists them
       refresh-every: 24h
       # How long after startup the terms are first listed, so that listing them doesn't slow the startup down
-      refresh-delay: 15s
+      refresh-delay: 30s
     # The settings of each module, by its full name; see doc/modules.md. Those below are the modules' own defaults
     settings:
       tech.illuin.wombat-module.boavizta:

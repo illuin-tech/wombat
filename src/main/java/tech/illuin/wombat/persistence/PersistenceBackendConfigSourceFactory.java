@@ -17,6 +17,8 @@ public class PersistenceBackendConfigSourceFactory implements ConfigSourceFactor
 {
     public static final String PERSISTENCE_BACKEND_MODE_KEY = "persistence.backend.mode";
     public static final String ACTIVE_BACKEND_CONFIG_KEY = "_internal.persistence.backend";
+    static final String SQLITE_JDBC_URL_KEY = "quarkus.datasource.sqlite.jdbc.url";
+    static final String SQLITE_IN_MEMORY_URL = "jdbc:sqlite::memory:";
     private static final Logger logger = LoggerFactory.getLogger(PersistenceBackendConfigSourceFactory.class);
 
     @Override
@@ -31,6 +33,8 @@ public class PersistenceBackendConfigSourceFactory implements ConfigSourceFactor
         for (BackendMode mode : BackendMode.values())
             toggleProperties(properties, mode, activeMode == mode);
         mapProperties(context, properties, activeMode);
+        if (activeMode == BackendMode.sqlite)
+            pinInMemoryDatabase(properties);
 
         logger.info("Persistence backend established: {}", activeMode);
         return List.of(new PropertiesConfigSource(
@@ -59,6 +63,20 @@ public class PersistenceBackendConfigSourceFactory implements ConfigSourceFactor
             if (ctxValue != null)
                 properties.put(value, ctxValue);
         });
+    }
+
+    /**
+     * Each connection to an in-memory SQLite database opens a database of its own: the pool keeps a single connection,
+     * never removed, so that every caller reads the same database, e.g. evaluations reading the history of their assets
+     * from several threads at once.
+     */
+    static void pinInMemoryDatabase(Map<String, String> properties)
+    {
+        if (!SQLITE_IN_MEMORY_URL.equals(properties.get(SQLITE_JDBC_URL_KEY)))
+            return;
+        properties.put("quarkus.datasource.sqlite.jdbc.min-size", "1");
+        properties.put("quarkus.datasource.sqlite.jdbc.initial-size", "1");
+        properties.put("quarkus.datasource.sqlite.jdbc.max-size", "1");
     }
 
     private static BackendMode parse(String mode)

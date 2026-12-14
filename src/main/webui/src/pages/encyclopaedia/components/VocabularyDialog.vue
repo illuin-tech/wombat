@@ -20,7 +20,8 @@ const types = computed(() => (props.state ? vocabularyTypes(props.state) : []))
     <div v-if="state" class="vocabulary-dialog">
       <dl class="encyclopaedia-facts">
         <dt>Module</dt>
-        <dd class="vocabulary-module">
+        <dd v-if="!state.module">None: the reconciliation generates it from the other vocabularies</dd>
+        <dd v-else class="vocabulary-module">
           <code class="tech-name">{{ state.module }}</code>
           <RouterLink v-if="canReadModules" class="asset-type-link" :to="{ name: 'module', params: { type: state.module } }" title="See the module" aria-label="See the module">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

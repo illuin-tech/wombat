@@ -15,6 +15,7 @@ import java.util.Map;
  * @param vocabulary the vocabulary of the module knowing it, e.g. {@code ecologits}
  * @param key        the term within its vocabulary, e.g. {@code llama3:8b}
  * @param name       a name to show, null when the vocabulary gives none
+ * @param head       the wombat term it links to, as written, e.g. {@code qwen3-32b}; null when it links to none
  * @param metadata   what the vocabulary says about it, by the keys its module documents, each a typed value, e.g.
  *                   {@code {"type": "numeric", "value": 46700000000, "unit": null}}
  */
@@ -24,9 +25,15 @@ public record TermEntryResponse(
     Vocabulary vocabulary,
     String key,
     String name,
+    String head,
     Map<String, MetadataValue> metadata
 ) {
     public static TermEntryResponse of(TermEntry entry)
+    {
+        return of(entry, null);
+    }
+
+    public static TermEntryResponse of(TermEntry entry, String head)
     {
         return new TermEntryResponse(
             TermFormat.of(entry.term().getClass()).map(TermFormat::format).orElse(null),
@@ -34,6 +41,7 @@ public record TermEntryResponse(
             entry.term().vocabulary(),
             entry.term().key(),
             entry.name(),
+            head,
             entry.metadata()
         );
     }

@@ -53,7 +53,7 @@ class EnvironmentControllerTest
             .body("payload.find { it.id == 'test' }.assets.id", hasItem("test-llm"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.namespaces", hasItem("test-ns"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.environmentId", is("test"))
-            .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.profile.'instanceType'", is("c5.large"))
+            .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.profile.'instanceType'", is("wombat:c5.large"))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.provisioned", is(true))
             .body("payload.find { it.id == 'test' }.assets.find { it.id == 'test-cluster' }.'createdAt'", notNullValue())
             .extract().asString();

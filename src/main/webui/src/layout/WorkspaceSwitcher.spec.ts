@@ -4,7 +4,10 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import { currentWorkspace } from '@/services/tools/workspace'
 
-const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
+const session = vi.hoisted(() => ({
+  setPermissions: (_permissions: string[]): void => {},
+  setWorkspaces: (_workspaces: { id: string; permissions: string[] }[]): void => {},
+}))
 const api = vi.hoisted(() => ({ fetchWorkspacePage: vi.fn(), fetchWorkspace: vi.fn() }))
 
 vi.mock('@/services/auth/session', async () => {
@@ -12,6 +15,10 @@ vi.mock('@/services/auth/session', async () => {
   const appInfo = ref<unknown>(null)
   session.setPermissions = permissions => {
     appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions }, ui: { maxDateRange: { millis: 0, label: '' } } }
+  }
+  session.setWorkspaces = workspaces => {
+    const current = appInfo.value as { user: Record<string, unknown> }
+    appInfo.value = { ...current, user: { ...current.user, workspaces } }
   }
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
@@ -39,6 +46,7 @@ async function render(permissions: string[], path: string, workspace: string | n
       { path: '/w/:workspace/environments', name: 'w-environments', component: page },
       { path: '/w/:workspace/environments/:id', name: 'w-environment', component: page },
       { path: '/workspaces', name: 'workspaces', component: page },
+      { path: '/w/:workspace/settings', name: 'workspace-settings', component: page },
     ],
   })
   await router.push(path)
@@ -88,6 +96,25 @@ describe('WorkspaceSwitcher', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/environments')
+  })
+
+  it('leads the current workspace\'s admins to its settings, and names it in the tab title', async () => {
+    session.setPermissions(['ui.dashboard.read'])
+    await render(['ui.dashboard.read'], '/w/kangaroo', 'kangaroo')
+    expect(document.title).toBe('Wombat — Team Kangaroo')
+    await openMenu()
+    expect(wrapper.findAll('.workspace-manage').map(link => link.text())).toEqual([])
+
+    wrapper.unmount()
+    await render(['ui.dashboard.read'], '/w/kangaroo', 'kangaroo')
+    session.setWorkspaces([{ id: 'kangaroo', permissions: ['api.workspace.manage'] }])
+    await flushPromises()
+    await openMenu()
+    expect(wrapper.find('.workspace-manage').attributes('href')).toBe('/w/kangaroo/settings')
+
+    currentWorkspace.value = null
+    await flushPromises()
+    expect(document.title).toBe('Wombat — Environmental Impact')
   })
 
   it('tells there are more workspaces than shown', async () => {

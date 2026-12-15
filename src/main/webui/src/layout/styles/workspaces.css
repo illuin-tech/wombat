@@ -11,3 +11,9 @@
 .workspace-current { flex-shrink: 0; color: var(--accent-green); }
 .workspace-hint { padding: 6px 10px; font-size: 12px; color: var(--text-muted); }
 .workspace-manage { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; }
+
+/* A workspace's settings */
+.workspace-head-title { display: flex; align-items: center; gap: 12px; }
+.workspace-head-title .record-title { flex: 1; min-width: 0; }
+.workspace-holds { margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.workspace-manage-next { margin-top: 0; border-top: none; }

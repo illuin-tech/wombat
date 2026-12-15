@@ -155,7 +155,7 @@ class WorkspaceAccessTest
         given().when().delete("/api/workspaces/" + WORKSPACE).then().statusCode(403);
     }
 
-    /* Moving into the default workspace, which every user sees, takes global writes */
+    /* Moving into the default workspace, open to every role on the instance, takes global writes */
     @Test
     @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
     void workspaceAdmin_cannotMoveIntoTheDefaultWorkspace_norMerge()

@@ -18,6 +18,7 @@ async function render(): Promise<void> {
     routes: [
       { path: '/', name: 'home', component: page },
       { path: '/w/:workspace', name: 'w-home', component: page },
+      { path: '/w/:workspace/settings', name: 'workspace-settings', component: page },
       { path: '/workspaces', name: 'workspaces', component: WorkspacesPage },
     ],
   })
@@ -36,18 +37,23 @@ describe('WorkspacesPage', () => {
     await render()
 
     const rows = wrapper.findAll('tbody tr')
-    expect(rows[0].text()).toContain('Default workspace')
+    expect(rows[0].text()).toContain('This is the default workspace, all users have access to it')
     expect(rows[1].text()).toContain('Team Kangaroo')
     expect(rows[1].findAll('td').slice(1, 3).map(cell => cell.text())).toEqual(['2', '1'])
   })
 
-  it('opens a workspace on its dashboard', async () => {
+  it('opens a workspace\'s settings, and the default workspace\'s dashboard', async () => {
     await render()
 
     await wrapper.findAll('tbody tr')[1].trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/settings')
 
-    expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo')
+    await router.push('/workspaces')
+    await flushPromises()
+    await wrapper.findAll('tbody tr')[0].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/')
   })
 
   it('creates a workspace, its id following its name, then lists it again', async () => {

@@ -116,9 +116,10 @@ An API key acts where its owner holds its permissions: in the instance, and in e
 Since ids are global, moving an environment or a simulation to another workspace does not change its id. Move them with
 `POST /api/environments/move` and `POST /api/simulation/sandbox/move` (`{"to": "team-b", "ids": [...]}`, from the
 request's `workspace`), or move everything a workspace holds with `POST /api/workspaces/{id}/move` (`{"to": "team-b"}`).
-Moving takes write access in both workspaces, so only admins move anything into the default workspace, which every user
-sees. Provisioned environments move only through their declaration. `POST /api/workspaces/{id}/merge` (admins) also
-makes the workspace's members members of the target, keeping the higher role of those in both, then deletes it.
+Moving takes write access in both workspaces, so only admins move anything into the default workspace, which every role
+on the instance reads. Provisioned environments move only through their declaration. `POST /api/workspaces/{id}/merge`
+(admins) also makes the workspace's members members of the target, keeping the higher role of those in both, then
+deletes it.
 
 ## Access rules
 

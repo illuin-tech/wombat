@@ -5,6 +5,8 @@ import type { WorkspaceInfo } from '@/domain/workspace'
 import { errorText } from '@/services/api/client'
 import { createWorkspace } from '@/services/api/workspaces'
 import { useIdFromName } from '@/services/tools/useIdFromName'
+import EmojiPicker from '@/components/EmojiPicker.vue'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import Modal from '@/components/Modal.vue'
 
 /** Creates a workspace, its id derived from its name until edited. */
@@ -69,15 +71,19 @@ async function submit(): Promise<void> {
         <input :value="id" class="mono" type="text" :maxlength="ID_MAX_LENGTH" spellcheck="false" @input="onIdInput" />
         <span v-if="(showErrors || idEdited) && idProblem" class="form-error">{{ idProblem }}</span>
       </label>
-      <label class="form-field">
+      <div class="form-field">
         <span class="filter-label">Icon</span>
-        <input v-model="icon" class="workspace-icon-input" type="text" :maxlength="ICON_MAX_LENGTH" placeholder="An emoji, e.g. 🦘" />
-      </label>
-      <label class="form-field">
-        <span class="filter-label">Description</span>
-        <textarea v-model="description" rows="3" :maxlength="DESCRIPTION_MAX_LENGTH" />
+        <EmojiPicker v-model="icon" label="Icon" :maxlength="ICON_MAX_LENGTH" />
+      </div>
+      <div class="form-field">
+        <MarkdownEditor
+          v-model="description"
+          label="Description"
+          placeholder="What this workspace holds, and who it is for; Markdown is supported."
+          :maxlength="DESCRIPTION_MAX_LENGTH"
+        />
         <span v-if="showErrors && descriptionProblem" class="form-error">{{ descriptionProblem }}</span>
-      </label>
+      </div>
       <span v-if="error" class="form-error" role="alert">{{ error }}</span>
       <div class="form-actions">
         <button class="btn-apply workspace-create" type="submit" :disabled="submitting">{{ submitting ? 'Creating…' : 'Create' }}</button>

@@ -127,8 +127,8 @@ public class WorkspaceService
     }
 
     /**
-     * Deletes an empty workspace, so that nothing lands in the default workspace, which every user sees, unasked. Its
-     * grants go with it, and its soft-deleted environments go back to the default workspace.
+     * Deletes an empty workspace, so that nothing lands unasked in the default workspace, open to every role on the
+     * instance. Its grants go with it, and its soft-deleted environments go back to the default workspace.
      */
     @Transactional
     public void delete(String id)

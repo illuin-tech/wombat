@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { workspaceBadge, type WorkspaceInfo } from '@/domain/workspace'
 import { fetchWorkspace, fetchWorkspacePage } from '@/services/api/workspaces'
-import { can } from '@/services/auth/permissions'
+import { can, canHere } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { currentWorkspace, sectionOf, workspaceLocation } from '@/services/tools/workspace'
 import { useDropdown } from '@/layout/useDropdown'
@@ -11,6 +11,7 @@ import { useDropdown } from '@/layout/useDropdown'
 /** How many workspaces the list shows: past them, the search narrows it. */
 const SHOWN = 20
 const SEARCH_DELAY_MS = 200
+const DEFAULT_TITLE = 'Wombat — Environmental Impact'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,6 +23,7 @@ const total = ref(0)
 const current = ref<WorkspaceInfo | null>(null)
 const canEnterDefault = computed(() => can(appInfo.value?.user, 'ui.dashboard.read'))
 const canManage = computed(() => can(appInfo.value?.user, 'ui.workspaces.manage'))
+const canManageCurrent = computed(() => currentWorkspace.value !== null && canHere(appInfo.value?.user, 'api.workspace.manage'))
 const showDefault = computed(() => canEnterDefault.value && search.value.trim() === '')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -55,6 +57,10 @@ watch(currentWorkspace, async workspace => {
     current.value = null
   }
 }, { immediate: true })
+
+watchEffect(() => {
+  document.title = currentWorkspace.value === null ? DEFAULT_TITLE : `Wombat — ${current.value?.name ?? currentWorkspace.value}`
+})
 
 function pick(workspace: string | null): void {
   open.value = false
@@ -116,7 +122,19 @@ function pickFirst(): void {
       </button>
       <p v-if="total > workspaces.length" class="workspace-hint">Refine the search to see the {{ total - workspaces.length }} others.</p>
       <p v-else-if="workspaces.length === 0 && !showDefault" class="workspace-hint">No workspace matches.</p>
-      <RouterLink v-if="canManage" class="header-nav-item workspace-manage" to="/workspaces" role="menuitem" @click="open = false">
+      <RouterLink
+        v-if="canManageCurrent"
+        class="header-nav-item workspace-manage"
+        :to="{ name: 'workspace-settings', params: { workspace: currentWorkspace } }"
+        role="menuitem"
+        @click="open = false"
+      >
+        <svg class="workspace-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+        </svg>
+        Workspace settings
+      </RouterLink>
+      <RouterLink v-if="canManage" class="header-nav-item workspace-manage" :class="{ 'workspace-manage-next': canManageCurrent }" to="/workspaces" role="menuitem" @click="open = false">
         <svg class="workspace-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />

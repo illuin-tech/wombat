@@ -22,8 +22,12 @@ const { listing, offset, size, reload } = usePagedListing(
 const creating = ref(false)
 const skeletonRows = [0, 1, 2]
 
-function open(workspace: string | null): void {
-  void router.push(workspaceLocation('home', {}, undefined, workspace))
+function openDefault(): void {
+  void router.push(workspaceLocation('home', {}, undefined, null))
+}
+
+function open(workspace: string): void {
+  void router.push({ name: 'workspace-settings', params: { workspace } })
 }
 
 function created(): void {
@@ -48,7 +52,7 @@ function created(): void {
       <table class="record-table">
         <thead><tr><th>Name</th><th>Environments</th><th>Simulations</th><th>Updated</th></tr></thead>
         <tbody>
-          <tr v-if="query === ''" class="record-row workspace-default-row" tabindex="0" @click="open(null)" @keydown.enter="open(null)">
+          <tr v-if="query === ''" class="record-row workspace-default-row" tabindex="0" @click="openDefault" @keydown.enter="openDefault">
             <td class="name" colspan="4">
               <span class="record-row-name">
                 <svg class="workspace-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -56,7 +60,7 @@ function created(): void {
                 </svg>
                 Default workspace
               </span>
-              <span class="record-row-none">Everything in no other workspace, which every user sees</span>
+              <span class="record-row-none">This is the default workspace, all users have access to it</span>
             </td>
           </tr>
           <template v-if="!listing.error.value && !listing.data.value">

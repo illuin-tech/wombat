@@ -11,6 +11,7 @@ import SignedOutView from '@/pages/system/SignedOutPage.vue'
 import ForbiddenView from '@/pages/system/ForbiddenPage.vue'
 import UsersView from '@/pages/users/UsersPage.vue'
 import WorkspacesView from '@/pages/workspaces/WorkspacesPage.vue'
+import WorkspaceView from '@/pages/workspaces/WorkspacePage.vue'
 import EnvironmentsView from '@/pages/environments/EnvironmentsPage.vue'
 import EnvironmentView from '@/pages/environments/EnvironmentPage.vue'
 import ModulesView from '@/pages/modules/ModulesPage.vue'
@@ -97,6 +98,12 @@ function inNamedWorkspace(route: RouteRecordRaw): RouteRecordRaw {
 export const routes: RouteRecordRaw[] = [
     ...workspacePages,
     ...workspacePages.map(inNamedWorkspace),
+    {
+        path: '/w/:workspace/settings',
+        name: 'workspace-settings',
+        component: WorkspaceView,
+        meta: {permission: 'api.workspace.manage', workspacePage: true},
+    },
     {
         path: '/encyclopaedia',
         name: 'encyclopaedia',

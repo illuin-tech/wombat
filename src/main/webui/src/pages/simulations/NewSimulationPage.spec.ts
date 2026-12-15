@@ -12,6 +12,23 @@ import NewSimulationPage from './NewSimulationPage.vue'
 vi.mock('@/services/api/environments', () => ({ fetchEnvironments: vi.fn() }))
 vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn() }))
 vi.mock('@/services/api/simulations', () => ({ createSimulation: vi.fn() }))
+vi.mock('@/services/api/workspaces', () => ({
+  fetchWorkspacePage: vi.fn(async () => ({
+    rows: [{ id: 'kangaroo', name: 'Team Kangaroo', icon: '🦘' }, { id: 'platform', name: 'Platform' }],
+    total: 2,
+  })),
+}))
+
+const session = vi.hoisted(() => ({ setWorkspaces: (_workspaces: { id: string; permissions: string[] }[]): void => {} }))
+vi.mock('@/services/auth/session', async () => {
+  const { readonly, ref } = await import('vue')
+  const READS = ['api.environment.read', 'api.asset.read']
+  const appInfo = ref<unknown>({ auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions: READS } })
+  session.setWorkspaces = workspaces => {
+    appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions: READS, workspaces } }
+  }
+  return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
+})
 
 const llmStatic: ModuleMetadata = {
   kind: 'asset',
@@ -55,12 +72,43 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  session.setWorkspaces([])
   wrapper.unmount()
   document.body.innerHTML = ''
   vi.clearAllMocks()
 })
 
 describe('NewSimulationPage', () => {
+  it('copies from an environment of any workspace whose assets the user reads', async () => {
+    /* Team Kangaroo's assets are readable, Platform's environments only */
+    session.setWorkspaces([
+      { id: 'kangaroo', permissions: ['api.environment.read', 'api.asset.read'] },
+      { id: 'platform', permissions: ['api.environment.read'] },
+    ])
+    vi.mocked(fetchEnvironments).mockImplementation(async workspace => workspace === 'kangaroo' ? [{ ...production, id: 'roo-prod', name: 'Kangaroo prod' }] : [production])
+    await render()
+    await wrapper.find('[data-source="existing"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('.source-workspace option').map(option => option.text())).toEqual(['Default workspace', '🦘 Team Kangaroo'])
+    await wrapper.find('.source-workspace').setValue('kangaroo')
+    await flushPromises()
+    expect(fetchEnvironments).toHaveBeenLastCalledWith('kangaroo')
+    await wrapper.find('#sourceEnvironment').setValue('roo-prod')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(createSimulation).toHaveBeenCalledWith(expect.objectContaining({ sourceEnvironmentId: 'roo-prod', assetIds: ['chatbot'] }))
+  })
+
+  it('offers no workspace to pick when the user reads one only', async () => {
+    await render()
+    await wrapper.find('[data-source="existing"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.source-workspace').exists()).toBe(false)
+  })
+
   it('copies the picked assets of an environment', async () => {
     await render()
     await wrapper.find('[data-source="existing"]').trigger('click')

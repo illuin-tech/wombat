@@ -13,11 +13,14 @@ import CreationChoice, { type CreationSource } from '@/components/CreationChoice
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import { copyCandidates } from '@/pages/simulations/model/copyCandidates'
-import { workspaceLocation } from '@/services/tools/workspace'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
+import SourceWorkspaceSelect from '@/pages/simulations/components/SourceWorkspaceSelect.vue'
 
 const router = useRouter()
 
 const source = ref<CreationSource | null>(null)
+/* The environment copied may be in any workspace the user reads */
+const sourceWorkspace = ref<string | null>(currentWorkspace.value)
 const environments = shallowRef<EnvironmentInfo[]>([])
 const modules = shallowRef<ModuleMetadata[]>([])
 const loadError = ref<string | null>(null)
@@ -47,13 +50,25 @@ watch(environment, (current, previous) => {
 
 async function load(): Promise<void> {
   try {
-    const [loadedEnvironments, loadedModules] = await Promise.all([fetchEnvironments(), fetchModules()])
+    const [loadedEnvironments, loadedModules] = await Promise.all([fetchEnvironments(sourceWorkspace.value), fetchModules()])
     environments.value = [...loadedEnvironments].sort(byDisplayName)
     modules.value = loadedModules
   } catch (caught) {
     loadError.value = errorText(caught)
   }
 }
+
+watch(sourceWorkspace, async workspace => {
+  environmentId.value = ''
+  environments.value = []
+  loadError.value = null
+  try {
+    const loaded = await fetchEnvironments(workspace)
+    if (workspace === sourceWorkspace.value) environments.value = [...loaded].sort(byDisplayName)
+  } catch (caught) {
+    loadError.value = errorText(caught)
+  }
+})
 
 async function create(): Promise<void> {
   showErrors.value = true
@@ -92,6 +107,7 @@ onMounted(load)
       <NoticeCard v-if="loadError" title="The environments could not be loaded" tone="error">{{ loadError }}</NoticeCard>
 
       <section v-if="source === 'existing'" class="sim-create-source">
+        <SourceWorkspaceSelect v-model="sourceWorkspace" />
         <label class="form-field">
           <span class="filter-label">Environment</span>
           <select v-model="environmentId" id="sourceEnvironment">

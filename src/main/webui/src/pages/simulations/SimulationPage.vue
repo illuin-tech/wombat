@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { byDisplayName, type AssetInfo, type EnvironmentInfo } from '@/domain/environment'
+import { byDisplayName, type AssetInfo } from '@/domain/environment'
 import { DESCRIPTION_MAX_LENGTH, descriptionError, NAME_MAX_LENGTH, nameError, NOTES_MAX_LENGTH, notesError } from '@/domain/identifiers'
 import { assetTypesByName, type ModuleMetadata } from '@/domain/module'
 import {
@@ -14,7 +14,6 @@ import {
   type SimulationPeriod,
 } from '@/domain/simulation'
 import { errorText } from '@/services/api/client'
-import { fetchEnvironments } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
 import {
   createSimulationAsset,
@@ -70,7 +69,6 @@ const moveError = ref<string | null>(null)
 
 const choosingSource = ref(false)
 const picking = ref(false)
-const environments = shallowRef<EnvironmentInfo[] | null>(null)
 const pickError = ref<string | null>(null)
 const editedAsset = ref<SimulationAssetInfo | null>(null)
 const assetEditorOpen = ref(false)
@@ -190,10 +188,6 @@ function chooseSource(source: CreationSource): void {
   }
   picking.value = true
   pickError.value = null
-  if (!environments.value)
-    fetchEnvironments()
-      .then(loaded => { environments.value = [...loaded].sort(byDisplayName) })
-      .catch(caught => { pickError.value = errorText(caught) })
 }
 
 /* The copy is saved at once, named and described as its source, then opened for changes */
@@ -357,7 +351,7 @@ onMounted(() => void load())
       />
     </Modal>
 
-    <AssetCopyPicker :open="picking" :environments="environments" :modules="modules" :error="pickError" @close="picking = false" @pick="copy" />
+    <AssetCopyPicker :open="picking" :modules="modules" :error="pickError" @close="picking = false" @pick="copy" />
 
     <AssetEditorModal
       v-if="assetAdapter"

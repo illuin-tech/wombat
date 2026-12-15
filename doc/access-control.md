@@ -120,6 +120,8 @@ Moving takes write access in both workspaces, so only admins move anything into 
 on the instance reads. Provisioned environments move only through their declaration. `POST /api/workspaces/{id}/merge`
 (admins) also makes the workspace's members members of the target, keeping the higher role of those in both, then
 deletes it.
+In the UI, **Move to…** on an environment's or a simulation's page moves it, and a workspace's settings page has
+**Move everything to…** and **Merge into…**, which ask for the workspace's id to be typed.
 
 ## Access rules
 

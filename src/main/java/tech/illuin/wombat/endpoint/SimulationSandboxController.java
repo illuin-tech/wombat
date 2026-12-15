@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -48,10 +47,13 @@ import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
+import tech.illuin.wombat.security.Grants;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.Map;
 import java.util.Set;
 
@@ -67,7 +69,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  */
 @Path("api/simulation/sandbox")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_SIMULATION_READ)
+@PermissionInWorkspace(Permission.API_SIMULATION_READ)
 public class SimulationSandboxController
 {
     private final SimulationService service;
@@ -137,7 +139,7 @@ public class SimulationSandboxController
     }
 
     @POST
-        @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -156,7 +158,7 @@ public class SimulationSandboxController
         try {
             return Response.success(this.toInfo(this.service.create(
                 workspace, request.id(), request.name(), request.description(), request.notes(), request.referenceWindow(),
-                request.sourceEnvironmentId(), request.assetIds()
+                request.sourceEnvironmentId(), request.assetIds(), this.readable()
             )));
         }
         catch (UnknownWorkspaceException | UnknownEnvironmentException | UnknownAssetException e) {
@@ -172,7 +174,7 @@ public class SimulationSandboxController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -193,7 +195,7 @@ public class SimulationSandboxController
 
     @POST
     @Path("/{id}/duplicate")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -219,7 +221,7 @@ public class SimulationSandboxController
 
     @DELETE
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @APIResponse(responseCode = "204", description = "Deleted, with its assets")
     @APIResponse(responseCode = "404", description = "Unknown simulation")
     public void delete(@QueryParam("workspace") String workspace, @PathParam("id") String id)
@@ -293,7 +295,7 @@ public class SimulationSandboxController
 
     @POST
     @Path("/{id}/assets")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -311,8 +313,8 @@ public class SimulationSandboxController
             this.requireAssetRead();
         try {
             return Response.success(this.toInfo(this.assetService.create(
-                workspace, id, request.id(), request.name(), request.description(), request.notes(),
-                request.sourceAssetId(), request.type(), request.properties()
+                this.service.get(workspace, id), request.id(), request.name(), request.description(), request.notes(),
+                request.sourceAssetId(), request.type(), request.properties(), this.readable()
             )));
         }
         catch (UnknownSimulationException | UnknownAssetException e) {
@@ -328,7 +330,7 @@ public class SimulationSandboxController
 
     @PUT
     @Path("/{id}/assets/{assetId}")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -358,7 +360,7 @@ public class SimulationSandboxController
 
     @DELETE
     @Path("/{id}/assets/{assetId}")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @APIResponse(responseCode = "204", description = "Deleted")
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
     public void deleteAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
@@ -373,7 +375,7 @@ public class SimulationSandboxController
 
     @POST
     @Path("/{id}/assets/{assetId}/sync")
-    @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
         @SchemaProperty(name = "status", implementation = Status.class),
@@ -386,9 +388,9 @@ public class SimulationSandboxController
     {
         this.requireAssetRead();
         try {
-            return Response.success(this.toInfo(this.assetService.sync(workspace, id, assetId)));
+            return Response.success(this.toInfo(this.assetService.sync(workspace, id, assetId, this.readable())));
         }
-        catch (UnknownSimulationException | UnknownSimulationAssetException e) {
+        catch (UnknownSimulationException | UnknownSimulationAssetException | UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
         }
         catch (SimulationAssetConflictException e) {
@@ -396,11 +398,18 @@ public class SimulationSandboxController
         }
     }
 
-    /* Copying an asset reads it, which the caller may not be allowed to */
+    /* Copying an asset reads it, which the caller may not be allowed to anywhere */
     private void requireAssetRead()
     {
-        if (!Caller.permissions(this.identity).contains(Permission.API_ASSET_READ))
+        if (!Caller.grants(this.identity).held().contains(Permission.API_ASSET_READ))
             throw new ForbiddenException("Copying assets requires the permission " + Permission.Names.API_ASSET_READ);
+    }
+
+    /* Nor in the workspace of the source: a source the caller cannot read is unknown to them */
+    private Predicate<String> readable()
+    {
+        Grants grants = Caller.grants(this.identity);
+        return workspace -> grants.allows(Permission.API_ASSET_READ, workspace);
     }
 
     private SimulationInfo toInfo(SimulationEntity entity)

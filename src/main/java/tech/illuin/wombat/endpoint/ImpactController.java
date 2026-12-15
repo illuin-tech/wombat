@@ -1,7 +1,6 @@
 package tech.illuin.wombat.endpoint;
 
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -28,6 +27,7 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  */
 @Path("api/impact")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_IMPACT_READ)
+@PermissionInWorkspace(Permission.API_IMPACT_READ)
 public class ImpactController
 {
     public static final String NO_DATA_REASON = "no-data";

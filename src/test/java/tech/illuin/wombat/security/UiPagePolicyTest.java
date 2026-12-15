@@ -7,6 +7,7 @@ import io.vertx.ext.web.RoutingContext;
 import org.junit.jupiter.api.Test;
 
 import java.security.Permission;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +37,18 @@ class UiPagePolicyTest
         assertEquals(tech.illuin.wombat.security.Permission.UI_SIMULATIONS_MANAGE, UiPagePolicy.requiredFor("/simulations/new"));
         assertEquals(tech.illuin.wombat.security.Permission.UI_ENCYCLOPAEDIA_READ, UiPagePolicy.requiredFor("/encyclopaedia"));
         assertEquals(tech.illuin.wombat.security.Permission.UI_ENCYCLOPAEDIA_READ, UiPagePolicy.requiredFor("/encyclopaedia/model-id"));
+    }
+
+    @Test
+    void workspacePage_isCheckedInItsWorkspace()
+    {
+        assertEquals(Optional.of(new UiPagePolicy.WorkspacePage("team-a", tech.illuin.wombat.security.Permission.UI_DASHBOARD_READ)), UiPagePolicy.workspacePage("/w/team-a"));
+        assertEquals(Optional.of(new UiPagePolicy.WorkspacePage("team-a", tech.illuin.wombat.security.Permission.UI_DASHBOARD_READ)), UiPagePolicy.workspacePage("/w/team-a/impact/prod"));
+        assertEquals(Optional.of(new UiPagePolicy.WorkspacePage("team-a", tech.illuin.wombat.security.Permission.UI_ENVIRONMENTS_MANAGE)), UiPagePolicy.workspacePage("/w/team-a/environments/new"));
+        assertEquals(Optional.of(new UiPagePolicy.WorkspacePage("team-a", tech.illuin.wombat.security.Permission.API_WORKSPACE_MANAGE)), UiPagePolicy.workspacePage("/w/team-a/settings"));
+        assertEquals(Optional.empty(), UiPagePolicy.workspacePage("/environments"));
+        assertEquals(Optional.empty(), UiPagePolicy.workspacePage("/w/"));
+        assertEquals(tech.illuin.wombat.security.Permission.UI_WORKSPACES_MANAGE, UiPagePolicy.requiredFor("/workspaces"));
     }
 
     @Test

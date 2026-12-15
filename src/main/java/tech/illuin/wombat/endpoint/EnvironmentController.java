@@ -2,7 +2,6 @@ package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,6 +33,7 @@ import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
 
@@ -49,7 +49,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  */
 @Path("api/environments")
 @EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_ENVIRONMENT_READ)
+@PermissionInWorkspace(Permission.API_ENVIRONMENT_READ)
 public class EnvironmentController
 {
     private final EnvironmentService service;
@@ -138,7 +138,7 @@ public class EnvironmentController
     }
 
     @POST
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -164,7 +164,7 @@ public class EnvironmentController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -189,7 +189,7 @@ public class EnvironmentController
 
     @DELETE
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @APIResponse(responseCode = "204", description = "Soft-deleted")
     @APIResponse(responseCode = "404", description = "Unknown environment")
     @APIResponse(responseCode = "409", description = "The environment is provisioned, or still holds assets")

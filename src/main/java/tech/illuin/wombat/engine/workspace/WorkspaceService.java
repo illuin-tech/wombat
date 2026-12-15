@@ -11,7 +11,9 @@ import tech.illuin.wombat.engine.workspace.persistence.WorkspaceEntity;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.security.user.WorkspaceGrantRepository;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,20 +28,29 @@ public class WorkspaceService
     private final WorkspaceRepository repository;
     private final EnvironmentRepository environmentRepository;
     private final SimulationRepository simulationRepository;
+    private final WorkspaceGrantRepository grants;
 
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceService.class);
 
-    public WorkspaceService(WorkspaceRepository repository, EnvironmentRepository environmentRepository, SimulationRepository simulationRepository)
-    {
+    public WorkspaceService(
+        WorkspaceRepository repository,
+        EnvironmentRepository environmentRepository,
+        SimulationRepository simulationRepository,
+        WorkspaceGrantRepository grants
+    ) {
         this.repository = repository;
         this.environmentRepository = environmentRepository;
         this.simulationRepository = simulationRepository;
+        this.grants = grants;
     }
 
+    /**
+     * @param only the workspaces to list from, every one when null
+     */
     @Transactional
-    public Page<WorkspaceInfo> list(String query, Slice slice)
+    public Page<WorkspaceInfo> list(Collection<String> only, String query, Slice slice)
     {
-        Page<WorkspaceEntity> page = this.repository.findPage(query, slice);
+        Page<WorkspaceEntity> page = this.repository.findPage(only, query, slice);
         Set<String> ids = page.rows().stream().map(workspace -> workspace.id).collect(Collectors.toSet());
         Map<String, Long> environments = this.environmentRepository.countVisibleByWorkspace(ids);
         Map<String, Long> simulations = this.simulationRepository.countByWorkspace(ids);
@@ -109,7 +120,7 @@ public class WorkspaceService
 
     /**
      * Deletes an empty workspace, so that nothing lands in the default workspace, which every user sees, unasked. Its
-     * soft-deleted environments go back to the default workspace.
+     * grants go with it, and its soft-deleted environments go back to the default workspace.
      */
     @Transactional
     public void delete(String id)
@@ -119,6 +130,7 @@ public class WorkspaceService
         if (workspace.environmentCount() > 0 || workspace.simulationCount() > 0)
             throw new WorkspaceConflictException("Workspace " + id + " still holds environments or simulations");
         this.environmentRepository.releaseDeleted(id);
+        this.grants.deleteByWorkspace(id);
         this.repository.delete(entity);
     }
 

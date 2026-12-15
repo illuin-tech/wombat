@@ -46,9 +46,12 @@ public class AccessPolicy implements HttpSecurityPolicy
         if (Caller.isApiKey(identity))
             return CheckResult.PERMIT;
 
-        if (Caller.roles(identity).isEmpty())
+        if (Caller.roles(identity).isEmpty() && Caller.grants(identity).memberOf().isEmpty())
         {
-            logger.debug("Access denied to {}: none of their identity provider roles {} is mapped to a Wombat role", identity.getPrincipal().getName(), identity.getRoles());
+            logger.debug(
+                "Access denied to {}: none of their identity provider roles {} is mapped to a Wombat role, and they are a member of no workspace",
+                identity.getPrincipal().getName(), identity.getRoles()
+            );
             return CheckResult.DENY;
         }
         if (!this.hasAllowedEmail(identity))

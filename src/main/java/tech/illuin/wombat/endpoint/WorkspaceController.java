@@ -3,6 +3,7 @@ package tech.illuin.wombat.endpoint;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -27,7 +28,10 @@ import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.security.Caller;
+import tech.illuin.wombat.security.Grants;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
 
@@ -35,7 +39,8 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 /**
  * The workspaces, which govern environments and simulations: the other endpoints take one as their {@code workspace}
- * filter. The default workspace, holding everything without a workspace, has no entry here.
+ * filter. The default workspace, holding everything without a workspace, has no entry here. A caller sees the workspaces
+ * they are a member of, and admins every one.
  */
 @Path("api/workspaces")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
@@ -43,10 +48,12 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 public class WorkspaceController
 {
     private final WorkspaceService service;
+    private final SecurityIdentity identity;
 
-    public WorkspaceController(WorkspaceService service)
+    public WorkspaceController(WorkspaceService service, SecurityIdentity identity)
     {
         this.service = service;
+        this.identity = identity;
     }
 
     /**
@@ -69,21 +76,23 @@ public class WorkspaceController
         @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
         @QueryParam("limit") @Min(1) @Max(200) Integer limit
     ) {
-        return Response.success(this.service.list(query, new Slice(offset, limit)));
+        Grants grants = Caller.grants(this.identity);
+        return Response.success(this.service.list(grants.spansWorkspaces() ? null : grants.memberOf(), query, new Slice(offset, limit)));
     }
 
     @GET
     @Path("/{id}")
+    @PermissionInWorkspace(value = Permission.API_WORKSPACE_READ, pathParameter = "id")
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
         @SchemaProperty(name = "status", implementation = Status.class),
         @SchemaProperty(name = "payload", implementation = WorkspaceInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown workspace")
-    public Response<WorkspaceInfo> get(@PathParam("id") String id)
+    public Response<WorkspaceInfo> get(@PathParam("id") String workspace)
     {
         try {
-            return Response.success(this.service.get(id));
+            return Response.success(this.service.get(workspace));
         }
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());
@@ -113,7 +122,7 @@ public class WorkspaceController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_WORKSPACE_MANAGE)
+    @PermissionInWorkspace(value = Permission.API_WORKSPACE_MANAGE, pathParameter = "id")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -122,10 +131,10 @@ public class WorkspaceController
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload")
     @APIResponse(responseCode = "404", description = "Unknown workspace")
-    public Response<WorkspaceInfo> update(@PathParam("id") String id, @NotNull @Valid WorkspaceUpdateRequest request)
+    public Response<WorkspaceInfo> update(@PathParam("id") String workspace, @NotNull @Valid WorkspaceUpdateRequest request)
     {
         try {
-            return Response.success(this.service.update(id, request.name(), request.description(), request.icon()));
+            return Response.success(this.service.update(workspace, request.name(), request.description(), request.icon()));
         }
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());

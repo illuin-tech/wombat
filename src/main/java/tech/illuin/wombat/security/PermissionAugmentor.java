@@ -10,6 +10,7 @@ import tech.illuin.wombat.security.user.RoleGrantService;
 import tech.illuin.wombat.security.user.UserActivity;
 
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,7 +37,7 @@ public class PermissionAugmentor implements SecurityIdentityAugmentor
         {
             if (this.properties.enabled())
                 return Uni.createFrom().item(identity);
-            return Uni.createFrom().item(withPermissions(identity, EnumSet.allOf(Role.class), EnumSet.allOf(Permission.class)));
+            return Uni.createFrom().item(withGrants(identity, EnumSet.allOf(Role.class), Grants.of(EnumSet.allOf(Role.class), Map.of())));
         }
 
         // ApiKeyIdentityProvider already gave the key its permissions
@@ -63,14 +64,16 @@ public class PermissionAugmentor implements SecurityIdentityAugmentor
         Set<Role> roles = EnumSet.noneOf(Role.class);
         roles.addAll(caller.roles());
         roles.addAll(this.roleGrants.of(caller.issuer(), caller.subject()));
-        return withPermissions(identity, roles, Role.permissionsOf(roles));
+        return withGrants(identity, roles, Grants.of(roles, this.roleGrants.workspacesOf(caller.issuer(), caller.subject())));
     }
 
-    private static SecurityIdentity withPermissions(SecurityIdentity identity, Set<Role> roles, Set<Permission> permissions)
+    private static SecurityIdentity withGrants(SecurityIdentity identity, Set<Role> roles, Grants grants)
     {
+        Set<Permission> permissions = grants.identityPermissions();
         return QuarkusSecurityIdentity.builder(identity)
             .addAttribute(Caller.ROLES_ATTRIBUTE, roles)
             .addAttribute(Caller.PERMISSIONS_ATTRIBUTE, permissions)
+            .addAttribute(Caller.GRANTS_ATTRIBUTE, grants)
             .addPermissionsAsString(values(permissions))
             .build();
     }

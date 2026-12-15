@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -108,8 +109,10 @@ public class SimulationService
      * or the simulation is not created. The source environment may be in any workspace. Ids are unique across
      * workspaces.
      *
-     * @param referenceWindow {@link SimulationPeriod#MONTH} when null
-     * @param assetIds        assets of {@code sourceEnvironmentId}, which they require
+     * @param referenceWindow    {@link SimulationPeriod#MONTH} when null
+     * @param assetIds           assets of {@code sourceEnvironmentId}, which they require
+     * @param readableWorkspaces whether the caller reads the environments of a workspace, {@code null} for the default
+     *                           one: a source they cannot read is unknown
      */
     @Transactional
     public SimulationEntity create(
@@ -120,7 +123,8 @@ public class SimulationService
         String notes,
         SimulationPeriod referenceWindow,
         String sourceEnvironmentId,
-        List<String> assetIds
+        List<String> assetIds,
+        Predicate<String> readableWorkspaces
     ) {
         if (sourceEnvironmentId == null && !assetIds.isEmpty())
             throw new IllegalArgumentException("assets are copied from a source environment, which is missing");
@@ -128,7 +132,9 @@ public class SimulationService
         if (this.repository.findByIdOptional(id).isPresent())
             throw new SimulationConflictException("Simulation " + id + " already exists");
         if (sourceEnvironmentId != null)
-            this.environmentRepository.findVisibleById(sourceEnvironmentId).orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId));
+            this.environmentRepository.findVisibleById(sourceEnvironmentId)
+                .filter(environment -> readableWorkspaces.test(environment.workspaceId))
+                .orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId));
 
         SimulationEntity entity = new SimulationEntity();
         entity.id = id;

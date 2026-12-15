@@ -3,7 +3,6 @@ package tech.illuin.wombat.endpoint;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,6 +27,7 @@ import tech.illuin.wombat.engine.context.asset.model.AssetInfo;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
 import java.util.Optional;
@@ -44,7 +44,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  */
 @Path("api/assets")
 @EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_ASSET_READ)
+@PermissionInWorkspace(Permission.API_ASSET_READ)
 public class AssetController
 {
     private final AssetService service;
@@ -112,7 +112,7 @@ public class AssetController
     }
 
     @POST
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -143,7 +143,7 @@ public class AssetController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -171,7 +171,7 @@ public class AssetController
 
     @DELETE
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @APIResponse(responseCode = "204", description = "Soft-deleted")
     @APIResponse(responseCode = "404", description = "Unknown asset")
     @APIResponse(responseCode = "409", description = "The asset is provisioned")

@@ -9,6 +9,7 @@ import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.AuthProperties;
 import tech.illuin.wombat.security.Caller;
+import tech.illuin.wombat.security.Grants;
 import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.Role;
 import tech.illuin.wombat.security.user.RoleGrantService;
@@ -67,20 +68,23 @@ public class ApiKeyService
         if (key == null || !key.isActive(now))
             return Optional.empty();
 
-        Set<Permission> effective = grantableOnly(key.permissions);
-        effective.retainAll(this.ownerPermissions(key.ownerId));
-        if (effective.isEmpty())
+        Set<Permission> requested = grantableOnly(key.permissions);
+        Grants owner = this.ownerGrants(key.ownerId);
+        Set<Permission> effective = EnumSet.noneOf(Permission.class);
+        owner.identityPermissions().stream().filter(requested::contains).forEach(effective::add);
+        Grants grants = owner.narrow(requested);
+        if (effective.isEmpty() && grants.held().isEmpty())
             return Optional.empty();
 
         if (key.lastUsedAt == null || key.lastUsedAt.plus(LAST_USED_RESOLUTION).isBefore(now))
             key.lastUsedAt = now;
-        return Optional.of(new Grant(key.id, PRINCIPAL_PREFIX + key.name, effective));
+        return Optional.of(new Grant(key.id, PRINCIPAL_PREFIX + key.name, effective, grants));
     }
 
     @Transactional
     public Issued create(Caller caller, String name, Collection<String> permissions, Instant expiresAt)
     {
-        Set<Permission> granted = grantable(permissions, caller.permissions());
+        Set<Permission> granted = grantable(permissions, caller.grants().held());
         UserEntity owner = this.userService.ensure(caller);
 
         String token = ApiKeyTokens.generate();
@@ -139,15 +143,16 @@ public class ApiKeyService
             .orElse(false);
     }
 
-    private Set<Permission> ownerPermissions(String ownerId)
+    /* A key never holds more than its owner, in the instance and in each workspace */
+    private Grants ownerGrants(String ownerId)
     {
         UserEntity owner = this.users.findById(ownerId);
         if (owner == null)
-            return Set.of();
+            return Grants.NONE;
         Set<Role> roles = EnumSet.noneOf(Role.class);
         roles.addAll(owner.roles);
         roles.addAll(this.roleGrants.of(owner.issuer, owner.subject));
-        return Role.permissionsOf(roles);
+        return Grants.of(roles, this.roleGrants.workspacesOf(owner.issuer, owner.subject));
     }
 
     static Set<Permission> grantable(Collection<String> requested, Set<Permission> held)
@@ -206,7 +211,10 @@ public class ApiKeyService
         return user.name != null ? user.name : user.subject;
     }
 
-    public record Grant(String keyId, String principal, Set<Permission> permissions) {}
+    /**
+     * @param permissions those {@code @PermissionsAllowed} checks, see {@link Grants#identityPermissions()}
+     */
+    public record Grant(String keyId, String principal, Set<Permission> permissions, Grants grants) {}
 
     public record Issued(ApiKeyEntity key, String token) {}
 

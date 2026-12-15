@@ -60,6 +60,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `ui.simulations.read`  | ✓    | ✓   | ✓              |
 | `ui.simulations.manage` | ✓   |      |                 |
 | `ui.encyclopaedia.read` | ✓   | ✓   | ✓              |
+| `ui.workspaces.manage` | ✓    |      |                 |
 | `api.impact.read`      | ✓    | ✓   | ✓              |
 | `api.simulation.read`  | ✓    | ✓   | ✓              |
 | `api.simulation.write` | ✓    |      |                 |
@@ -88,6 +89,29 @@ Wombat records every signed-in user from their requests (at most every 5 minutes
 
 Granting needs someone to have signed in once, and the first admin must come from the provider or `AUTH_ROLES_ADMIN`.
 
+## Workspaces
+
+Workspaces organize the environments and simulations of an instance, which keep their ids across workspaces. Those in
+no workspace are in the default workspace. The API acts in the workspace its `workspace` parameter names, the default
+one when absent, and the pages of a named workspace live under `/w/<workspace>/`.
+
+The roles above hold in the default workspace and on the instance's own pages. `admin` also holds in every workspace,
+while `user` and `api-key-manager` see none of them. Admins make other users members of a workspace, from its page or
+through `PUT` and `DELETE /api/workspaces/{id}/members/{user-id}` (`{"role": "user"}`, `api.workspace.manage`):
+
+| Workspace role | Permissions in the workspace |
+|----------------|------------------------------|
+| `user`         | reads its report, environments, assets and simulations |
+| `admin`        | also edits them, and the workspace's name, description and icon; reads its members |
+
+A member of any workspace also reads the modules, the terms and the encyclopaedia, and manages their own API keys, even
+with no role above: they sign in once to be recorded, then an admin makes them a member.
+
+Workspace admins edit asset definitions, which name the stored secrets they use and where those are sent: like `admin`,
+a workspace admin can use every stored secret.
+
+An API key acts where its owner holds its permissions: in the instance, and in each workspace they are a member of.
+
 ## Access rules
 
 Use the `auth` rules to restrict access further; when several are set, all of them must pass:
@@ -114,6 +138,9 @@ The UI is a single-page app, but its page paths are still checked on the server 
 | `/simulations`, `/simulations/*` | `ui.simulations.read` |
 | `/simulations/new` | `ui.simulations.manage` |
 | `/encyclopaedia`, `/encyclopaedia/*` | `ui.encyclopaedia.read` |
+| `/workspaces`, `/workspaces/*` | `ui.workspaces.manage` |
+| `/w/<workspace>/…` | the permission of the same page, in that workspace |
+| `/w/<workspace>/settings` | `api.workspace.manage` in that workspace |
 
 The app also hides the links and pages the user may not open, from the permissions returned by `GET /api/app`. Requests sent by the app carry `X-Requested-With: JavaScript`, so an expired session answers `499` instead of a redirect to the provider, and the app reloads the page to sign in again.
 

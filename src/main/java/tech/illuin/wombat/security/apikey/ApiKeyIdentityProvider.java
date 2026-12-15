@@ -48,6 +48,7 @@ public class ApiKeyIdentityProvider implements IdentityProvider<ApiKeyAuthentica
                 .addAttribute(Caller.API_KEY_ATTRIBUTE, grant.keyId())
                 .addAttribute(Caller.ROLES_ATTRIBUTE, EnumSet.noneOf(Role.class))
                 .addAttribute(Caller.PERMISSIONS_ATTRIBUTE, grant.permissions())
+                .addAttribute(Caller.GRANTS_ATTRIBUTE, grant.grants())
                 .addPermissionsAsString(grant.permissions().stream().map(Permission::value).collect(Collectors.toSet()))
                 .build();
         });

@@ -15,6 +15,7 @@ public enum Permission
     UI_SIMULATIONS_READ(Names.UI_SIMULATIONS_READ, false),
     UI_SIMULATIONS_MANAGE(Names.UI_SIMULATIONS_MANAGE, false),
     UI_ENCYCLOPAEDIA_READ(Names.UI_ENCYCLOPAEDIA_READ, false),
+    UI_WORKSPACES_MANAGE(Names.UI_WORKSPACES_MANAGE, false),
     API_IMPACT_READ(Names.API_IMPACT_READ, true),
     API_SIMULATION_READ(Names.API_SIMULATION_READ, true),
     API_SIMULATION_WRITE(Names.API_SIMULATION_WRITE, true),
@@ -74,6 +75,7 @@ public enum Permission
         public static final String UI_SIMULATIONS_READ = "ui.simulations.read";
         public static final String UI_SIMULATIONS_MANAGE = "ui.simulations.manage";
         public static final String UI_ENCYCLOPAEDIA_READ = "ui.encyclopaedia.read";
+        public static final String UI_WORKSPACES_MANAGE = "ui.workspaces.manage";
         public static final String API_IMPACT_READ = "api.impact.read";
         public static final String API_SIMULATION_READ = "api.simulation.read";
         public static final String API_SIMULATION_WRITE = "api.simulation.write";

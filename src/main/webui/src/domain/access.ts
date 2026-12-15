@@ -9,6 +9,7 @@ export type Permission =
   | 'ui.simulations.read'
   | 'ui.simulations.manage'
   | 'ui.encyclopaedia.read'
+  | 'ui.workspaces.manage'
   | 'api.impact.read'
   | 'api.simulation.read'
   | 'api.simulation.write'

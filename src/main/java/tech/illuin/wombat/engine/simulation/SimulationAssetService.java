@@ -16,6 +16,7 @@ import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.model.SimulationAssetInfo;
 import tech.illuin.wombat.engine.simulation.model.SourceStatus;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -42,6 +44,7 @@ public class SimulationAssetService
     private final SimulationAssetRepository repository;
     private final SimulationRepository simulationRepository;
     private final AssetRepository assetRepository;
+    private final EnvironmentRepository environmentRepository;
     private final AssetDefinitionReader reader;
     private final JsonMapper mapper;
 
@@ -53,12 +56,14 @@ public class SimulationAssetService
         SimulationAssetRepository repository,
         SimulationRepository simulationRepository,
         AssetRepository assetRepository,
+        EnvironmentRepository environmentRepository,
         AssetDefinitionReader reader,
         JsonMapper mapper
     ) {
         this.repository = repository;
         this.simulationRepository = simulationRepository;
         this.assetRepository = assetRepository;
+        this.environmentRepository = environmentRepository;
         this.reader = reader;
         this.mapper = mapper;
     }
@@ -110,20 +115,24 @@ public class SimulationAssetService
      * copy edited before it was first saved. Its id, name and description default to the source's, the id made valid
      * and unique within the simulation. Without a source, {@code id}, {@code name}, {@code type} and {@code properties}
      * are required.
+     *
+     * @param simulation         the simulation to add it to, read in its workspace
+     * @param readableWorkspaces whether the caller reads the assets of a workspace, {@code null} for the default one: a
+     *                           source they cannot read is unknown
      */
     @Transactional
     public SimulationAssetEntity create(
-        String workspaceId,
-        String simulationId,
+        SimulationEntity simulation,
         String id,
         String name,
         String description,
         String notes,
         String sourceAssetId,
         String type,
-        ObjectNode properties
+        ObjectNode properties,
+        Predicate<String> readableWorkspaces
     ) {
-        SimulationEntity simulation = this.simulation(workspaceId, simulationId);
+        String simulationId = simulation.id;
         if (sourceAssetId == null)
         {
             if (id == null || name == null || type == null || properties == null)
@@ -137,7 +146,9 @@ public class SimulationAssetService
             return entity;
         }
 
-        AssetEntity source = this.assetRepository.findVisibleById(sourceAssetId).orElseThrow(() -> new UnknownAssetException(sourceAssetId));
+        AssetEntity source = this.assetRepository.findVisibleById(sourceAssetId)
+            .filter(asset -> this.isReadable(asset, readableWorkspaces))
+            .orElseThrow(() -> new UnknownAssetException(sourceAssetId));
         if (type != null && !type.equals(source.type))
             throw new InvalidAssetException("Asset " + sourceAssetId + " is of type " + source.type + ", not " + type);
         if (id != null && this.repository.findOne(simulationId, id).isPresent())
@@ -172,10 +183,11 @@ public class SimulationAssetService
     }
 
     /**
-     * Replaces the definition with the source's current one, overwriting any change made to the copy.
+     * Replaces the definition with the source's current one, overwriting any change made to the copy. A source the
+     * caller cannot read, through {@code readableWorkspaces}, is unknown.
      */
     @Transactional
-    public SimulationAssetEntity sync(String workspaceId, String simulationId, String id)
+    public SimulationAssetEntity sync(String workspaceId, String simulationId, String id, Predicate<String> readableWorkspaces)
     {
         SimulationAssetEntity entity = this.get(workspaceId, simulationId, id);
         if (entity.sourceAssetId == null)
@@ -184,6 +196,8 @@ public class SimulationAssetService
         AssetEntity source = this.assetRepository.findVisibleById(entity.sourceAssetId)
             .filter(candidate -> this.isSource(entity, candidate))
             .orElseThrow(() -> new SimulationAssetConflictException("The asset " + id + " was copied from was deleted"));
+        if (!this.isReadable(source, readableWorkspaces))
+            throw new UnknownAssetException(source.id);
         entity.properties = this.rebind(source.properties, identity(simulationId, id, entity.type));
         entity.syncedAt = EnvironmentEntity.now();
         return entity;
@@ -262,6 +276,14 @@ public class SimulationAssetService
             candidate = slug.substring(0, Math.min(slug.length(), SlugHelper.MAX_LENGTH - suffix.length())) + suffix;
         }
         return candidate;
+    }
+
+    /* Through its environment's workspace */
+    private boolean isReadable(AssetEntity asset, Predicate<String> readableWorkspaces)
+    {
+        return this.environmentRepository.findVisibleById(asset.environmentId)
+            .filter(environment -> readableWorkspaces.test(environment.workspaceId))
+            .isPresent();
     }
 
     /* A simulation of another workspace is unknown */

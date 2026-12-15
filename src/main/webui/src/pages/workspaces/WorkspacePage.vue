@@ -45,10 +45,6 @@ const autosave = useAutosave(fields, async value => {
 const saveStatusText = computed(() => autosaveStatusText(autosave))
 const guard = useAutosaveGuard(autosave)
 
-function count(value: number, noun: string): string {
-  return `${value} ${noun}${value === 1 ? '' : 's'}`
-}
-
 async function load(): Promise<void> {
   loading.value = true
   loadError.value = null
@@ -118,13 +114,6 @@ onMounted(load)
             />
             <span v-if="descriptionProblem" class="form-error">{{ descriptionProblem }}</span>
           </div>
-
-          <p class="workspace-holds">
-            Holds
-            <RouterLink :to="workspaceLocation('environments', {}, undefined, workspace.id)">{{ count(workspace.environmentCount, 'environment') }}</RouterLink>
-            and
-            <RouterLink :to="workspaceLocation('simulations', {}, undefined, workspace.id)">{{ count(workspace.simulationCount, 'simulation') }}</RouterLink>.
-          </p>
         </div>
 
         <div class="record-head-side">
@@ -143,6 +132,17 @@ onMounted(load)
           <TimestampInfo class="record-timestamps" :created-at="workspace.createdAt" :updated-at="workspace.updatedAt" />
         </div>
       </div>
+
+      <nav class="kpi-row workspace-kpis" aria-label="What the workspace holds">
+        <RouterLink class="kpi-card green workspace-kpi" :to="workspaceLocation('environments', {}, undefined, workspace.id)">
+          <div class="kpi-label">Environments</div>
+          <div class="kpi-value">{{ workspace.environmentCount }}</div>
+        </RouterLink>
+        <RouterLink class="kpi-card blue workspace-kpi" :to="workspaceLocation('simulations', {}, undefined, workspace.id)">
+          <div class="kpi-label">Simulations</div>
+          <div class="kpi-value">{{ workspace.simulationCount }}</div>
+        </RouterLink>
+      </nav>
     </template>
 
     <ConfirmDeleteDialog

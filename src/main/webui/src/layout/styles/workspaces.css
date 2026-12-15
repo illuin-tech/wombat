@@ -15,5 +15,9 @@
 /* A workspace's settings */
 .workspace-head-title { display: flex; align-items: center; gap: 12px; }
 .workspace-head-title .record-title { flex: 1; min-width: 0; }
-.workspace-holds { margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+/* What a workspace holds, each card opening its listing */
+.workspace-kpis { grid-template-columns: repeat(auto-fill, minmax(200px, 260px)); }
+.workspace-kpi { color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.workspace-kpi:hover, .workspace-kpi:focus-visible { border-color: var(--accent-green); box-shadow: var(--shadow); }
+.workspace-kpi.blue:hover, .workspace-kpi.blue:focus-visible { border-color: var(--accent-blue); }
 .workspace-manage-next { margin-top: 0; border-top: none; }

@@ -53,15 +53,19 @@ function created(): void {
         <thead><tr><th>Name</th><th>Environments</th><th>Simulations</th><th>Updated</th></tr></thead>
         <tbody>
           <tr v-if="query === ''" class="record-row workspace-default-row" tabindex="0" @click="openDefault" @keydown.enter="openDefault">
-            <td class="name" colspan="4">
+            <td class="name">
               <span class="record-row-name">
-                <svg class="workspace-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
-                </svg>
+                <span class="workspace-badge" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+                  </svg>
+                </span>
                 Default workspace
               </span>
-              <span class="record-row-none">This is the default workspace, all users have access to it</span>
+              <!-- Keeps the row as tall as those with an id -->
+              <span class="record-id" aria-hidden="true">&nbsp;</span>
             </td>
+            <td colspan="3">This is the default workspace, all users have access to it</td>
           </tr>
           <template v-if="!listing.error.value && !listing.data.value">
             <tr v-for="row in skeletonRows" :key="row">

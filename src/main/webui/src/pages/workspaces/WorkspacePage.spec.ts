@@ -49,7 +49,10 @@ describe('WorkspacePage', () => {
     expect((wrapper.find('.record-name-input').element as HTMLInputElement).value).toBe('Team Kangaroo')
     expect(wrapper.find('.emoji-picker-trigger').text()).toBe('🦘')
     expect(wrapper.find('.record-description').text()).toContain('kangaroo')
-    expect(wrapper.find('.workspace-holds').text()).toBe('Holds 2 environments and 1 simulation.')
+    expect(wrapper.findAll('.workspace-kpi').map(card => [card.find('.kpi-label').text(), card.find('.kpi-value').text(), card.attributes('href')])).toEqual([
+      ['Environments', '2', '/w/kangaroo/environments'],
+      ['Simulations', '1', '/w/kangaroo/simulations'],
+    ])
   })
 
   it('lets admins delete a workspace once empty only', async () => {

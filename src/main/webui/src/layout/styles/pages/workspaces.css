@@ -1,0 +1,11 @@
+/* ── Workspaces (pages/workspaces); the header's switcher is in app-shell.css ── */
+/* A workspace's settings */
+.workspace-head-title { display: flex; align-items: center; gap: 12px; }
+.workspace-head-title .record-title { flex: 1; min-width: 0; }
+/* What a workspace holds, each card opening its listing */
+.workspace-kpis { grid-template-columns: repeat(auto-fill, minmax(200px, 260px)); }
+.workspace-kpi { color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.workspace-kpi:hover, .workspace-kpi:focus-visible { border-color: var(--accent-green); box-shadow: var(--shadow); }
+.workspace-kpi.blue:hover, .workspace-kpi.blue:focus-visible { border-color: var(--accent-blue); }
+.workspace-form { display: flex; flex-direction: column; gap: 14px; }
+.workspace-merged-members { margin: 6px 0 0; padding-left: 18px; }

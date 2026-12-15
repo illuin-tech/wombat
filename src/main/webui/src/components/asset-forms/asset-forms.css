@@ -14,7 +14,7 @@
 }
 .asset-form .select { padding-right: 34px; cursor: pointer; }
 .asset-form input[type="checkbox"].input { width: auto; accent-color: var(--accent-green); }
-.asset-form .input:focus, .asset-form .select:focus, .asset-form .text-area:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }
+.asset-form .input:focus, .asset-form .select:focus, .asset-form .text-area:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px var(--focus-ring); }
 .asset-form .input:disabled, .asset-form .select:disabled, .asset-form .text-area:disabled { opacity: 0.7; cursor: not-allowed; }
 .asset-form .description { font-size: 11px; color: var(--text-dim); line-height: 1.5; min-height: 0; }
 .asset-form .description:empty { display: none; }
@@ -48,7 +48,7 @@
 
 .asset-form .af-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--text-muted); cursor: pointer; transition: color 0.15s, border-color 0.15s, background 0.15s; }
 .asset-form .af-icon-button:hover:not(:disabled) { color: var(--text); border-color: var(--border); background: var(--surface2); }
-.asset-form .af-icon-button.danger:hover:not(:disabled), .asset-form .af-value-row .af-icon-button:hover { color: var(--accent-orange); border-color: rgba(234,88,12,0.35); }
+.asset-form .af-icon-button.danger:hover:not(:disabled), .asset-form .af-value-row .af-icon-button:hover { color: var(--accent-orange); border-color: var(--danger-border); }
 .asset-form .af-icon-button:disabled { opacity: 0.3; cursor: default; }
 
 .asset-form .af-card { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); padding: 12px 14px 14px; }

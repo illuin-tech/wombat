@@ -43,7 +43,6 @@
 .term-details-metadata { display: grid; gap: 8px; }
 .term-details-value { white-space: pre-line; }
 .glossary-key { cursor: help; }
-.glossary-hint-title { display: block; margin-bottom: 4px; font-weight: 600; overflow-wrap: anywhere; }
 .term-details .glossary-key { display: inline-flex; align-items: center; gap: 5px; }
 .glossary-star { flex: none; color: var(--accent-indigo); }
 .term-details-item { display: block; }
@@ -79,11 +78,10 @@
 
 /* An anchor's graph in the details panel: the review tool's radial layout, panned and zoomed through its viewBox */
 .anchor-graph { display: grid; gap: 8px; }
-.anchor-graph-tools { display: flex; gap: 6px; justify-content: flex-end; }
+.anchor-graph-tools { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .anchor-graph-tools .btn-reset { padding: 4px 10px; }
 .anchor-graph-canvas { width: 100%; height: 340px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: grab; touch-action: none; }
 .anchor-graph-canvas:active { cursor: grabbing; }
-.anchor-graph-tools { align-items: center; }
 .anchor-graph-legend { flex: 1; font-size: 12px; }
 /* A tooltip fixed to the window, beside what it describes: a graph's node, a pipeline's rule */
 .floating-tip { position: fixed; z-index: 2000; display: grid; gap: 4px; box-sizing: border-box; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }

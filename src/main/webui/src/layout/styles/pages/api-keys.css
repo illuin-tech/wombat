@@ -1,0 +1,16 @@
+/* ── API keys (pages/api-keys) ── */
+.apikey-form { display: flex; flex-direction: column; gap: 18px; }
+.apikey-form .chart-title { margin-bottom: 0; }
+.apikey-checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.apikey-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.apikey-token[hidden] { display: none; }
+.apikey-token { background: var(--surface); border: 1.5px solid var(--accent-green); border-radius: var(--radius); padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); }
+.apikey-token-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.apikey-token-row { display: flex; gap: 10px; align-items: stretch; }
+.apikey-token-value { flex: 1; min-width: 0; font-family: monospace; font-size: 12px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }
+.apikey-token-usage { font-family: monospace; font-size: 11px; color: var(--text-muted); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.apikey-perms { display: flex; flex-wrap: wrap; gap: 4px; }
+.apikey-perm { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 14px; background: var(--accent-blue-soft); color: var(--accent-blue); white-space: nowrap; }
+.apikey-status { font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 20px; white-space: nowrap; }
+.apikey-status.active { background: var(--accent-green-soft); color: var(--accent-green); }
+.apikey-status.expired, .apikey-status.revoked { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }

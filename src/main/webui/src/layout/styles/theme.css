@@ -1,0 +1,63 @@
+/* ── Theme: the design tokens, light then dark ── */
+:root {
+  --bg: #f2f7f4;
+  --surface: #ffffff;
+  --surface2: #f7faf8;
+  --border: #e3ede8;
+  --accent-green: #16a34a;
+  --accent-green-soft: #dcfce7;
+  --accent-blue: #2563eb;
+  --accent-blue-soft: #dbeafe;
+  --accent-yellow: #ca8a04;
+  --accent-yellow-soft: #fef9c3;
+  --accent-orange: #ea580c;
+  --accent-orange-soft: #ffedd5;
+  --accent-purple: #7c3aed;
+  --accent-purple-soft: #ede9fe;
+  --accent-indigo: #4338ca;
+  --accent-indigo-soft: #e0e7ff;
+  --text: #132418;
+  --text-muted: #4d7060;
+  --text-dim: #9ab4a6;
+  --sans: 'DM Sans', sans-serif;
+  --radius: 18px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 4px rgba(0,30,15,0.05), 0 6px 20px rgba(0,30,15,0.07);
+  --shadow-sm: 0 1px 3px rgba(0,30,15,0.04), 0 2px 8px rgba(0,30,15,0.05);
+  --accent-green-strong: #15803d;
+  /* The green of rings and shadows stays the light theme's in the dark one too: the brighter accent glares */
+  --focus-ring: rgba(22, 163, 74, 0.12);
+  --focus-ring-strong: rgba(22, 163, 74, 0.18);
+  --focus-ring-bold: rgba(22, 163, 74, 0.25);
+  --accent-green-glow: rgba(22, 163, 74, 0.28);
+  /* Borders derived from the accents, so that they follow the theme */
+  --danger-border: color-mix(in srgb, var(--accent-orange) 35%, transparent);
+}
+
+[data-theme="dark"] {
+  --bg: #0f1714;
+  --surface: #1a2421;
+  --surface2: #131d1a;
+  --border: #2a3a34;
+  --accent-green: #22c55e;
+  --accent-green-soft: rgba(34, 197, 94, 0.16);
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.16);
+  --accent-yellow: #eab308;
+  --accent-yellow-soft: rgba(234, 179, 8, 0.16);
+  --accent-orange: #fb923c;
+  --accent-orange-soft: rgba(251, 146, 60, 0.16);
+  --accent-purple: #a78bfa;
+  --accent-purple-soft: rgba(167, 139, 250, 0.16);
+  --accent-indigo: #818cf8;
+  --accent-indigo-soft: rgba(129, 140, 248, 0.16);
+  --text: #e8efec;
+  --text-muted: #a3bbb0;
+  --text-dim: #6b8478;
+  --shadow: 0 1px 4px rgba(0,0,0,0.35), 0 6px 20px rgba(0,0,0,0.45);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3), 0 2px 8px rgba(0,0,0,0.4);
+}
+
+/* Selects, in the look of the dashboard's pickers (DropdownPicker): its chevron, in --text-dim, as a data URI can't read a variable */
+:root { --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none'%3E%3Cpath d='M2 3.5L5 6.5L8 3.5' stroke='%239ab4a6' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+[data-theme="dark"] { --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none'%3E%3Cpath d='M2 3.5L5 6.5L8 3.5' stroke='%236b8478' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }

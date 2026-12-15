@@ -1,0 +1,26 @@
+/* ── Base: the reset and the bare elements ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+
+/* Whatever can be clicked shows it, unless disabled: links do already, and a class may still pick another cursor */
+button, summary, [role="button"], [role="link"], [role="menuitem"], [role="option"] { cursor: pointer; }
+button:disabled { cursor: default; }
+
+/* Selects, in the look of the dashboard's pickers (DropdownPicker); their chevron is a theme token */
+select { appearance: none; background-color: var(--surface2); background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 12px center; border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 34px 8px 12px; border-radius: var(--radius-sm); outline: none; cursor: pointer; min-width: 160px; transition: border-color 0.15s, box-shadow 0.15s; }
+select:hover:not(:disabled), select:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px var(--focus-ring); }
+select:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Tables */
+table { width: 100%; min-width: 600px; border-collapse: collapse; }
+thead th { background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 10px 20px; text-align: left; }
+tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--surface2); }
+:is(tbody, tfoot) td { padding: 11px 20px; font-size: 13px; color: var(--text-muted); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }

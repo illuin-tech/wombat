@@ -1,0 +1,14 @@
+/* ── Users (pages/users) ── */
+.user-roles { display: flex; flex-wrap: wrap; gap: 4px; }
+.user-role { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--accent-green); background: var(--accent-green-soft); padding: 2px 10px; border-radius: 20px; cursor: default; }
+.user-role.granted { color: var(--accent-blue); background: var(--accent-blue-soft); }
+.user-role-lock { opacity: 0.6; flex-shrink: 0; }
+.user-role-remove { background: none; border: none; color: inherit; font: inherit; font-size: 13px; line-height: 1; cursor: pointer; padding: 0 0 1px; opacity: 0.7; }
+.user-role-remove:hover { opacity: 1; }
+.user-role-remove:disabled { opacity: 0.3; cursor: default; }
+.user-grants { display: flex; flex-wrap: wrap; gap: 6px; }
+.user-grant { background: transparent; color: var(--text-muted); font-family: var(--sans); font-size: 11px; font-weight: 600; border: 1.5px dashed var(--border); padding: 2px 10px; border-radius: 20px; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.user-grant:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+.user-grant:disabled { opacity: 0.5; cursor: default; }
+.user-self { font-size: 10px; font-weight: 600; color: var(--text-dim); background: var(--surface2); border: 1px solid var(--border); padding: 1px 7px; border-radius: 12px; margin-left: 4px; }
+.user-role.none { color: var(--text-dim); background: var(--surface2); border: 1px solid var(--border); }

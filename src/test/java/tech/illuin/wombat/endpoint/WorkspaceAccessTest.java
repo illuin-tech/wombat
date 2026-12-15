@@ -155,6 +155,20 @@ class WorkspaceAccessTest
         given().when().delete("/api/workspaces/" + WORKSPACE).then().statusCode(403);
     }
 
+    /* Moving into the default workspace, which every user sees, takes global writes */
+    @Test
+    @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
+    void workspaceAdmin_cannotMoveIntoTheDefaultWorkspace_norMerge()
+    {
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("ids", List.of(ENVIRONMENT)))
+            .when().post("/api/environments/move")
+            .then()
+            .statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().post("/api/workspaces/" + WORKSPACE + "/move").then().statusCode(403);
+        given().contentType(ContentType.JSON).body("{}").when().post("/api/workspaces/" + WORKSPACE + "/merge").then().statusCode(403);
+        given().queryParam("workspace", WORKSPACE).when().get("/api/environments/" + ENVIRONMENT).then().statusCode(200);
+    }
+
     @Test
     @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
     void copies_comeFromWorkspacesTheCallerReads()
@@ -200,6 +214,12 @@ class WorkspaceAccessTest
         given().contentType(ContentType.JSON).body(Map.of("role", "user")).when().put("/api/workspaces/no-such-ws/members/" + this.memberId).then().statusCode(404);
         given().when().delete(members + this.memberId).then().statusCode(200);
         given().when().get("/api/workspaces/" + WORKSPACE + "/members").then().statusCode(200).body("payload", hasSize(1));
+
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("ids", List.of(ENVIRONMENT)))
+            .when().post("/api/environments/move")
+            .then()
+            .statusCode(200);
+        given().when().get("/api/environments/" + ENVIRONMENT).then().statusCode(200);
     }
 
     @Test

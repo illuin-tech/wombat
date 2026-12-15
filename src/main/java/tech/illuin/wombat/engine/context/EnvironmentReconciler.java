@@ -138,11 +138,11 @@ public class EnvironmentReconciler
         {
             if (this.isDeclaredByAnother(owner, id))
                 throw new EnvironmentConflictException(
-                    "Environment " + id + " is declared in " + describeWorkspace(environment.workspace()) + " by " + describe(owner)
-                        + ", and in " + describeWorkspace(entity.workspaceId) + " by another declaration"
+                    "Environment " + id + " is declared in " + WorkspaceService.describe(environment.workspace()) + " by " + describe(owner)
+                        + ", and in " + WorkspaceService.describe(entity.workspaceId) + " by another declaration"
                 );
             entity.workspaceId = environment.workspace();
-            logger.debug("Moved environment {} to {}", id, describeWorkspace(entity.workspaceId));
+            logger.debug("Moved environment {} to {}", id, WorkspaceService.describe(entity.workspaceId));
         }
         if (!entity.name.equals(environment.id()))
         {
@@ -257,11 +257,6 @@ public class EnvironmentReconciler
     private static String describe(String owner)
     {
         return Objects.equals(owner, LOCAL_OWNER) ? "the monitored-environments file" : "worker " + owner;
-    }
-
-    private static String describeWorkspace(String workspaceId)
-    {
-        return workspaceId == null ? "the default workspace" : "workspace " + workspaceId;
     }
 
     public record Result(

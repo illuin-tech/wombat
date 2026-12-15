@@ -2,6 +2,8 @@ package tech.illuin.wombat.engine.context.environment;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
@@ -11,7 +13,11 @@ import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,6 +35,8 @@ public class EnvironmentService
     private final EnvironmentRepository repository;
     private final AssetRepository assetRepository;
     private final WorkspaceService workspaces;
+
+    private static final Logger logger = LoggerFactory.getLogger(EnvironmentService.class);
 
     public EnvironmentService(EnvironmentRepository repository, AssetRepository assetRepository, WorkspaceService workspaces)
     {
@@ -135,6 +143,38 @@ public class EnvironmentService
         if (entity.provisioned)
             throw new EnvironmentConflictException("Environment " + id + " is provisioned, and cannot be edited");
         return entity;
+    }
+
+    /**
+     * Moves environments, with their assets, from a workspace to another, all or none. Ids are global, so they do not
+     * change.
+     *
+     * @param to {@code null} for the default workspace
+     * @return the ids moved
+     * @throws tech.illuin.wombat.engine.workspace.UnknownWorkspaceException when {@code to} does not exist
+     * @throws UnknownEnvironmentException naming those missing from {@code workspaceId}
+     * @throws EnvironmentConflictException naming the provisioned ones, whose declaration sets their workspace
+     */
+    @Transactional
+    public List<String> move(String workspaceId, Collection<String> ids, String to)
+    {
+        this.workspaces.require(to);
+        List<EnvironmentEntity> environments = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(ids))
+            this.repository.findVisibleById(id)
+                .filter(environment -> Objects.equals(environment.workspaceId, workspaceId))
+                .ifPresentOrElse(environments::add, () -> missing.add(id));
+        if (!missing.isEmpty())
+            throw new UnknownEnvironmentException(String.join(", ", missing));
+        List<String> provisioned = environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
+        if (!provisioned.isEmpty())
+            throw new EnvironmentConflictException("Environments " + provisioned + " are provisioned: their declaration sets their workspace");
+
+        environments.forEach(environment -> environment.workspaceId = to);
+        List<String> moved = environments.stream().map(environment -> environment.id).toList();
+        logger.info("Moved environments {} from {} to {}", moved, WorkspaceService.describe(workspaceId), WorkspaceService.describe(to));
+        return moved;
     }
 
     /** Keeps the time it was disabled at while it stays disabled. */

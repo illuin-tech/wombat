@@ -25,6 +25,7 @@ import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.engine.workspace.WorkspaceConflictException;
 import tech.illuin.wombat.engine.workspace.WorkspaceService;
+import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
@@ -32,8 +33,10 @@ import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Grants;
 import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
+import tech.illuin.wombat.security.user.RoleGrantService;
 
 import java.util.List;
+import java.util.Objects;
 
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
@@ -48,11 +51,13 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 public class WorkspaceController
 {
     private final WorkspaceService service;
+    private final RoleGrantService roleGrants;
     private final SecurityIdentity identity;
 
-    public WorkspaceController(WorkspaceService service, SecurityIdentity identity)
+    public WorkspaceController(WorkspaceService service, RoleGrantService roleGrants, SecurityIdentity identity)
     {
         this.service = service;
+        this.roleGrants = roleGrants;
         this.identity = identity;
     }
 
@@ -160,6 +165,79 @@ public class WorkspaceController
         }
     }
 
+    /**
+     * Moves every environment and simulation of the workspace to another, all or none. The emptied workspace stays, with
+     * its members.
+     */
+    @POST
+    @Path("/{id}/move")
+    @PermissionInWorkspace(value = Permission.API_WORKSPACE_MANAGE, pathParameter = "id")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", implementation = Moved.class)
+    })))
+    @APIResponse(responseCode = "400", description = "The target is this workspace")
+    @APIResponse(responseCode = "403", description = "Moving there also requires writing environments and simulations in the target workspace")
+    @APIResponse(responseCode = "404", description = "Unknown workspace")
+    @APIResponse(responseCode = "409", description = "Provisioned environments, whose declaration sets their workspace")
+    public Response<Moved> move(@PathParam("id") String workspace, @NotNull @Valid WorkspaceMoveRequest request)
+    {
+        this.requireTarget(workspace, request.to());
+        try {
+            return Response.success(this.service.move(workspace, request.to()));
+        }
+        catch (UnknownWorkspaceException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        catch (WorkspaceConflictException e) {
+            throw new ClientErrorException(e.getMessage(), CONFLICT);
+        }
+    }
+
+    /**
+     * Moves every environment and simulation of the workspace to another, makes its members members there, keeping the
+     * higher role of those in both, then deletes it, all or none.
+     */
+    @POST
+    @Path("/{id}/merge")
+    @PermissionsAllowed(Permission.Names.API_WORKSPACE_MANAGE)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", implementation = Moved.class)
+    })))
+    @APIResponse(responseCode = "400", description = "The target is this workspace")
+    @APIResponse(responseCode = "404", description = "Unknown workspace")
+    @APIResponse(responseCode = "409", description = "Provisioned environments, whose declaration sets their workspace")
+    public Response<Moved> merge(@PathParam("id") String workspace, @NotNull @Valid WorkspaceMoveRequest request)
+    {
+        this.requireTarget(workspace, request.to());
+        try {
+            Moved moved = this.service.merge(workspace, request.to());
+            this.roleGrants.reload();
+            return Response.success(moved);
+        }
+        catch (UnknownWorkspaceException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        catch (WorkspaceConflictException e) {
+            throw new ClientErrorException(e.getMessage(), CONFLICT);
+        }
+    }
+
+    /* What moves needs writing there too: global writes for the default workspace */
+    private void requireTarget(String workspace, String to)
+    {
+        if (Objects.equals(workspace, to))
+            throw new BadRequestException("The target is this workspace");
+        Grants grants = Caller.grants(this.identity);
+        if (!grants.allows(Permission.API_ENVIRONMENT_WRITE, to) || !grants.allows(Permission.API_SIMULATION_WRITE, to))
+            throw new ForbiddenException("Moving there requires writing environments and simulations in the target workspace");
+    }
+
     public record WorkspaceCreateRequest(
         @NotBlank @Size(max = SlugHelper.MAX_LENGTH) @Pattern(regexp = SlugHelper.PATTERN, message = SlugHelper.MESSAGE) @JsonProperty("id") @Schema(required = true) String id,
         @NotBlank @Size(max = 255) @JsonProperty("name") @Schema(required = true) String name,
@@ -175,4 +253,9 @@ public class WorkspaceController
         @Size(max = 4096) @JsonProperty("description") String description,
         @Size(max = 16) @JsonProperty("icon") @Schema(description = "An emoji shown beside the name") String icon
     ) {}
+
+    /**
+     * @param to the workspace everything goes to, the default one when null
+     */
+    public record WorkspaceMoveRequest(@JsonProperty("to") String to) {}
 }

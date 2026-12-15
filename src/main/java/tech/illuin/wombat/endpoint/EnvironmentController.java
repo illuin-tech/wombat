@@ -2,6 +2,7 @@ package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,12 +31,15 @@ import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentInfo;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
+import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
+import java.util.Objects;
 
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
@@ -55,12 +59,18 @@ public class EnvironmentController
     private final EnvironmentService service;
     private final AssetRepository assetRepository;
     private final AssetConfigHistoryRepository historyRepository;
+    private final SecurityIdentity identity;
 
-    public EnvironmentController(EnvironmentService service, AssetRepository assetRepository, AssetConfigHistoryRepository historyRepository)
-    {
+    public EnvironmentController(
+        EnvironmentService service,
+        AssetRepository assetRepository,
+        AssetConfigHistoryRepository historyRepository,
+        SecurityIdentity identity
+    ) {
         this.service = service;
         this.assetRepository = assetRepository;
         this.historyRepository = historyRepository;
+        this.identity = identity;
     }
 
     /**
@@ -199,6 +209,40 @@ public class EnvironmentController
             this.service.delete(workspace, id);
         }
         catch (UnknownEnvironmentException e) {
+            throw new NotFoundException(e.getMessage());
+        }
+        catch (EnvironmentConflictException e) {
+            throw new ClientErrorException(e.getMessage(), CONFLICT);
+        }
+    }
+
+    /**
+     * Moves environments, with their assets, from the request's workspace to another, all or none. Ids are global, so
+     * they and the API paths do not change.
+     */
+    @POST
+    @Path("/move")
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", implementation = Moved.class)
+    })))
+    @APIResponse(responseCode = "400", description = "Invalid payload, or the environments are already there")
+    @APIResponse(responseCode = "403", description = "Moving there also requires " + Permission.Names.API_ENVIRONMENT_WRITE + " in the target workspace")
+    @APIResponse(responseCode = "404", description = "Unknown target workspace, or environments missing from this one")
+    @APIResponse(responseCode = "409", description = "Provisioned environments, whose declaration sets their workspace")
+    public Response<Moved> move(@QueryParam("workspace") String workspace, @NotNull @Valid MoveRequest request)
+    {
+        if (Objects.equals(workspace, request.to()))
+            throw new BadRequestException("The environments are already in that workspace");
+        if (!Caller.grants(this.identity).allows(Permission.API_ENVIRONMENT_WRITE, request.to()))
+            throw new ForbiddenException("Moving there requires " + Permission.Names.API_ENVIRONMENT_WRITE + " in the target workspace");
+        try {
+            return Response.success(new Moved(this.service.move(workspace, request.ids(), request.to()), List.of()));
+        }
+        catch (UnknownWorkspaceException | UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
         }
         catch (EnvironmentConflictException e) {

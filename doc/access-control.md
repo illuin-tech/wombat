@@ -91,9 +91,10 @@ Granting needs someone to have signed in once, and the first admin must come fro
 
 ## Workspaces
 
-Workspaces organize the environments and simulations of an instance, which keep their ids across workspaces. Those in
-no workspace are in the default workspace. The API acts in the workspace its `workspace` parameter names, the default
-one when absent, and the pages of a named workspace live under `/w/<workspace>/`.
+Workspaces organize the environments and simulations of an instance. Environment and simulation ids are global, in a
+single namespace: a workspace groups them and decides who reads and edits them. Those in no workspace are in the default
+workspace. The API acts in the workspace its `workspace` parameter names, the default one when absent, and the pages of
+a named workspace live under `/w/<workspace>/`.
 
 The roles above hold in the default workspace and on the instance's own pages. `admin` also holds in every workspace,
 while `user` and `api-key-manager` see none of them. Admins make other users members of a workspace, from its page or
@@ -111,6 +112,13 @@ Workspace admins edit asset definitions, which name the stored secrets they use 
 a workspace admin can use every stored secret.
 
 An API key acts where its owner holds its permissions: in the instance, and in each workspace they are a member of.
+
+Since ids are global, moving an environment or a simulation to another workspace does not change its id. Move them with
+`POST /api/environments/move` and `POST /api/simulation/sandbox/move` (`{"to": "team-b", "ids": [...]}`, from the
+request's `workspace`), or move everything a workspace holds with `POST /api/workspaces/{id}/move` (`{"to": "team-b"}`).
+Moving takes write access in both workspaces, so only admins move anything into the default workspace, which every user
+sees. Provisioned environments move only through their declaration. `POST /api/workspaces/{id}/merge` (admins) also
+makes the workspace's members members of the target, keeping the higher role of those in both, then deletes it.
 
 ## Access rules
 

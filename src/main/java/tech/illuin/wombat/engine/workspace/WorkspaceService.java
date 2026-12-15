@@ -4,17 +4,25 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceEntity;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.security.WorkspaceRole;
+import tech.illuin.wombat.security.user.WorkspaceGrantEntity;
 import tech.illuin.wombat.security.user.WorkspaceGrantRepository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -132,6 +140,82 @@ public class WorkspaceService
         this.environmentRepository.releaseDeleted(id);
         this.grants.deleteByWorkspace(id);
         this.repository.delete(entity);
+    }
+
+    /**
+     * Moves every environment and simulation of a workspace to another, all or none. The emptied workspace stays, with
+     * its members.
+     *
+     * @param to {@code null} for the default workspace
+     * @throws UnknownWorkspaceException   when either workspace does not exist
+     * @throws WorkspaceConflictException naming its provisioned environments, whose declaration sets their workspace
+     */
+    @Transactional
+    public Moved move(String id, String to)
+    {
+        this.find(id);
+        this.require(to);
+        List<EnvironmentEntity> environments = this.environmentRepository.findVisible(id, new EnvironmentFilter(null, Set.of()), Slice.ALL).rows();
+        List<String> provisioned = environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
+        if (!provisioned.isEmpty())
+            throw new WorkspaceConflictException("Environments " + provisioned + " are provisioned: their declaration sets their workspace");
+
+        List<SimulationEntity> simulations = this.simulationRepository.findPage(id, null, Slice.ALL).rows();
+        environments.forEach(environment -> environment.workspaceId = to);
+        simulations.forEach(simulation -> simulation.workspaceId = to);
+        logger.info("Moved {} environments and {} simulations from {} to {}", environments.size(), simulations.size(), describe(id), describe(to));
+        return new Moved(environments.stream().map(environment -> environment.id).toList(), simulations.stream().map(simulation -> simulation.id).toList());
+    }
+
+    /**
+     * Moves everything a workspace holds to another, carries its members over, then deletes it, all or none. A member of
+     * both keeps the higher role. Merged into the default workspace, which has no members, its members lose their role.
+     *
+     * @param to {@code null} for the default workspace
+     * @throws UnknownWorkspaceException   when either workspace does not exist
+     * @throws WorkspaceConflictException naming its provisioned environments, whose declaration sets their workspace
+     */
+    @Transactional
+    public Moved merge(String id, String to)
+    {
+        Moved moved = this.move(id, to);
+        if (to != null)
+            for (WorkspaceGrantEntity grant : this.grants.findByWorkspace(id))
+                this.carry(grant, to);
+        this.delete(id);
+        logger.info("Merged {} into {}", describe(id), describe(to));
+        return moved;
+    }
+
+    /**
+     * @param id {@code null} for the default workspace
+     */
+    public static String describe(String id)
+    {
+        return id == null ? "the default workspace" : "workspace " + id;
+    }
+
+    /* Kept as it was granted: the member's role, by whom, and when */
+    private void carry(WorkspaceGrantEntity grant, String to)
+    {
+        Optional<WorkspaceGrantEntity> held = this.grants.findByWorkspaceAndUser(to, grant.userId);
+        if (held.isEmpty())
+        {
+            grant.workspaceId = to;
+            return;
+        }
+        if (rank(grant.role) > rank(held.get().role))
+        {
+            held.get().role = grant.role;
+            held.get().grantedBy = grant.grantedBy;
+            held.get().grantedAt = grant.grantedAt;
+        }
+        this.grants.delete(grant);
+    }
+
+    private static int rank(String role)
+    {
+        return WorkspaceRole.fromValue(role).map(Enum::ordinal).orElse(-1);
     }
 
     private WorkspaceEntity find(String id)

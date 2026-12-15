@@ -2,6 +2,8 @@ package tech.illuin.wombat.engine.simulation;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
@@ -16,6 +18,8 @@ import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +43,8 @@ public class SimulationService
     private final EnvironmentRepository environmentRepository;
     private final AssetRepository assetRepository;
     private final WorkspaceService workspaces;
+
+    private static final Logger logger = LoggerFactory.getLogger(SimulationService.class);
 
     public SimulationService(
         SimulationRepository repository,
@@ -196,6 +202,34 @@ public class SimulationService
         for (SimulationAssetEntity asset : this.simulationAssetRepository.findBySimulation(originalId))
             this.simulationAssetRepository.persist(this.simulationAssets.duplicate(entity, asset));
         return entity;
+    }
+
+    /**
+     * Moves simulations, with their assets, from a workspace to another, all or none. Ids are global, so they do not
+     * change, and copies keep their sources wherever these are.
+     *
+     * @param to {@code null} for the default workspace
+     * @return the ids moved
+     * @throws tech.illuin.wombat.engine.workspace.UnknownWorkspaceException when {@code to} does not exist
+     * @throws UnknownSimulationException naming those missing from {@code workspaceId}
+     */
+    @Transactional
+    public List<String> move(String workspaceId, Collection<String> ids, String to)
+    {
+        this.workspaces.require(to);
+        List<SimulationEntity> simulations = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(ids))
+            this.repository.findByIdOptional(id)
+                .filter(simulation -> Objects.equals(simulation.workspaceId, workspaceId))
+                .ifPresentOrElse(simulations::add, () -> missing.add(id));
+        if (!missing.isEmpty())
+            throw new UnknownSimulationException(String.join(", ", missing));
+
+        simulations.forEach(simulation -> simulation.workspaceId = to);
+        List<String> moved = simulations.stream().map(simulation -> simulation.id).toList();
+        logger.info("Moved simulations {} from {} to {}", moved, WorkspaceService.describe(workspaceId), WorkspaceService.describe(to));
+        return moved;
     }
 
     /**

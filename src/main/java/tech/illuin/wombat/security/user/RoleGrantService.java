@@ -203,7 +203,8 @@ public class RoleGrantService
             throw new NotFoundException("Unknown workspace: " + workspaceId);
     }
 
-    private void reload()
+    /** Loads every grant again now, e.g. after a merge carried members from a workspace to another. */
+    public void reload()
     {
         Map<String, Set<Role>> byIdentity = new HashMap<>();
         List<Object[]> rows = QuarkusTransaction.requiringNew().call(this.grants::findAllWithIdentity);

@@ -24,6 +24,14 @@ public class WorkspaceGrantRepository extends Repository<WorkspaceGrantEntity, S
             .findFirst();
     }
 
+    public List<WorkspaceGrantEntity> findByWorkspace(String workspaceId)
+    {
+        return getEntityManager()
+            .createQuery("FROM WorkspaceGrantEntity WHERE workspaceId = :workspaceId", WorkspaceGrantEntity.class)
+            .setParameter("workspaceId", workspaceId)
+            .getResultList();
+    }
+
     /** The members of a workspace with their users: rows of {@code [grant, user]}, by name. */
     public List<Object[]> findByWorkspaceWithUser(String workspaceId)
     {

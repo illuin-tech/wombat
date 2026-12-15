@@ -44,6 +44,7 @@ import tech.illuin.wombat.engine.simulation.model.SimulationSummary;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
+import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
@@ -53,6 +54,7 @@ import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.Map;
 import java.util.Set;
@@ -395,6 +397,36 @@ public class SimulationSandboxController
         }
         catch (SimulationAssetConflictException e) {
             throw new ClientErrorException(e.getMessage(), CONFLICT);
+        }
+    }
+
+    /**
+     * Moves simulations, with their assets, from the request's workspace to another, all or none. Ids are global, so
+     * they and the API paths do not change, and copies keep their sources.
+     */
+    @POST
+    @Path("/move")
+    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", implementation = Moved.class)
+    })))
+    @APIResponse(responseCode = "400", description = "Invalid payload, or the simulations are already there")
+    @APIResponse(responseCode = "403", description = "Moving there also requires " + Permission.Names.API_SIMULATION_WRITE + " in the target workspace")
+    @APIResponse(responseCode = "404", description = "Unknown target workspace, or simulations missing from this one")
+    public Response<Moved> move(@QueryParam("workspace") String workspace, @NotNull @Valid MoveRequest request)
+    {
+        if (Objects.equals(workspace, request.to()))
+            throw new BadRequestException("The simulations are already in that workspace");
+        if (!Caller.grants(this.identity).allows(Permission.API_SIMULATION_WRITE, request.to()))
+            throw new ForbiddenException("Moving there requires " + Permission.Names.API_SIMULATION_WRITE + " in the target workspace");
+        try {
+            return Response.success(new Moved(List.of(), this.service.move(workspace, request.ids(), request.to())));
+        }
+        catch (UnknownWorkspaceException | UnknownSimulationException e) {
+            throw new NotFoundException(e.getMessage());
         }
     }
 

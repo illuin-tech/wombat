@@ -34,16 +34,17 @@ export function canHere(user: PermissionHolder | null | undefined, permission: P
 }
 
 export interface MenuLink {
-  label: 'Users' | 'API keys' | 'Modules'
+  label: 'Users' | 'API keys' | 'Modules' | 'Workspaces'
   to: string
   permission: Permission
-  icon: 'key' | 'users' | 'modules'
+  icon: 'key' | 'users' | 'modules' | 'workspaces'
 }
 
 const SETTINGS_LINKS: MenuLink[] = [
   { label: 'Modules', to: '/modules', permission: 'ui.modules.read', icon: 'modules' },
   { label: 'API keys', to: '/api-keys', permission: 'ui.apikeys.manage', icon: 'key' },
   { label: 'Users', to: '/users', permission: 'ui.users.read', icon: 'users' },
+  { label: 'Workspaces', to: '/workspaces', permission: 'ui.workspaces.manage', icon: 'workspaces' },
 ]
 
 /** The links of the header Settings menu the user may follow. */

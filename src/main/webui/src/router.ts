@@ -10,6 +10,7 @@ import ApiKeysView from '@/pages/api-keys/ApiKeysPage.vue'
 import SignedOutView from '@/pages/system/SignedOutPage.vue'
 import ForbiddenView from '@/pages/system/ForbiddenPage.vue'
 import UsersView from '@/pages/users/UsersPage.vue'
+import WorkspacesView from '@/pages/workspaces/WorkspacesPage.vue'
 import EnvironmentsView from '@/pages/environments/EnvironmentsPage.vue'
 import EnvironmentView from '@/pages/environments/EnvironmentPage.vue'
 import ModulesView from '@/pages/modules/ModulesPage.vue'
@@ -125,6 +126,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'module',
         component: ModuleView,
         meta: {permission: 'ui.modules.read'},
+    },
+    {
+        path: '/workspaces',
+        name: 'workspaces',
+        component: WorkspacesView,
+        meta: {permission: 'ui.workspaces.manage'},
     },
     {
         path: '/users',

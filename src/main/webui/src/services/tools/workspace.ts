@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { LocationQueryRaw, RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
+import type { LocationQueryRaw, RouteLocationNormalized, RouteLocationRaw, RouteRecordNameGeneric } from 'vue-router'
 
 /** The pages of a workspace: at their own path in the default workspace, under `/w/:workspace` in the others. */
 export type WorkspacePage =
@@ -24,6 +24,17 @@ export function workspaceOf(route: Pick<RouteLocationNormalized, 'params'>): str
 /** The name of a workspace page's route in a named workspace. */
 export function namedWorkspaceRoute(page: WorkspacePage): string {
   return `w-${page}`
+}
+
+/**
+ * The page to show when switching workspace: the same listing, or the dashboard. An environment or a simulation is in its
+ * own workspace only, so its page leads to its listing.
+ */
+export function sectionOf(name: RouteRecordNameGeneric | null | undefined): WorkspacePage {
+  const page = typeof name === 'string' ? name.replace(/^w-/, '') : ''
+  if (page.startsWith('environment')) return 'environments'
+  if (page.startsWith('simulation')) return 'simulations'
+  return 'home'
 }
 
 /** A workspace page, in the current workspace unless another is given. */

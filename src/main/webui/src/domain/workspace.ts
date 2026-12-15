@@ -1,0 +1,23 @@
+/** What a workspace is called: its name, description and icon, an emoji. */
+export interface WorkspaceFields {
+  name: string
+  description?: string | null
+  icon?: string | null
+}
+
+export interface WorkspaceCreation extends WorkspaceFields {
+  id: string
+}
+
+export interface WorkspaceInfo extends WorkspaceFields {
+  id: string
+  environmentCount: number
+  simulationCount: number
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+/** The badge of a workspace: its emoji, else the initial of its name. */
+export function workspaceBadge(workspace: Pick<WorkspaceFields, 'name' | 'icon'>): string {
+  return workspace.icon?.trim() || (workspace.name.trim()[0] ?? '?').toUpperCase()
+}

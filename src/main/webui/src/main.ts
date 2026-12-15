@@ -11,6 +11,7 @@ import '@/layout/styles/environments.css'
 import '@/layout/styles/modules.css'
 import '@/layout/styles/simulations.css'
 import '@/layout/styles/encyclopaedia.css'
+import '@/layout/styles/workspaces.css'
 import App from '@/App.vue'
 import { router } from '@/router'
 

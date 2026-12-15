@@ -1,4 +1,5 @@
 import type { EnvironmentInfo, LiveEnvironment } from '@/domain/environment'
+import type { Moved } from '@/domain/workspace'
 import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
 import type { ListSlice } from '@/services/tools/usePage'
 
@@ -27,9 +28,9 @@ export function fetchLiveEnvironments(): Promise<LiveEnvironment[]> {
   return request<LiveEnvironment[]>('/api/impact/environments')
 }
 
-/** Every environment record, enabled or not, with its undeleted assets. */
-export function fetchEnvironments(): Promise<EnvironmentInfo[]> {
-  return request<EnvironmentInfo[]>('/api/environments')
+/** Every environment record of `workspace`, the current one when absent, enabled or not, with its undeleted assets. */
+export function fetchEnvironments(workspace?: string | null): Promise<EnvironmentInfo[]> {
+  return request<EnvironmentInfo[]>('/api/environments', { workspace })
 }
 
 /** The environments whose id, name or description contains `q`, with one of `statuses`, by name. */
@@ -65,5 +66,14 @@ export function deleteEnvironment(id: string): Promise<void> {
   return request<void>(environmentPath(id), {
     method: 'DELETE',
     messages: { ...ENVIRONMENT_MESSAGES, 409: 'This environment is provisioned or still has assets.' },
+  })
+}
+
+/** Moves environments, with their assets, from the current workspace to `to`, `null` for the default one. */
+export function moveEnvironments(ids: string[], to: string | null): Promise<Moved> {
+  return request<Moved>('/api/environments/move', {
+    method: 'POST',
+    body: { to, ids },
+    messages: { ...ENVIRONMENT_MESSAGES, 403: 'Moving there needs editing environments in both workspaces.', 404: 'This environment or the target workspace no longer exists.' },
   })
 }

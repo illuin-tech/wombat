@@ -65,6 +65,16 @@
 .confirm-delete code { font-family: monospace; color: var(--text); }
 .confirm-delete-input { font-family: monospace; }
 
+/* Moving to another workspace: the targets, searched, then picked */
+.move-dialog { display: flex; flex-direction: column; gap: 14px; }
+.move-dialog-text { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.move-dialog-text:empty { display: none; }
+.pick-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: none; }
+.pick-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
+.pick-option { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; cursor: pointer; }
+.pick-option:hover, .pick-option:has(input:checked) { background: var(--accent-green-soft); }
+.pick-list .form-hint { padding: 8px 10px; }
+
 /* A button showing only an icon, which says what it does through its aria-label and title */
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 50%; color: var(--text-muted); cursor: pointer; transition: color 0.15s, border-color 0.15s; }
 .icon-button:hover, .icon-button:focus-visible { color: var(--accent-green); border-color: var(--accent-green); outline: none; }
@@ -116,6 +126,8 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 .search-input { background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 6px 12px; border-radius: var(--radius-sm); outline: none; min-width: 220px; transition: border-color 0.15s, box-shadow 0.15s; }
 .search-input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }
 .table-empty { padding: 22px 26px; font-size: 13px; color: var(--text-dim); }
+/* What a table is about, between its head and its rows */
+.table-note { padding: 12px 26px 4px; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
 .list-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
 .list-pager-buttons { display: flex; align-items: center; gap: 8px; }
 .list-pager-size { display: flex; align-items: center; gap: 8px; margin-right: 8px; }

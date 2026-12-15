@@ -21,3 +21,5 @@
 .workspace-kpi:hover, .workspace-kpi:focus-visible { border-color: var(--accent-green); box-shadow: var(--shadow); }
 .workspace-kpi.blue:hover, .workspace-kpi.blue:focus-visible { border-color: var(--accent-blue); }
 .workspace-manage-next { margin-top: 0; border-top: none; }
+.workspace-form { display: flex; flex-direction: column; gap: 14px; }
+.workspace-merged-members { margin: 6px 0 0; padding-left: 18px; }

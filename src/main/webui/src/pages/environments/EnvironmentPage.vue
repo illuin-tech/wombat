@@ -10,16 +10,18 @@ import {
   deleteEnvironment,
   fetchEnvironment,
   fetchLiveEnvironments,
+  moveEnvironments,
   updateEnvironment,
   type EnvironmentFields,
 } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
 import { can, canHere } from '@/services/auth/permissions'
-import { workspaceLocation } from '@/services/tools/workspace'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LockBadge from '@/components/LockBadge.vue'
+import MoveDialog from '@/components/MoveDialog.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -61,6 +63,10 @@ const showErrors = ref(false)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
+
+const confirmingMove = ref(false)
+const moving = ref(false)
+const moveError = ref<string | null>(null)
 
 const editedAsset = ref<AssetInfo | null>(null)
 const assetEditorOpen = ref(false)
@@ -183,6 +189,22 @@ async function remove(): Promise<void> {
   }
 }
 
+/* Saved first: the page then follows the environment to its workspace */
+async function move(to: string | null): Promise<void> {
+  moving.value = true
+  moveError.value = null
+  try {
+    await autosave.flush()
+    await moveEnvironments([environment.value!.id], to)
+    confirmingMove.value = false
+    await router.push(workspaceLocation('environment', { id: environment.value!.id }, undefined, to))
+  } catch (caught) {
+    moveError.value = errorText(caught)
+  } finally {
+    moving.value = false
+  }
+}
+
 function openAsset(asset: AssetInfo | null): void {
   editedAsset.value = asset
   assetEditorOpen.value = true
@@ -269,6 +291,7 @@ onMounted(() => void load())
           <ToggleSwitch v-model="form.active" label="Active" :disabled="!canEditEnvironment" />
           <template v-if="!creating && environment">
             <DashboardLink :environment-id="environment.id" :live="live" />
+            <button v-if="canEditEnvironment" class="btn-reset record-move" type="button" @click="confirmingMove = true">Move to…</button>
             <!-- The explanation sits on a wrapper: a disabled button gets no hover, hence no tooltip, in some browsers -->
             <span v-if="canEditEnvironment" class="record-delete-wrapper" :title="deleteBlockedReason ?? undefined">
               <button class="btn-danger record-delete" type="button" :disabled="deleteBlockedReason !== null" @click="confirmingDelete = true">Delete</button>
@@ -326,6 +349,20 @@ onMounted(() => void load())
     >
       The environment leaves the dashboard; its past metrics are kept.
     </ConfirmDeleteDialog>
+
+    <MoveDialog
+      v-if="environment"
+      :open="confirmingMove"
+      :title="`Move ${displayName(environment)}`"
+      :from="currentWorkspace"
+      :permissions="['api.environment.write']"
+      :busy="moving"
+      :error="moveError"
+      @close="confirmingMove = false"
+      @confirm="move"
+    >
+      The environment moves with its assets, and keeps its id.
+    </MoveDialog>
 
     <ConfirmDialog v-if="guard.leaving.value" open title="Leave without saving?" confirm-label="Leave" @close="guard.stay()" @confirm="guard.leave()">
       Some changes could not be saved.

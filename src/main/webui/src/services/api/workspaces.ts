@@ -1,8 +1,8 @@
-import type { WorkspaceCreation, WorkspaceFields, WorkspaceInfo } from '@/domain/workspace'
+import type { Moved, WorkspaceCreation, WorkspaceFields, WorkspaceInfo, WorkspaceMember, WorkspaceRole } from '@/domain/workspace'
 import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
 import type { ListSlice } from '@/services/tools/usePage'
 
-export type { WorkspaceCreation, WorkspaceFields, WorkspaceInfo } from '@/domain/workspace'
+export type { Moved, WorkspaceCreation, WorkspaceFields, WorkspaceInfo, WorkspaceMember, WorkspaceRole } from '@/domain/workspace'
 
 export const WORKSPACE_MESSAGES: StatusMessages = {
   400: 'Not saved: fix the highlighted fields.',
@@ -40,4 +40,37 @@ export function deleteWorkspace(id: string): Promise<void> {
     method: 'DELETE',
     messages: { ...WORKSPACE_MESSAGES, 409: 'This workspace still holds environments or simulations: move them first.' },
   })
+}
+
+const MOVE_MESSAGES: StatusMessages = {
+  ...WORKSPACE_MESSAGES,
+  403: 'Moving there needs writing environments and simulations in both workspaces.',
+  404: 'This workspace or the target no longer exists.',
+}
+
+/** Moves every environment and simulation of the workspace to `to`, `null` for the default one; the workspace stays. */
+export function moveWorkspace(id: string, to: string | null): Promise<Moved> {
+  return request<Moved>(`${workspacePath(id)}/move`, { method: 'POST', body: { to }, messages: MOVE_MESSAGES })
+}
+
+/** Moves everything to `to`, makes the members members there, then deletes the workspace. */
+export function mergeWorkspace(id: string, to: string | null): Promise<Moved> {
+  return request<Moved>(`${workspacePath(id)}/merge`, { method: 'POST', body: { to }, messages: MOVE_MESSAGES })
+}
+
+export function fetchMembers(id: string): Promise<WorkspaceMember[]> {
+  return request<WorkspaceMember[]>(`${workspacePath(id)}/members`, { messages: WORKSPACE_MESSAGES })
+}
+
+/** Grants `role` in the workspace, replacing the one the user had there. */
+export function grantMember(id: string, userId: string, role: WorkspaceRole): Promise<void> {
+  return request<void>(`${workspacePath(id)}/members/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    body: { role },
+    messages: { ...WORKSPACE_MESSAGES, 404: 'This workspace or this user no longer exists.' },
+  })
+}
+
+export function removeMember(id: string, userId: string): Promise<void> {
+  return request<void>(`${workspacePath(id)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE', messages: WORKSPACE_MESSAGES })
 }

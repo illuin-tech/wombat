@@ -20,6 +20,7 @@ import {
   createSimulationAsset,
   deleteSimulation,
   deleteSimulationAsset,
+  moveSimulations,
   fetchSimulation,
   fetchSimulationAsset,
   syncSimulationAsset,
@@ -28,7 +29,7 @@ import {
   type SimulationFields,
 } from '@/services/api/simulations'
 import { can, canHere, canIn } from '@/services/auth/permissions'
-import { workspaceLocation } from '@/services/tools/workspace'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { useAutosave } from '@/services/tools/useAutosave'
 import { autosaveStatusText, useAutosaveGuard } from '@/services/tools/useAutosaveGuard'
@@ -40,6 +41,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CreationChoice, { type CreationSource } from '@/components/CreationChoice.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import Modal from '@/components/Modal.vue'
+import MoveDialog from '@/components/MoveDialog.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
@@ -62,6 +64,9 @@ const form = reactive({ name: '', description: '', notes: '', referenceWindow: '
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
+const confirmingMove = ref(false)
+const moving = ref(false)
+const moveError = ref<string | null>(null)
 
 const choosingSource = ref(false)
 const picking = ref(false)
@@ -157,6 +162,22 @@ async function remove(): Promise<void> {
     deleteError.value = errorText(caught)
   } finally {
     deleting.value = false
+  }
+}
+
+/* Saved first: the page then follows the simulation to its workspace */
+async function move(to: string | null): Promise<void> {
+  moving.value = true
+  moveError.value = null
+  try {
+    await autosave.flush()
+    await moveSimulations([simulation.value!.id], to)
+    confirmingMove.value = false
+    await router.push(workspaceLocation('simulation', { id: simulation.value!.id }, undefined, to))
+  } catch (caught) {
+    moveError.value = errorText(caught)
+  } finally {
+    moving.value = false
   }
 }
 
@@ -281,6 +302,7 @@ onMounted(() => void load())
         </div>
 
         <div class="record-head-side">
+          <button v-if="canEdit" class="btn-reset record-move" type="button" @click="confirmingMove = true">Move to…</button>
           <button v-if="canEdit" class="btn-danger record-delete" type="button" @click="confirmingDelete = true">Delete</button>
         </div>
 
@@ -377,6 +399,20 @@ onMounted(() => void load())
     >
       The simulation and its assets are deleted for good. The assets they were copied from are left as they are.
     </ConfirmDeleteDialog>
+
+    <MoveDialog
+      v-if="simulation"
+      :open="confirmingMove"
+      :title="`Move ${simulation.name}`"
+      :from="currentWorkspace"
+      :permissions="['api.simulation.write']"
+      :busy="moving"
+      :error="moveError"
+      @close="confirmingMove = false"
+      @confirm="move"
+    >
+      The simulation moves with its assets, and keeps its id. Its copies stay linked to their sources.
+    </MoveDialog>
 
     <ConfirmDialog v-if="guard.leaving.value" open title="Leave without saving?" confirm-label="Leave" @close="guard.stay()" @confirm="guard.leave()">
       Some changes could not be saved.

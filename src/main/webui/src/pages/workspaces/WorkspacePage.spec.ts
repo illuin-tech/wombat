@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { currentWorkspace, currentWorkspaceInfo } from '@/services/tools/workspace'
 import WorkspacePage from './WorkspacePage.vue'
 
 const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
@@ -38,6 +39,7 @@ async function render(permissions: string[], counts = { environmentCount: 2, sim
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   wrapper.unmount()
   document.body.innerHTML = ''
 })
@@ -55,6 +57,19 @@ describe('WorkspacePage', () => {
     ])
   })
 
+  it('saves an edit, and shows it in the header', async () => {
+    api.updateWorkspace.mockImplementation(async (id: string, fields: object) => ({ id, environmentCount: 2, simulationCount: 1, ...fields }))
+    await render(['ui.workspaces.manage'])
+    vi.useFakeTimers()
+
+    await wrapper.find('.emoji-picker-trigger').trigger('click')
+    await wrapper.find('.emoji-picker-option[aria-label="🐨"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(1500)
+
+    expect(api.updateWorkspace).toHaveBeenCalledExactlyOnceWith('kangaroo', { name: 'Team Kangaroo', icon: '🐨', description: 'The **kangaroo** team' })
+    expect(currentWorkspaceInfo.value?.icon).toBe('🐨')
+  })
+
   it('lets admins delete a workspace once empty only', async () => {
     await render(['ui.workspaces.manage'])
     expect(wrapper.find('.record-delete').attributes('disabled')).toBeDefined()
@@ -62,6 +77,24 @@ describe('WorkspacePage', () => {
     wrapper.unmount()
     await render(['ui.workspaces.manage'], { environmentCount: 0, simulationCount: 0 })
     expect(wrapper.find('.record-delete').attributes('disabled')).toBeUndefined()
+  })
+
+  it('deletes the workspace, then leaves it for the list of workspaces', async () => {
+    api.deleteWorkspace.mockResolvedValue(undefined)
+    await render(['ui.workspaces.manage'], { environmentCount: 0, simulationCount: 0 })
+    currentWorkspace.value = 'kangaroo'
+
+    await wrapper.find('.record-delete').trigger('click')
+    const input = document.querySelector<HTMLInputElement>('.confirm-delete-input')!
+    input.value = 'kangaroo'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.confirm-delete-submit')!.click()
+    await flushPromises()
+
+    expect(api.deleteWorkspace).toHaveBeenCalledExactlyOnceWith('kangaroo')
+    expect(router.currentRoute.value.fullPath).toBe('/workspaces')
+    expect(currentWorkspace.value).toBeNull()
   })
 
   it('leaves deletion and the list of workspaces to admins', async () => {

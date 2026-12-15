@@ -9,7 +9,7 @@ import { can } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
 import { useAutosave } from '@/services/tools/useAutosave'
 import { autosaveStatusText, useAutosaveGuard } from '@/services/tools/useAutosaveGuard'
-import { workspaceLocation } from '@/services/tools/workspace'
+import { currentWorkspace, currentWorkspaceInfo, workspaceLocation } from '@/services/tools/workspace'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmojiPicker from '@/components/EmojiPicker.vue'
@@ -41,6 +41,7 @@ function fields(): WorkspaceFields {
 
 const autosave = useAutosave(fields, async value => {
   workspace.value = await updateWorkspace(workspace.value!.id, value)
+  currentWorkspaceInfo.value = workspace.value
 }, { isValid: value => !nameError(value.name) && !descriptionError(value.description ?? '') })
 const saveStatusText = computed(() => autosaveStatusText(autosave))
 const guard = useAutosaveGuard(autosave)
@@ -67,6 +68,8 @@ async function remove(): Promise<void> {
     await deleteWorkspace(workspace.value!.id)
     autosave.reset(fields())
     confirmingDelete.value = false
+    /* The workspaces list is no workspace page: the header would keep showing the deleted one */
+    currentWorkspace.value = null
     await router.push('/workspaces')
   } catch (caught) {
     deleteError.value = errorText(caught)

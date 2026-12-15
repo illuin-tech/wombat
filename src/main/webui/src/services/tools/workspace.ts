@@ -1,5 +1,6 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { LocationQueryRaw, RouteLocationNormalized, RouteLocationRaw, RouteRecordNameGeneric } from 'vue-router'
+import type { WorkspaceInfo } from '@/domain/workspace'
 
 /** The pages of a workspace: at their own path in the default workspace, under `/w/:workspace` in the others. */
 export type WorkspacePage =
@@ -14,6 +15,9 @@ export type WorkspacePage =
 
 /** The workspace of the last workspace page shown, `null` for the default one: the router sets it after each navigation. */
 export const currentWorkspace = ref<string | null>(null)
+
+/** The current workspace's details for the header, once loaded: its settings page refreshes them on each save. */
+export const currentWorkspaceInfo = shallowRef<WorkspaceInfo | null>(null)
 
 /** The workspace a route names, `null` for the default one. */
 export function workspaceOf(route: Pick<RouteLocationNormalized, 'params'>): string | null {

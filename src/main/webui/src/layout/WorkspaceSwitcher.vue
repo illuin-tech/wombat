@@ -5,7 +5,7 @@ import { workspaceBadge, type WorkspaceInfo } from '@/domain/workspace'
 import { fetchWorkspace, fetchWorkspacePage } from '@/services/api/workspaces'
 import { can, canHere } from '@/services/auth/permissions'
 import { useAppInfo } from '@/services/auth/session'
-import { currentWorkspace, sectionOf, workspaceLocation } from '@/services/tools/workspace'
+import { currentWorkspace, currentWorkspaceInfo as current, sectionOf, workspaceLocation } from '@/services/tools/workspace'
 import { useDropdown } from '@/layout/useDropdown'
 
 /** How many workspaces the list shows: past them, the search narrows it. */
@@ -20,7 +20,6 @@ const { open, root } = useDropdown()
 const search = ref('')
 const workspaces = ref<WorkspaceInfo[]>([])
 const total = ref(0)
-const current = ref<WorkspaceInfo | null>(null)
 const canEnterDefault = computed(() => can(appInfo.value?.user, 'ui.dashboard.read'))
 const canManage = computed(() => can(appInfo.value?.user, 'ui.workspaces.manage'))
 const canManageCurrent = computed(() => currentWorkspace.value !== null && canHere(appInfo.value?.user, 'api.workspace.manage'))
@@ -52,7 +51,8 @@ watch(currentWorkspace, async workspace => {
   current.value = null
   if (workspace === null) return
   try {
-    current.value = await fetchWorkspace(workspace)
+    const loaded = await fetchWorkspace(workspace)
+    if (currentWorkspace.value === workspace) current.value = loaded
   } catch {
     current.value = null
   }

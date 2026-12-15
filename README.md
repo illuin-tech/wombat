@@ -228,6 +228,7 @@ More information on each of these modules can be found [in the `wombat-core` doc
 * [Metric compaction](doc/compaction.md): how sourced metrics are folded before being served, and the effects of tuning the compaction window
 * [Term reconciliation](doc/term-reconciliation.md): how Wombat links the vocabularies of the modules through one of its own, and how modules use it to translate terms
 * [Distributed setup](doc/distributed.md): the standalone, aggregator and worker modes, for workers sampling remote environments and pushing their metrics to an aggregator
+* [Telemetry](doc/telemetry.md): Wombat's own metrics and logs, scraped on `/q/metrics` or pushed over OpenTelemetry (OTLP), e.g. from every node of a distributed setup to one backend
 * [Modules and core deployments](doc/modules.md): enabling modules from Settings > Modules, redeploying the core, and how replicas converge on it
 * [Simulations](doc/simulations.md): what-if copies of real assets or definitions from scratch, how they are evaluated over a reference window and scaled to a period, and their permissions
 

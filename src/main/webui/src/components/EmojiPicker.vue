@@ -5,12 +5,32 @@ import { useDropdown } from '@/layout/useDropdown'
 withDefaults(defineProps<{ label: string; maxlength?: number }>(), { maxlength: 16 })
 const emoji = defineModel<string>({ required: true })
 
-const EMOJIS = [
-  '🦘', '🐨', '🦉', '🐝', '🦊', '🐻', '🐼', '🐳', '🐙', '🦄',
-  '🌱', '🌳', '🌍', '🌊', '🔥', '⚡', '☀️', '🌙', '⭐', '❄️',
-  '🚀', '🛰️', '🧪', '🔬', '🛠️', '⚙️', '🧩', '📦', '🗄️', '💡',
-  '📊', '📈', '🧭', '🏗️', '🏭', '🏢', '🎯', '🛡️', '🤖', '🧠',
-]
+/* Space-separated: an emoji may span several code points */
+const SECTIONS = [
+  { name: 'Environment', emojis: '🌱 🌿 🌳 🌍 🌊 ♻️ ☀️ ⚡' },
+  { name: 'IT & Tech', emojis: '💻 🖥️ ☁️ 💾 📡 🔌 🔋 🛠️ ⚙️ 🔧 🔩 🧰 🧩 📦' },
+  { name: 'Research', emojis: '🧪 🔬 🧬 🧠 🤖 💡 🔭 🎓' },
+  { name: 'Security and alerts', emojis: '🛡️ 🔒 🔑 🚦 🚧 ✅ 🚨 🔔' },
+  { name: 'Data & Documents', emojis: '📊 📈 📉 💹 🧮 🗓️ ⏱️ 🔍 📁 🗂️ 📋 📄 📑 🗃️ 🗄️ 📚' },
+  { name: 'Buildings', emojis: '💼 🏢 🏬 🏦 🏛️ 🏭 🏗️ 🏠' },
+  { name: 'Miscellaneous', emojis: '🔥 ❄️ 🌙 ⭐ 💎 🔷 🔶 🏔️' },
+  { name: 'Colours', emojis: '🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪' },
+  { name: 'Communication', emojis: '📣 💬 📬 ✉️ 📞 🤝 👥 🌐' },
+  { name: 'Finance', emojis: '💰 💳 💶 💵 💷 🧾 ⚖️ 🏷️' },
+  { name: 'Goals', emojis: '🎯 🏁 🏆 📌 🧭 🗺️' },
+  {
+    name: 'Animals',
+    emojis: '🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕‍🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈‍⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 '
+      + '🐖 🐗 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦫 🦔 🦇 🐻 🐻‍❄️ 🐨 🐼 🦥 🦦 🦨 🦘 🦡 '
+      + '🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊️ 🦅 🦆 🦢 🦉 🦤 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🐸 🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖 '
+      + '🐳 🐋 🐬 🦭 🐟 🐠 🐡 🦈 🐙 🪼 🪸 🦀 🦞 🦐 🦑 🦪 🐌 🦋 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷️ 🦂 🦟 🪰 🪱',
+  },
+  {
+    name: 'Vehicles',
+    emojis: '🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎️ 🏍️ 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 '
+      + '⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢 ✈️ 🛩️ 🛫 🛬 🪂 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸',
+  },
+].map(section => ({ name: section.name, emojis: section.emojis.split(' ') }))
 const { open, root } = useDropdown()
 
 function pick(value: string): void {
@@ -37,16 +57,21 @@ function pick(value: string): void {
       </svg>
     </button>
     <div v-if="open" class="emoji-picker-panel" role="dialog" :aria-label="label">
-      <div class="emoji-picker-grid">
-        <button
-          v-for="option in EMOJIS"
-          :key="option"
-          class="emoji-picker-option"
-          :class="{ picked: option === emoji }"
-          type="button"
-          :aria-label="option"
-          @click="pick(option)"
-        >{{ option }}</button>
+      <div class="emoji-picker-sections">
+        <div v-for="section in SECTIONS" :key="section.name" role="group" :aria-label="section.name">
+          <span class="emoji-picker-heading" aria-hidden="true">{{ section.name }}</span>
+          <div class="emoji-picker-grid">
+            <button
+              v-for="option in section.emojis"
+              :key="option"
+              class="emoji-picker-option"
+              :class="{ picked: option === emoji }"
+              type="button"
+              :aria-label="option"
+              @click="pick(option)"
+            >{{ option }}</button>
+          </div>
+        </div>
       </div>
       <div class="emoji-picker-foot">
         <input v-model="emoji" type="text" :maxlength="maxlength" placeholder="Or type any emoji" :aria-label="`${label}, any emoji`" />

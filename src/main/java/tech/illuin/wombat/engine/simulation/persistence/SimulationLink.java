@@ -21,10 +21,4 @@ public record SimulationLink(String simulationId, String simulationWorkspaceId, 
         String environment = environmentIds.contains(this.environmentId) ? to : this.environmentWorkspaceId;
         return !Objects.equals(simulation, environment);
     }
-
-    @Override
-    public String toString()
-    {
-        return "simulation " + this.simulationId + " copies from environment " + this.environmentId;
-    }
 }

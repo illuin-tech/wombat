@@ -204,7 +204,8 @@ class WorkspaceMoveTest
         this.moveEnvironments(FROM, TO, ENVIRONMENT)
             .then()
             .statusCode(409)
-            .body("status.message", containsString("simulation " + LINKED + " copies from environment " + ENVIRONMENT))
+            .body("status.message", is("Can't move this alone. " + LINKED + " copies from " + ENVIRONMENT + "."
+                + " A simulation must stay in the same workspace as the environments it copies from. Move them together instead."))
             .body("status.metadata.joint.environments", contains(ENVIRONMENT))
             .body("status.metadata.joint.simulations", contains(LINKED));
         this.move(FROM, TO, List.of(), List.of(LINKED))
@@ -236,7 +237,9 @@ class WorkspaceMoveTest
         this.moveEnvironments(FROM, TO, ENVIRONMENT)
             .then()
             .statusCode(409)
-            .body("status.message", containsString("Moving them together would still split simulation " + LINKED + " copies from environment " + OTHER))
+            .body("status.message", is("Can't move this. " + LINKED + " copies from " + ENVIRONMENT + ". Moving them together won't work either: "
+                + LINKED + " also copies from " + OTHER + ". A simulation must stay in the same workspace as the environments it copies from."
+                + " Remove those copies first, or move the whole workspace."))
             .body("status.metadata.joint", nullValue());
 
         given().contentType(ContentType.JSON).body(Map.of("to", TO)).when().post("/api/workspaces/" + FROM + "/move").then().statusCode(200);

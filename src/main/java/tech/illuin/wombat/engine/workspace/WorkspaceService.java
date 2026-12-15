@@ -25,6 +25,7 @@ import tech.illuin.wombat.security.user.WorkspaceGrantRepository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,8 @@ public class WorkspaceService
     private final EnvironmentRepository environmentRepository;
     private final SimulationRepository simulationRepository;
     private final WorkspaceGrantRepository grants;
+
+    private static final String SAME_WORKSPACE = "A simulation must stay in the same workspace as the environments it copies from.";
 
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceService.class);
 
@@ -191,7 +194,10 @@ public class WorkspaceService
         List<SimulationEntity> simulations = this.simulations(from, simulationIds);
         List<String> provisioned = provisioned(environments);
         if (!provisioned.isEmpty())
-            throw new WorkspaceConflictException("Environments " + provisioned + " are provisioned: their declaration sets their workspace");
+            throw new WorkspaceConflictException(provisioned.size() == 1
+                ? "Can't move " + provisioned.getFirst() + ": it is provisioned, so only its declaration can change its workspace."
+                : "Can't move " + and(provisioned) + ": they are provisioned, so only their declaration can change their workspace."
+            );
 
         Moved moving = new Moved(environments.stream().map(environment -> environment.id).toList(), simulations.stream().map(simulation -> simulation.id).toList());
         List<SimulationLink> split = this.split(moving, to);
@@ -211,7 +217,7 @@ public class WorkspaceService
     {
         if (!Objects.equals(simulationWorkspaceId, source.workspaceId))
             throw new WorkspaceConflictException(
-                "Environment " + source.id + " is in another workspace: a simulation copies only from the environments of its own workspace"
+                "Can't copy from " + source.id + ": it is in another workspace. A simulation can only copy from the environments of its own workspace."
             );
     }
 
@@ -252,16 +258,16 @@ public class WorkspaceService
         });
         Moved joint = new Moved(List.copyOf(environmentIds), List.copyOf(simulationIds));
 
-        String message = "This move would split " + join(split) + " across workspaces: a simulation stays in the workspace of the environments it copies from.";
         /* Only what sits here can come along, and a provisioned environment cannot */
         boolean outside = split.stream().anyMatch(link -> !Objects.equals(link.simulationWorkspaceId(), from) || !Objects.equals(link.environmentWorkspaceId(), from));
         boolean provisioned = !outside && !provisioned(this.environments(from, joint.environments())).isEmpty();
         List<SimulationLink> still = outside || provisioned ? List.of() : this.split(joint, to);
         if (!outside && !provisioned && still.isEmpty())
-            return new WorkspaceConflictException(message + " Move them together instead.", joint);
-        if (!still.isEmpty())
-            message += " Moving them together would still split " + join(still) + ".";
-        return new WorkspaceConflictException(message + " Remove those copies from the simulations first, or move the whole workspace.", null);
+            return new WorkspaceConflictException("Can't move this alone. " + copies(split, "") + " " + SAME_WORKSPACE + " Move them together instead.", joint);
+        String either = still.isEmpty() ? "" : " Moving them together won't work either: " + copies(still, " also");
+        return new WorkspaceConflictException(
+            "Can't move this. " + copies(split, "") + either + " " + SAME_WORKSPACE + " Remove those copies first, or move the whole workspace.", null
+        );
     }
 
     private List<EnvironmentEntity> environments(String workspaceId, Collection<String> ids)
@@ -295,9 +301,21 @@ public class WorkspaceService
         return environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
     }
 
-    private static String join(List<SimulationLink> links)
+    /* A sentence per simulation, e.g. "what-if copies from prod and staging." */
+    private static String copies(List<SimulationLink> links, String also)
     {
-        return links.stream().map(SimulationLink::toString).collect(Collectors.joining(", "));
+        Map<String, List<String>> bySimulation = links.stream()
+            .collect(Collectors.groupingBy(SimulationLink::simulationId, LinkedHashMap::new, Collectors.mapping(SimulationLink::environmentId, Collectors.toList())));
+        return bySimulation.entrySet().stream()
+            .map(entry -> entry.getKey() + also + " copies from " + and(entry.getValue()) + ".")
+            .collect(Collectors.joining(" "));
+    }
+
+    private static String and(List<String> ids)
+    {
+        if (ids.size() == 1)
+            return ids.getFirst();
+        return String.join(", ", ids.subList(0, ids.size() - 1)) + " and " + ids.getLast();
     }
 
     /**

@@ -66,7 +66,7 @@ export interface RequestOptions {
 }
 
 /** The endpoints acting in the workspace their `workspace` parameter names, the default one when absent. */
-const WORKSPACE_ENDPOINTS = ['/api/environments', '/api/assets', '/api/simulation/sandbox', '/api/impact']
+const WORKSPACE_ENDPOINTS = ['/api/environments', '/api/assets', '/api/simulation/sandbox', '/api/impact', '/api/workspaces/move']
 
 function inWorkspace(url: string, workspace: string | null | undefined): string {
   const path = url.split('?')[0]

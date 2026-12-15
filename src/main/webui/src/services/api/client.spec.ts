@@ -92,6 +92,8 @@ describe('requests in a workspace', () => {
     await request('/api/modules')
     await request('/api/environments', { workspace: null })
     await request('/api/impact', { method: 'POST', body: {}, workspace: 'team-b' })
+    await request('/api/workspaces/move', { method: 'POST', body: {} })
+    await request('/api/workspaces/team-a')
 
     expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toEqual([
       '/api/environments/prod?workspace=team-a',
@@ -99,6 +101,8 @@ describe('requests in a workspace', () => {
       '/api/modules',
       '/api/environments',
       '/api/impact?workspace=team-b',
+      '/api/workspaces/move?workspace=team-a',
+      '/api/workspaces/team-a',
     ])
   })
 })

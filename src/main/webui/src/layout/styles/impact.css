@@ -78,7 +78,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 .header.collapsed .header-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 100; flex-direction: column; align-items: stretch; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); padding: 8px 16px 12px; }
 .header.collapsed .header-nav-bar.open .header-nav { display: flex; }
 .header.collapsed .header-nav-link { width: 100%; border-radius: 8px; }
-.header.collapsed .header-nav-dropdown { position: static; min-width: 0; border: none; box-shadow: none; padding: 0 0 0 20px; }
+.header.collapsed .header-nav .header-nav-dropdown { position: static; min-width: 0; border: none; box-shadow: none; padding: 0 0 0 20px; }
 .header.collapsed .header-nav-hover .header-nav-dropdown { display: flex; }
 .header.collapsed .header-nav-hover .header-nav-chevron, .header.collapsed .header-nav-hover .header-nav-dropdown::before { display: none; }
 .header-nav-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-muted); text-decoration: none; padding: 6px 12px; border-radius: 20px; transition: color 0.15s, background 0.15s; white-space: nowrap; }
@@ -184,9 +184,9 @@ body { background: var(--bg); color: var(--text); font-family: var(--sans); font
 /* ── Shared card bubble ── */
 .kpi-card::after,
 .chart-card::after,
-.table-card::after { content: ''; position: absolute; right: -24px; top: -24px; width: 90px; height: 90px; border-radius: 50%; opacity: 0.08; pointer-events: none; background: var(--accent-green); }
+.table-card > .table-head::after { content: ''; position: absolute; right: -24px; top: -24px; width: 90px; height: 90px; border-radius: 50%; opacity: 0.08; pointer-events: none; background: var(--accent-green); }
 /* A table card scrolls sideways for wide tables: its decoration stays within its corner, or it would scroll for nothing */
-.table-card::after { right: 0; top: 0; width: 66px; height: 66px; border-radius: 0 var(--radius) 0 66px; }
+.table-card > .table-head::after { right: 0; top: 0; width: 66px; height: 66px; border-radius: 0 var(--radius) 0 66px; }
 .kpi-card.blue::after,   .chart-card.blue::after   { background: var(--accent-blue); }
 .kpi-card.yellow::after, .chart-card.yellow::after { background: var(--accent-yellow); }
 
@@ -308,6 +308,8 @@ table { min-width: 600px; }
 
 /* ── Table ── */
 .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow-sm); position: relative; }
+/* Only the table scrolls sideways: its head, empty state and pager keep to the card */
+.table-card > :is(.table-head, .table-empty, .list-pager) { position: sticky; left: 0; }
 .table-head { padding: 16px 26px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--text); }
 table { width: 100%; border-collapse: collapse; }
 thead th { background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 10px 20px; text-align: left; }
@@ -409,12 +411,12 @@ tbody tr:hover { background: var(--surface2); }
 .page-title { font-size: 20px; font-weight: 700; color: var(--text); }
 .page-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; max-width: 720px; }
 .page-desc code { font-family: monospace; font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
-.apikey-form { display: flex; flex-direction: column; gap: 18px; max-width: 720px; }
+.apikey-form { display: flex; flex-direction: column; gap: 18px; }
 .apikey-form .chart-title { margin-bottom: 0; }
 .apikey-checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .apikey-expiry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .apikey-token[hidden] { display: none; }
-.apikey-token { background: var(--surface); border: 1.5px solid var(--accent-green); border-radius: var(--radius); padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; max-width: 720px; box-shadow: var(--shadow-sm); }
+.apikey-token { background: var(--surface); border: 1.5px solid var(--accent-green); border-radius: var(--radius); padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); }
 .apikey-token-title { font-size: 14px; font-weight: 700; color: var(--text); }
 .apikey-token-row { display: flex; gap: 10px; align-items: stretch; }
 .apikey-token-value { flex: 1; min-width: 0; font-family: monospace; font-size: 12px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-wrap: anywhere; user-select: all; }

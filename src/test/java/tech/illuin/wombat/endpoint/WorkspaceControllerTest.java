@@ -88,6 +88,17 @@ class WorkspaceControllerTest
 
     @Test
     @TestSecurity(user = "boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
+    void update_takesOneEmojiOrTwoCapitalLettersOrDigits()
+    {
+        this.create(WORKSPACE).then().statusCode(201);
+        for (String icon : List.of("W2", "🇫🇷", "🐻‍❄️", ""))
+            this.updateIcon(icon).then().statusCode(200).body("payload.icon", is(icon));
+        for (String icon : List.of("ab", "ABC", "A!", "🦘🦘", "🦘A", "Hello"))
+            this.updateIcon(icon).then().statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = "boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
     void delete_refusesAWorkspaceHoldingEnvironments_andReleasesItsDeletedOnes()
     {
         this.create(WORKSPACE).then().statusCode(201);
@@ -133,5 +144,12 @@ class WorkspaceControllerTest
         return given().contentType(ContentType.JSON)
             .body(Map.of("id", id, "name", "Workspace controller", "icon", "🦘"))
             .when().post("/api/workspaces");
+    }
+
+    private io.restassured.response.Response updateIcon(String icon)
+    {
+        return given().contentType(ContentType.JSON)
+            .body(Map.of("name", "Workspace controller", "icon", icon))
+            .when().put("/api/workspaces/" + WORKSPACE);
     }
 }

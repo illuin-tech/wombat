@@ -50,6 +50,10 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 @PermissionsAllowed(Permission.Names.API_WORKSPACE_READ)
 public class WorkspaceController
 {
+    /* One grapheme holding an emoji code point (flags and keycaps included), or one or two capital letters or digits */
+    private static final String ICON_PATTERN = "^(?:[A-Z0-9]{1,2}|(?=\\X$)(?=.*[\\p{IsExtended_Pictographic}\\x{1F1E6}-\\x{1F1FF}\\x{20E3}]).+)?$";
+    private static final String ICON_MESSAGE = "must be one emoji, or one or two capital letters or digits";
+
     private final WorkspaceService service;
     private final RoleGrantService roleGrants;
     private final SecurityIdentity identity;
@@ -242,7 +246,7 @@ public class WorkspaceController
         @NotBlank @Size(max = SlugHelper.MAX_LENGTH) @Pattern(regexp = SlugHelper.PATTERN, message = SlugHelper.MESSAGE) @JsonProperty("id") @Schema(required = true) String id,
         @NotBlank @Size(max = 255) @JsonProperty("name") @Schema(required = true) String name,
         @Size(max = 4096) @JsonProperty("description") String description,
-        @Size(max = 16) @JsonProperty("icon") @Schema(description = "An emoji shown beside the name") String icon
+        @Size(max = 16) @Pattern(regexp = ICON_PATTERN, message = ICON_MESSAGE) @JsonProperty("icon") @Schema(description = "An emoji, or two capital letters or digits, beside the name") String icon
     ) {}
 
     /**
@@ -251,7 +255,7 @@ public class WorkspaceController
     public record WorkspaceUpdateRequest(
         @NotBlank @Size(max = 255) @JsonProperty("name") @Schema(required = true) String name,
         @Size(max = 4096) @JsonProperty("description") String description,
-        @Size(max = 16) @JsonProperty("icon") @Schema(description = "An emoji shown beside the name") String icon
+        @Size(max = 16) @Pattern(regexp = ICON_PATTERN, message = ICON_MESSAGE) @JsonProperty("icon") @Schema(description = "An emoji, or two capital letters or digits, beside the name") String icon
     ) {}
 
     /**

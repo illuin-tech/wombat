@@ -260,4 +260,5 @@ code.wombat-mark { padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1
 .emoji-picker-option { height: 32px; border: none; border-radius: 6px; background: none; font-size: 18px; cursor: pointer; }
 .emoji-picker-option:hover, .emoji-picker-option.picked { background: var(--accent-green-soft); }
 .emoji-picker-foot { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-.emoji-picker-foot input { flex: 1; min-width: 0; }
+.emoji-picker-foot input { flex: 1; min-width: 0; background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 6px 10px; border-radius: var(--radius-sm); outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.emoji-picker-foot input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }

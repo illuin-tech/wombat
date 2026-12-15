@@ -38,4 +38,33 @@ describe('EmojiPicker', () => {
     await wrapper.find('.emoji-picker-foot input').setValue('🦦')
     expect(emoji.value).toBe('🦦')
   })
+
+  it('keeps two capital letters or digits of what is typed', async () => {
+    const emoji = render('')
+    await wrapper.find('.emoji-picker-trigger').trigger('click')
+    const input = wrapper.find<HTMLInputElement>('.emoji-picker-foot input')
+
+    await input.setValue('a')
+    expect(emoji.value).toBe('A')
+    await input.setValue('a-7')
+    expect(emoji.value).toBe('A7')
+    await input.setValue('A7x')
+    expect(emoji.value).toBe('A7')
+    expect(input.element.value).toBe('A7')
+    await input.setValue('!? é')
+    expect(emoji.value).toBe('')
+  })
+
+  it('switches between an emoji and letters, whichever is typed last', async () => {
+    const emoji = render('🦘')
+    await wrapper.find('.emoji-picker-trigger').trigger('click')
+    const input = wrapper.find('.emoji-picker-foot input')
+
+    await input.setValue('🦘b')
+    expect(emoji.value).toBe('B')
+    await input.setValue('B🐨')
+    expect(emoji.value).toBe('🐨')
+    await input.setValue('🦦🐨')
+    expect(emoji.value).toBe('🦦')
+  })
 })

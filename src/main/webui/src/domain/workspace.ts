@@ -1,4 +1,4 @@
-/** What a workspace is called: its name, description and icon, an emoji. */
+/** What a workspace is called: its name, description and icon, an emoji or two capital letters or digits. */
 export interface WorkspaceFields {
   name: string
   description?: string | null

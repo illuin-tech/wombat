@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDropdown } from '@/layout/useDropdown'
 
-/** An emoji, picked among common ones or typed: none when empty. */
+/** An emoji, picked among common ones or typed, or two capital letters or digits: none when empty. */
 withDefaults(defineProps<{ label: string; maxlength?: number }>(), { maxlength: 16 })
 const emoji = defineModel<string>({ required: true })
 
@@ -36,6 +36,27 @@ const { open, root } = useDropdown()
 function pick(value: string): void {
   emoji.value = value
   open.value = false
+}
+
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u
+const segmenter = new Intl.Segmenter()
+
+/* One emoji, or up to two capital letters or digits: the kind just typed replaces the other */
+function sanitize(typed: string, previous: string): string {
+  const graphemes = [...segmenter.segment(typed)].map(part => part.segment)
+  const emojis = graphemes.filter(grapheme => EMOJI.test(grapheme))
+  const characters = graphemes.filter(grapheme => !EMOJI.test(grapheme)).join('')
+    .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2)
+  if (emojis.length > 0 && !(characters && EMOJI.test(previous)))
+    return emojis.find(candidate => candidate !== previous) ?? emojis[0]
+  return characters
+}
+
+function onInput(event: Event): void {
+  const input = event.target as HTMLInputElement
+  emoji.value = sanitize(input.value, emoji.value)
+  /* The model may not change, e.g. a third letter, so the field is reset by hand */
+  input.value = emoji.value
 }
 </script>
 
@@ -74,7 +95,16 @@ function pick(value: string): void {
         </div>
       </div>
       <div class="emoji-picker-foot">
-        <input v-model="emoji" type="text" :maxlength="maxlength" placeholder="Or type any emoji" :aria-label="`${label}, any emoji`" />
+        <input
+          :value="emoji"
+          type="text"
+          :maxlength="maxlength"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="Any emoji, or two letters"
+          :aria-label="`${label}, any emoji or two letters or digits`"
+          @input="onInput"
+        />
         <button class="btn-reset" type="button" @click="pick('')">No icon</button>
       </div>
     </div>

@@ -15,7 +15,6 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
@@ -24,6 +23,7 @@ import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetValidator;
 import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
@@ -93,11 +93,11 @@ public class WorkerController
         }
     }
 
-    private Map<String, Environment> qualify(String worker, MonitoredEnvironments environments)
+    private Map<String, MonitoredEnvironment> qualify(String worker, MonitoredEnvironments environments)
     {
-        Map<String, Environment> qualified = new LinkedHashMap<>();
+        Map<String, MonitoredEnvironment> qualified = new LinkedHashMap<>();
         environments.environments().forEach((id, environment) -> qualified.put(
-            id, new Environment(environment.id(), environment.assets().stream().map(asset -> this.qualify(worker, asset)).toList())
+            id, new MonitoredEnvironment(environment.id(), environment.workspace(), environment.assets().stream().map(asset -> this.qualify(worker, asset)).toList())
         ));
         return qualified;
     }

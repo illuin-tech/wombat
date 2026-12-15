@@ -8,7 +8,6 @@ import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetHistoryRecorder;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
@@ -17,7 +16,9 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -39,6 +40,9 @@ import java.util.stream.Collectors;
  * An environment is soft-deleted once nothing declares it anymore and none of its assets is left. Every asset change
  * is historized, see {@link AssetHistoryRecorder}.
  * <p>
+ * A declaration also sets the workspace of its environments, creating a missing one; two declarations of an environment
+ * naming different workspaces conflict.
+ * <p>
  * Environments and assets created through the API ({@code provisioned = false}) are never touched: a declaration
  * clashing with one is an {@link EnvironmentConflictException} or an {@link AssetConflictException}, which fails the startup for the YAML and is a 409 for a
  * worker.
@@ -55,17 +59,20 @@ public class EnvironmentReconciler
     private final AssetRepository assetRepository;
     private final AssetHistoryRecorder history;
     private final MonitoredEnvironments monitoredEnvironments;
+    private final WorkspaceService workspaces;
 
     public EnvironmentReconciler(
         EnvironmentRepository repository,
         AssetRepository assetRepository,
         AssetHistoryRecorder history,
-        MonitoredEnvironments monitoredEnvironments
+        MonitoredEnvironments monitoredEnvironments,
+        WorkspaceService workspaces
     ) {
         this.repository = repository;
         this.assetRepository = assetRepository;
         this.history = history;
         this.monitoredEnvironments = monitoredEnvironments;
+        this.workspaces = workspaces;
     }
 
     @Transactional
@@ -76,13 +83,13 @@ public class EnvironmentReconciler
     }
 
     @Transactional
-    public Result reconcile(String owner, Map<String, Environment> desired)
+    public Result reconcile(String owner, Map<String, MonitoredEnvironment> desired)
     {
         int created = 0;
         int updated = 0;
 
         Set<String> desiredAssetIds = new HashSet<>();
-        for (Map.Entry<String, Environment> entry : desired.entrySet())
+        for (Map.Entry<String, MonitoredEnvironment> entry : desired.entrySet())
         {
             this.reconcileEnvironment(owner, entry.getKey(), entry.getValue());
             for (Asset asset : entry.getValue().assets())
@@ -102,13 +109,15 @@ public class EnvironmentReconciler
         return new Result(created, updated, deleted.size());
     }
 
-    private void reconcileEnvironment(String owner, String id, Environment environment)
+    private void reconcileEnvironment(String owner, String id, MonitoredEnvironment environment)
     {
+        this.workspaces.ensure(environment.workspace());
         Optional<EnvironmentEntity> existing = this.repository.findByIdOptional(id);
         if (existing.isEmpty())
         {
             EnvironmentEntity entity = new EnvironmentEntity();
             entity.id = id;
+            entity.workspaceId = environment.workspace();
             entity.name = environment.id();
             entity.provisioned = true;
             this.repository.persist(entity);
@@ -120,10 +129,21 @@ public class EnvironmentReconciler
         {
             entity.deletedAt = null;
             entity.provisioned = true;
+            entity.workspaceId = environment.workspace();
             logger.debug("Restored environment {}", id);
         }
         else if (!entity.provisioned)
             throw new EnvironmentConflictException("Environment " + id + " declared by " + describe(owner) + " already exists, created through the API");
+        else if (!Objects.equals(entity.workspaceId, environment.workspace()))
+        {
+            if (this.isDeclaredByAnother(owner, id))
+                throw new EnvironmentConflictException(
+                    "Environment " + id + " is declared in " + describeWorkspace(environment.workspace()) + " by " + describe(owner)
+                        + ", and in " + describeWorkspace(entity.workspaceId) + " by another declaration"
+                );
+            entity.workspaceId = environment.workspace();
+            logger.debug("Moved environment {} to {}", id, describeWorkspace(entity.workspaceId));
+        }
         if (!entity.name.equals(environment.id()))
         {
             entity.name = environment.id();
@@ -225,9 +245,23 @@ public class EnvironmentReconciler
         }
     }
 
+    /* The file declares it, or another worker's assets are in it: its workspace is theirs too */
+    private boolean isDeclaredByAnother(String owner, String environmentId)
+    {
+        if (!Objects.equals(owner, LOCAL_OWNER) && this.monitoredEnvironments.environments().containsKey(environmentId))
+            return true;
+        return this.assetRepository.findVisibleByEnvironment(environmentId).stream()
+            .anyMatch(asset -> asset.provisioned && !Objects.equals(asset.owner, owner));
+    }
+
     private static String describe(String owner)
     {
         return Objects.equals(owner, LOCAL_OWNER) ? "the monitored-environments file" : "worker " + owner;
+    }
+
+    private static String describeWorkspace(String workspaceId)
+    {
+        return workspaceId == null ? "the default workspace" : "workspace " + workspaceId;
     }
 
     public record Result(

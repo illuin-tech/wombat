@@ -1,6 +1,7 @@
 package tech.illuin.wombat.engine.monitor;
 
 import tools.jackson.dataformat.yaml.YAMLMapper;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,6 +52,17 @@ class MonitorConfigTest
         MonitoredEnvironments environments = load(file.toString());
 
         assertEquals(List.of(), environments.allAssets());
+    }
+
+    @Test
+    void anEnvironmentNamesItsWorkspace_bySlug() throws IOException
+    {
+        Path file = Files.writeString(this.directory.resolve("monitored-environments.yaml"), "environments:\n  prod:\n    id: Production\n    workspace: team-a\n    assets: []\n");
+
+        assertEquals("team-a", load(file.toString()).environments().get("prod").workspace());
+
+        Files.writeString(file, "environments:\n  prod:\n    id: Production\n    workspace: Team A\n    assets: []\n");
+        assertThrows(ConstraintViolationException.class, () -> load(file.toString()));
     }
 
     private static MonitoredEnvironments load(String location)

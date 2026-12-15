@@ -2,6 +2,8 @@ package tech.illuin.wombat.engine.workspace;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
@@ -24,6 +26,8 @@ public class WorkspaceService
     private final WorkspaceRepository repository;
     private final EnvironmentRepository environmentRepository;
     private final SimulationRepository simulationRepository;
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkspaceService.class);
 
     public WorkspaceService(WorkspaceRepository repository, EnvironmentRepository environmentRepository, SimulationRepository simulationRepository)
     {
@@ -48,6 +52,23 @@ public class WorkspaceService
     public WorkspaceInfo get(String id)
     {
         return this.info(this.find(id));
+    }
+
+    /**
+     * Creates a workspace named after its id unless it exists: a declaration may name one that was never created.
+     *
+     * @param id {@code null} for the default workspace, which always exists
+     */
+    @Transactional
+    public void ensure(String id)
+    {
+        if (id == null || this.repository.findByIdOptional(id).isPresent())
+            return;
+        WorkspaceEntity entity = new WorkspaceEntity();
+        entity.id = id;
+        entity.name = id;
+        this.repository.persist(entity);
+        logger.info("Created workspace {}, named by a declaration", id);
     }
 
     /**

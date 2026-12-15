@@ -11,6 +11,8 @@ import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -48,6 +50,18 @@ public class EnvironmentService
     public Set<String> ids(String workspaceId)
     {
         return Set.copyOf(this.repository.findVisibleIds(workspaceId));
+    }
+
+    /**
+     * @return the workspace of each active environment by id, {@code null} for the default workspace
+     */
+    @Transactional
+    public Map<String, String> activeWorkspaces()
+    {
+        Map<String, String> workspaces = new HashMap<>();
+        for (EnvironmentEntity environment : this.repository.findActive())
+            workspaces.put(environment.id, environment.workspaceId);
+        return workspaces;
     }
 
     @Transactional

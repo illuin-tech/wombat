@@ -16,6 +16,8 @@ import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.engine.context.environment.EnvironmentService;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.persistence.backend.api.Action;
 import tech.illuin.wombat.persistence.backend.api.PersistenceBackend;
@@ -51,7 +53,8 @@ public class PushBackendConfig
         WombatProperties wombat,
         Instance<ObjectMapper> mapper,
         Instance<JsonMapper> assetMapper,
-        Instance<WombatContextProvider> context
+        Instance<WombatContextProvider> context,
+        Instance<EnvironmentService> environmentService
     ) {
         if (wombat.mode() != NodeMode.worker)
             return PersistenceBackend.disabled(BACKEND_PUSH);
@@ -63,7 +66,7 @@ public class PushBackendConfig
             throw new IllegalArgumentException("wombat.worker.id must match " + WORKER_ID_PATTERN + ", got: " + worker);
 
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
-            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, declaration(context.get())
+            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, declaration(context.get(), environmentService.get())
         );
         return PersistenceBackend.of(
             BACKEND_PUSH,
@@ -76,14 +79,16 @@ public class PushBackendConfig
     }
 
     /**
-     * What the worker samples, read again at every run: the environments of its file and those created through its API.
-     * One made before the assets are created again after a restart (the database being in memory) is fixed by the next.
+     * What the worker samples, read again at every run: the environments of its file and those created through its API,
+     * in their workspaces. One made before the assets are created again after a restart (the database being in memory)
+     * is fixed by the next.
      */
-    private static MonitoredEnvironments declaration(WombatContextProvider context)
+    private static MonitoredEnvironments declaration(WombatContextProvider context, EnvironmentService environmentService)
     {
-        Map<String, Environment> environments = new LinkedHashMap<>();
+        Map<String, String> workspaces = environmentService.activeWorkspaces();
+        Map<String, MonitoredEnvironment> environments = new LinkedHashMap<>();
         for (Environment environment : context.provide().environments())
-            environments.put(environment.id(), environment);
+            environments.put(environment.id(), new MonitoredEnvironment(environment.id(), workspaces.get(environment.id()), environment.assets()));
         return new MonitoredEnvironments(environments);
     }
 

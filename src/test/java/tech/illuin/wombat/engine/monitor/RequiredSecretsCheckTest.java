@@ -11,7 +11,6 @@ import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.CompositeSecretResolver;
 import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
@@ -76,7 +75,7 @@ class RequiredSecretsCheckTest
         CompositeSecretResolver composite = new CompositeSecretResolver(ksResolver, new EnvironmentSecretResolver(key -> null));
 
         MonitoredEnvironments environments = new MonitoredEnvironments(Map.of(
-            "env", new Environment("env", List.of(prometheusAsset("p", "user", "PROM_PASSWORD")))
+            "env", new MonitoredEnvironment("env", null, List.of(prometheusAsset("p", "user", "PROM_PASSWORD")))
         ));
         RequiredSecretsCheck check = new RequiredSecretsCheck(
             environments,
@@ -235,7 +234,7 @@ class RequiredSecretsCheckTest
     private static RequiredSecretsCheck check(SecretResolver secrets, SecretProperties.WriteMode writeMode, Asset... assets)
     {
         MonitoredEnvironments environments = new MonitoredEnvironments(
-            Map.of("env", new Environment("env", List.of(assets))));
+            Map.of("env", new MonitoredEnvironment("env", null, List.of(assets))));
         SecretProperties properties = secretProperties(writeMode);
         return new RequiredSecretsCheck(environments, secrets, properties);
     }

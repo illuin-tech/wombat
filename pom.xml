@@ -67,7 +67,7 @@
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus-quinoa.version>4.0.1</quarkus-quinoa.version>
         <jdbc.sqlite.version>4.0.0</jdbc.sqlite.version>
-        <aws.sdk.version>2.59.15</aws.sdk.version>
+        <aws.sdk.version>2.60.4</aws.sdk.version>
         <record-builder.version>53</record-builder.version>
         <feign.version>13.18</feign.version>
         <jsonschema.version>5.0.0</jsonschema.version>

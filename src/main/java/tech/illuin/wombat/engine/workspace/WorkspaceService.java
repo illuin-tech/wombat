@@ -1,0 +1,118 @@
+package tech.illuin.wombat.engine.workspace;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceEntity;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Manages the workspaces, which govern environments and simulations without changing their ids: those without a
+ * workspace are in the default one, which has no row and always exists.
+ */
+@ApplicationScoped
+public class WorkspaceService
+{
+    private final WorkspaceRepository repository;
+    private final EnvironmentRepository environmentRepository;
+    private final SimulationRepository simulationRepository;
+
+    public WorkspaceService(WorkspaceRepository repository, EnvironmentRepository environmentRepository, SimulationRepository simulationRepository)
+    {
+        this.repository = repository;
+        this.environmentRepository = environmentRepository;
+        this.simulationRepository = simulationRepository;
+    }
+
+    @Transactional
+    public Page<WorkspaceInfo> list(String query, Slice slice)
+    {
+        Page<WorkspaceEntity> page = this.repository.findPage(query, slice);
+        Set<String> ids = page.rows().stream().map(workspace -> workspace.id).collect(Collectors.toSet());
+        Map<String, Long> environments = this.environmentRepository.countVisibleByWorkspace(ids);
+        Map<String, Long> simulations = this.simulationRepository.countByWorkspace(ids);
+        return page.map(workspace -> WorkspaceInfo.from(
+            workspace, environments.getOrDefault(workspace.id, 0L), simulations.getOrDefault(workspace.id, 0L)
+        ));
+    }
+
+    @Transactional
+    public WorkspaceInfo get(String id)
+    {
+        return this.info(this.find(id));
+    }
+
+    /**
+     * @param id {@code null} for the default workspace, which always exists
+     * @throws UnknownWorkspaceException when it does not exist
+     */
+    @Transactional
+    public void require(String id)
+    {
+        if (id != null)
+            this.find(id);
+    }
+
+    @Transactional
+    public WorkspaceInfo create(String id, String name, String description, String icon)
+    {
+        if (this.repository.findByIdOptional(id).isPresent())
+            throw new WorkspaceConflictException("Workspace " + id + " already exists");
+
+        WorkspaceEntity entity = new WorkspaceEntity();
+        entity.id = id;
+        entity.name = name;
+        entity.description = description;
+        entity.icon = icon;
+        this.repository.persist(entity);
+        return WorkspaceInfo.from(entity, 0, 0);
+    }
+
+    @Transactional
+    public WorkspaceInfo update(String id, String name, String description, String icon)
+    {
+        WorkspaceEntity entity = this.find(id);
+        entity.name = name;
+        entity.description = description;
+        entity.icon = icon;
+        return this.info(entity);
+    }
+
+    /**
+     * Deletes an empty workspace, so that nothing lands in the default workspace, which every user sees, unasked. Its
+     * soft-deleted environments go back to the default workspace.
+     */
+    @Transactional
+    public void delete(String id)
+    {
+        WorkspaceEntity entity = this.find(id);
+        WorkspaceInfo workspace = this.info(entity);
+        if (workspace.environmentCount() > 0 || workspace.simulationCount() > 0)
+            throw new WorkspaceConflictException("Workspace " + id + " still holds environments or simulations");
+        this.environmentRepository.releaseDeleted(id);
+        this.repository.delete(entity);
+    }
+
+    private WorkspaceEntity find(String id)
+    {
+        return this.repository.findByIdOptional(id).orElseThrow(() -> new UnknownWorkspaceException(id));
+    }
+
+    private WorkspaceInfo info(WorkspaceEntity entity)
+    {
+        Set<String> ids = Set.of(entity.id);
+        return WorkspaceInfo.from(
+            entity,
+            this.environmentRepository.countVisibleByWorkspace(ids).getOrDefault(entity.id, 0L),
+            this.simulationRepository.countByWorkspace(ids).getOrDefault(entity.id, 0L)
+        );
+    }
+}

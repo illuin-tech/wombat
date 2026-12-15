@@ -66,7 +66,8 @@ public enum Role
             API_ENVIRONMENT_READ,
             API_ASSET_READ,
             API_MODULE_READ,
-            API_TERM_READ
+            API_TERM_READ,
+            API_WORKSPACE_READ
         ));
 
         static Set<Permission> with(Permission... extra)

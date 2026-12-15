@@ -44,6 +44,7 @@ import tech.illuin.wombat.engine.simulation.model.SimulationInfo;
 import tech.illuin.wombat.engine.simulation.model.SimulationSummary;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
+import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
@@ -60,6 +61,9 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  * The simulation sandbox: simulations of their own, holding asset definitions that are evaluated on demand and never
  * monitored. A sandboxed asset's id is unique within its simulation only, and a copy of a real asset is a snapshot,
  * synced from its source on demand. Unrelated to the stateless {@link SimulationController}, apart from the path.
+ * <p>
+ * Every endpoint acts in the workspace named by {@code workspace}, the default one when absent: a simulation of another
+ * workspace is unknown. Copies may come from environments of any workspace.
  */
 @Path("api/simulation/sandbox")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
@@ -100,13 +104,14 @@ public class SimulationSandboxController
     )
     @APIResponse(responseCode = "400", description = "The offset or limit is out of bounds")
     public Response<List<SimulationSummary>> list(
+        @QueryParam("workspace") String workspace,
         @QueryParam("q") String query,
         @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
         @QueryParam("limit") @Min(1) @Max(200) Integer limit
     ) {
         Map<String, Long> counts = this.service.assetCounts();
         Map<String, String> environmentNames = this.service.environmentNames();
-        return Response.success(this.service.list(query, new Slice(offset, limit)).map(simulation -> SimulationSummary.from(
+        return Response.success(this.service.list(workspace, query, new Slice(offset, limit)).map(simulation -> SimulationSummary.from(
             simulation,
             simulation.sourceEnvironmentId == null ? null : environmentNames.get(simulation.sourceEnvironmentId),
             counts.getOrDefault(simulation.id, 0L)
@@ -121,10 +126,10 @@ public class SimulationSandboxController
         @SchemaProperty(name = "payload", implementation = SimulationInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown simulation")
-    public Response<SimulationInfo> get(@PathParam("id") String id)
+    public Response<SimulationInfo> get(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            return Response.success(this.toInfo(this.service.get(id)));
+            return Response.success(this.toInfo(this.service.get(workspace, id)));
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -142,19 +147,19 @@ public class SimulationSandboxController
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload, or an asset that cannot be copied")
     @APIResponse(responseCode = "403", description = "Copying assets also requires " + Permission.Names.API_ASSET_READ)
-    @APIResponse(responseCode = "404", description = "Unknown source environment, or asset in it")
-    @APIResponse(responseCode = "409", description = "A simulation with this id already exists")
-    public Response<SimulationInfo> create(@NotNull @Valid SimulationCreateRequest request)
+    @APIResponse(responseCode = "404", description = "Unknown workspace, source environment, or asset in it")
+    @APIResponse(responseCode = "409", description = "A simulation with this id already exists, in any workspace")
+    public Response<SimulationInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid SimulationCreateRequest request)
     {
         if (!request.assetIds().isEmpty())
             this.requireAssetRead();
         try {
             return Response.success(this.toInfo(this.service.create(
-                request.id(), request.name(), request.description(), request.notes(), request.referenceWindow(),
+                workspace, request.id(), request.name(), request.description(), request.notes(), request.referenceWindow(),
                 request.sourceEnvironmentId(), request.assetIds()
             )));
         }
-        catch (UnknownEnvironmentException | UnknownAssetException e) {
+        catch (UnknownWorkspaceException | UnknownEnvironmentException | UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
         }
         catch (SimulationConflictException e) {
@@ -176,10 +181,10 @@ public class SimulationSandboxController
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload")
     @APIResponse(responseCode = "404", description = "Unknown simulation")
-    public Response<SimulationInfo> update(@PathParam("id") String id, @NotNull @Valid SimulationUpdateRequest request)
+    public Response<SimulationInfo> update(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid SimulationUpdateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.update(id, request.name(), request.description(), request.notes(), request.referenceWindow())));
+            return Response.success(this.toInfo(this.service.update(workspace, id, request.name(), request.description(), request.notes(), request.referenceWindow())));
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -199,10 +204,10 @@ public class SimulationSandboxController
     @APIResponse(responseCode = "400", description = "Invalid payload")
     @APIResponse(responseCode = "404", description = "Unknown simulation")
     @APIResponse(responseCode = "409", description = "A simulation with this id already exists")
-    public Response<SimulationInfo> duplicate(@PathParam("id") String id, @NotNull @Valid SimulationDuplicateRequest request)
+    public Response<SimulationInfo> duplicate(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid SimulationDuplicateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.duplicate(id, request.id(), request.name())));
+            return Response.success(this.toInfo(this.service.duplicate(workspace, id, request.id(), request.name())));
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -217,10 +222,10 @@ public class SimulationSandboxController
     @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
     @APIResponse(responseCode = "204", description = "Deleted, with its assets")
     @APIResponse(responseCode = "404", description = "Unknown simulation")
-    public void delete(@PathParam("id") String id)
+    public void delete(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            this.service.delete(id);
+            this.service.delete(workspace, id);
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -237,13 +242,13 @@ public class SimulationSandboxController
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload")
     @APIResponse(responseCode = "404", description = "Unknown simulation")
-    public Response<SimulationEvaluation> evaluate(@PathParam("id") String id, @RequestBody(required = false) @Valid SimulationEvaluationRequest request)
+    public Response<SimulationEvaluation> evaluate(@QueryParam("workspace") String workspace, @PathParam("id") String id, @RequestBody(required = false) @Valid SimulationEvaluationRequest request)
     {
         SimulationEvaluationRequest options = request != null ? request : new SimulationEvaluationRequest(null, null);
         try {
-            SimulationEntity simulation = this.service.get(id);
+            SimulationEntity simulation = this.service.get(workspace, id);
             SimulationPeriod window = options.referenceWindow() != null ? options.referenceWindow() : simulation.referenceWindow;
-            return Response.success(this.simulationEvaluator.evaluate(id, this.assetService.list(id), window, options.scopes()));
+            return Response.success(this.simulationEvaluator.evaluate(id, this.assetService.list(workspace, id), window, options.scopes()));
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -258,10 +263,10 @@ public class SimulationSandboxController
         @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = SimulationAssetInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown simulation")
-    public Response<List<SimulationAssetInfo>> listAssets(@PathParam("id") String id)
+    public Response<List<SimulationAssetInfo>> listAssets(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            return Response.success(this.assetService.describe(this.assetService.list(id)));
+            return Response.success(this.assetService.describe(this.assetService.list(workspace, id)));
         }
         catch (UnknownSimulationException e) {
             throw new NotFoundException(e.getMessage());
@@ -276,10 +281,10 @@ public class SimulationSandboxController
         @SchemaProperty(name = "payload", implementation = SimulationAssetInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
-    public Response<SimulationAssetInfo> getAsset(@PathParam("id") String id, @PathParam("assetId") String assetId)
+    public Response<SimulationAssetInfo> getAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
     {
         try {
-            return Response.success(this.toInfo(this.assetService.get(id, assetId)));
+            return Response.success(this.toInfo(this.assetService.get(workspace, id, assetId)));
         }
         catch (UnknownSimulationException | UnknownSimulationAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -300,13 +305,13 @@ public class SimulationSandboxController
     @APIResponse(responseCode = "403", description = "Copying an asset also requires " + Permission.Names.API_ASSET_READ)
     @APIResponse(responseCode = "404", description = "Unknown simulation, or source asset")
     @APIResponse(responseCode = "409", description = "An asset with this id already exists in the simulation")
-    public Response<SimulationAssetInfo> createAsset(@PathParam("id") String id, @NotNull @Valid SimulationAssetCreateRequest request)
+    public Response<SimulationAssetInfo> createAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid SimulationAssetCreateRequest request)
     {
         if (request.sourceAssetId() != null)
             this.requireAssetRead();
         try {
             return Response.success(this.toInfo(this.assetService.create(
-                id, request.id(), request.name(), request.description(), request.notes(),
+                workspace, id, request.id(), request.name(), request.description(), request.notes(),
                 request.sourceAssetId(), request.type(), request.properties()
             )));
         }
@@ -333,13 +338,14 @@ public class SimulationSandboxController
     @APIResponse(responseCode = "400", description = "Invalid payload or properties")
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
     public Response<SimulationAssetInfo> updateAsset(
+        @QueryParam("workspace") String workspace,
         @PathParam("id") String id,
         @PathParam("assetId") String assetId,
         @NotNull @Valid SimulationAssetUpdateRequest request
     ) {
         try {
             return Response.success(this.toInfo(this.assetService.update(
-                id, assetId, request.name(), request.description(), request.notes(), request.properties()
+                workspace, id, assetId, request.name(), request.description(), request.notes(), request.properties()
             )));
         }
         catch (UnknownSimulationException | UnknownSimulationAssetException e) {
@@ -355,10 +361,10 @@ public class SimulationSandboxController
     @PermissionsAllowed(Permission.Names.API_SIMULATION_WRITE)
     @APIResponse(responseCode = "204", description = "Deleted")
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
-    public void deleteAsset(@PathParam("id") String id, @PathParam("assetId") String assetId)
+    public void deleteAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
     {
         try {
-            this.assetService.delete(id, assetId);
+            this.assetService.delete(workspace, id, assetId);
         }
         catch (UnknownSimulationException | UnknownSimulationAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -376,11 +382,11 @@ public class SimulationSandboxController
     @APIResponse(responseCode = "403", description = "Syncing also requires " + Permission.Names.API_ASSET_READ)
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
     @APIResponse(responseCode = "409", description = "The asset has no source, or it was deleted")
-    public Response<SimulationAssetInfo> syncAsset(@PathParam("id") String id, @PathParam("assetId") String assetId)
+    public Response<SimulationAssetInfo> syncAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
     {
         this.requireAssetRead();
         try {
-            return Response.success(this.toInfo(this.assetService.sync(id, assetId)));
+            return Response.success(this.toInfo(this.assetService.sync(workspace, id, assetId)));
         }
         catch (UnknownSimulationException | UnknownSimulationAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -402,7 +408,7 @@ public class SimulationSandboxController
         return SimulationInfo.from(
             entity,
             this.service.sourceEnvironmentName(entity).orElse(null),
-            this.assetService.describe(this.assetService.list(entity.id))
+            this.assetService.describe(this.assetService.list(entity.workspaceId, entity.id))
         );
     }
 

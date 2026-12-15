@@ -51,7 +51,7 @@ class AssetServiceTest
     void setUp()
     {
         this.clean();
-        this.environments.create(ENVIRONMENT, "Asset service", null, false);
+        this.environments.create(null, ENVIRONMENT, "Asset service", null, false);
     }
 
     @AfterEach
@@ -111,7 +111,7 @@ class AssetServiceTest
     {
         ObjectNode properties = this.properties();
 
-        assertThrows(InvalidAssetException.class, () -> this.service.create("user-llm", ENVIRONMENT, "User LLM", "tech.illuin.unknown", null, false, properties));
+        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", "tech.illuin.unknown", null, false, properties));
     }
 
     @Test
@@ -120,14 +120,14 @@ class AssetServiceTest
         ObjectNode properties = this.mapper.createObjectNode();
         properties.putObject("profile").put("models", "not-a-list");
 
-        assertThrows(InvalidAssetException.class, () -> this.service.create("user-llm", ENVIRONMENT, "User LLM", TYPE, null, false, properties));
+        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", TYPE, null, false, properties));
     }
 
     @Test
     void create_takesOverASoftDeletedAsset()
     {
         String uuid = this.create("user-llm", ENVIRONMENT).uuid;
-        this.service.delete("user-llm");
+        this.service.delete(null, "user-llm");
 
         AssetEntity created = this.create("user-llm", ENVIRONMENT);
 
@@ -141,7 +141,7 @@ class AssetServiceTest
     {
         this.create("user-llm", ENVIRONMENT);
 
-        this.service.update("user-llm", "Renamed", null, true, this.properties());
+        this.service.update(null, "user-llm", "Renamed", null, true, this.properties());
 
         AssetEntity found = QuarkusTransaction.requiringNew().call(() -> this.assetRepository.findById("user-llm"));
         assertEquals("Renamed", found.name);
@@ -156,7 +156,7 @@ class AssetServiceTest
     {
         this.create("user-llm", ENVIRONMENT);
 
-        this.service.update("user-llm", "User LLM", "Other", true, this.properties());
+        this.service.update(null, "user-llm", "User LLM", "Other", true, this.properties());
 
         assertEquals(List.of(AssetConfigAction.CREATE), this.actions("user-llm"));
     }
@@ -164,22 +164,22 @@ class AssetServiceTest
     @Test
     void updateAndDelete_failOnAProvisionedAsset()
     {
-        assertThrows(AssetConflictException.class, () -> this.service.update("test-llm", "Test LLM", null, false, this.properties()));
-        assertThrows(AssetConflictException.class, () -> this.service.delete("test-llm"));
+        assertThrows(AssetConflictException.class, () -> this.service.update(null, "test-llm", "Test LLM", null, false, this.properties()));
+        assertThrows(AssetConflictException.class, () -> this.service.delete(null, "test-llm"));
     }
 
     @Test
     void delete_hidesTheAsset_andUnblocksItsEnvironment()
     {
         this.create("user-llm", ENVIRONMENT);
-        assertThrows(EnvironmentConflictException.class, () -> this.environments.delete(ENVIRONMENT));
+        assertThrows(EnvironmentConflictException.class, () -> this.environments.delete(null, ENVIRONMENT));
 
-        this.service.delete("user-llm");
+        this.service.delete(null, "user-llm");
 
-        assertThrows(UnknownAssetException.class, () -> this.service.get("user-llm"));
-        assertTrue(this.service.list(Optional.of(ENVIRONMENT)).isEmpty());
-        this.environments.delete(ENVIRONMENT);
-        assertThrows(UnknownEnvironmentException.class, () -> this.environments.get(ENVIRONMENT));
+        assertThrows(UnknownAssetException.class, () -> this.service.get(null, "user-llm"));
+        assertTrue(this.service.list(null, Optional.of(ENVIRONMENT)).isEmpty());
+        this.environments.delete(null, ENVIRONMENT);
+        assertThrows(UnknownEnvironmentException.class, () -> this.environments.get(null, ENVIRONMENT));
     }
 
     @Test
@@ -188,14 +188,14 @@ class AssetServiceTest
         this.create("user-llm", ENVIRONMENT);
         this.create("other-llm", "test");
 
-        assertEquals(List.of("user-llm"), this.service.list(Optional.of(ENVIRONMENT)).stream().map(a -> a.id).toList());
-        assertTrue(this.service.list(Optional.empty()).stream().map(a -> a.id).toList().containsAll(List.of("user-llm", "other-llm", "test-llm")));
-        assertThrows(UnknownEnvironmentException.class, () -> this.service.list(Optional.of("nowhere")));
+        assertEquals(List.of("user-llm"), this.service.list(null, Optional.of(ENVIRONMENT)).stream().map(a -> a.id).toList());
+        assertTrue(this.service.list(null, Optional.empty()).stream().map(a -> a.id).toList().containsAll(List.of("user-llm", "other-llm", "test-llm")));
+        assertThrows(UnknownEnvironmentException.class, () -> this.service.list(null, Optional.of("nowhere")));
     }
 
     private AssetEntity create(String id, String environmentId)
     {
-        return this.service.create(id, environmentId, "User LLM", TYPE, "Described", false, this.properties());
+        return this.service.create(null, id, environmentId, "User LLM", TYPE, "Described", false, this.properties());
     }
 
     /** The type-specific properties of the provisioned llm-static asset, as an API caller would send them. */

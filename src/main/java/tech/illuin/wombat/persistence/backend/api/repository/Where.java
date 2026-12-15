@@ -46,6 +46,16 @@ public final class Where
     }
 
     /**
+     * Keeps the rows of a workspace: {@code e.workspaceId} equals {@code workspaceId}, or is null for the default workspace.
+     */
+    public Where inWorkspace(String workspaceId)
+    {
+        if (workspaceId == null)
+            return this.and("e.workspaceId IS NULL");
+        return this.and("e.workspaceId = :workspaceId", "workspaceId", workspaceId);
+    }
+
+    /**
      * Keeps the rows matching one of the alternatives, taking in their joins and parameters; left out when there are none.
      */
     public Where anyOf(Collection<Where> alternatives)

@@ -92,16 +92,16 @@ public class SimulationAssetService
     }
 
     @Transactional
-    public List<SimulationAssetEntity> list(String simulationId)
+    public List<SimulationAssetEntity> list(String workspaceId, String simulationId)
     {
-        this.simulation(simulationId);
+        this.simulation(workspaceId, simulationId);
         return this.repository.findBySimulation(simulationId);
     }
 
     @Transactional
-    public SimulationAssetEntity get(String simulationId, String id)
+    public SimulationAssetEntity get(String workspaceId, String simulationId, String id)
     {
-        this.simulation(simulationId);
+        this.simulation(workspaceId, simulationId);
         return this.repository.findOne(simulationId, id).orElseThrow(() -> new UnknownSimulationAssetException(simulationId, id));
     }
 
@@ -113,6 +113,7 @@ public class SimulationAssetService
      */
     @Transactional
     public SimulationAssetEntity create(
+        String workspaceId,
         String simulationId,
         String id,
         String name,
@@ -122,7 +123,7 @@ public class SimulationAssetService
         String type,
         ObjectNode properties
     ) {
-        SimulationEntity simulation = this.simulation(simulationId);
+        SimulationEntity simulation = this.simulation(workspaceId, simulationId);
         if (sourceAssetId == null)
         {
             if (id == null || name == null || type == null || properties == null)
@@ -154,9 +155,9 @@ public class SimulationAssetService
     }
 
     @Transactional
-    public SimulationAssetEntity update(String simulationId, String id, String name, String description, String notes, ObjectNode properties)
+    public SimulationAssetEntity update(String workspaceId, String simulationId, String id, String name, String description, String notes, ObjectNode properties)
     {
-        SimulationAssetEntity entity = this.get(simulationId, id);
+        SimulationAssetEntity entity = this.get(workspaceId, simulationId, id);
         entity.name = name;
         entity.description = description;
         entity.notes = notes;
@@ -165,18 +166,18 @@ public class SimulationAssetService
     }
 
     @Transactional
-    public void delete(String simulationId, String id)
+    public void delete(String workspaceId, String simulationId, String id)
     {
-        this.repository.delete(this.get(simulationId, id));
+        this.repository.delete(this.get(workspaceId, simulationId, id));
     }
 
     /**
      * Replaces the definition with the source's current one, overwriting any change made to the copy.
      */
     @Transactional
-    public SimulationAssetEntity sync(String simulationId, String id)
+    public SimulationAssetEntity sync(String workspaceId, String simulationId, String id)
     {
-        SimulationAssetEntity entity = this.get(simulationId, id);
+        SimulationAssetEntity entity = this.get(workspaceId, simulationId, id);
         if (entity.sourceAssetId == null)
             throw new SimulationAssetConflictException("Asset " + id + " was not copied from another one");
 
@@ -263,9 +264,12 @@ public class SimulationAssetService
         return candidate;
     }
 
-    private SimulationEntity simulation(String simulationId)
+    /* A simulation of another workspace is unknown */
+    private SimulationEntity simulation(String workspaceId, String simulationId)
     {
-        return this.simulationRepository.findByIdOptional(simulationId).orElseThrow(() -> new UnknownSimulationException(simulationId));
+        return this.simulationRepository.findByIdOptional(simulationId)
+            .filter(simulation -> Objects.equals(simulation.workspaceId, workspaceId))
+            .orElseThrow(() -> new UnknownSimulationException(simulationId));
     }
 
     private SimulationAssetEntity newEntity(SimulationEntity simulation, String id, String name, String description, String notes)

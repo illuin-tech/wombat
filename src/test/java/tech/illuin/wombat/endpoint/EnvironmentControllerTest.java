@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,12 +29,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class EnvironmentControllerTest
 {
     private static final String CREATED = "env-controller";
+    private static final String WORKSPACE = "env-controller-ws";
     /* Named in the reverse order of their ids, to tell the name order from the id order */
     private static final List<String> LISTED = List.of("env-listing-c", "env-listing-b", "env-listing-a");
 
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
+    @Inject WorkspaceRepository workspaces;
 
     @AfterEach
     void clean()
@@ -41,6 +44,7 @@ class EnvironmentControllerTest
         List<String> created = new ArrayList<>(LISTED);
         created.add(CREATED);
         ContextControllerCleanup.clean(this.environments, this.assets, this.history, created, List.of("env-controller-asset"));
+        ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
 
     @Test
@@ -258,6 +262,38 @@ class EnvironmentControllerTest
     }
 
     /* env-listing-c, -b and -a, named Listing A, B and C; env-listing-a is disabled */
+    @Test
+    void workspace_scopesEveryEndpoint()
+    {
+        given().contentType(ContentType.JSON).body(Map.of("id", WORKSPACE, "name", "Env controller")).when().post("/api/workspaces").then().statusCode(201);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", CREATED, "name", "In a workspace"))
+            .when().post("/api/environments")
+            .then()
+            .statusCode(201)
+            .body("payload.workspaceId", is(WORKSPACE));
+
+        given().when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", hasItem("test"))
+            .body("payload.id", not(hasItem(CREATED)));
+        given().queryParam("workspace", WORKSPACE).when().get("/api/environments")
+            .then()
+            .statusCode(200)
+            .body("payload.id", contains(CREATED))
+            .body("status.metadata.total", is(1));
+
+        given().when().get("/api/environments/" + CREATED).then().statusCode(404);
+        given().contentType(ContentType.JSON).body(Map.of("name", "Renamed")).when().put("/api/environments/" + CREATED).then().statusCode(404);
+        given().when().delete("/api/environments/" + CREATED).then().statusCode(404);
+        given().queryParam("workspace", WORKSPACE).when().get("/api/environments/test").then().statusCode(404);
+        given().queryParam("workspace", WORKSPACE).when().get("/api/environments/" + CREATED)
+            .then()
+            .statusCode(200)
+            .body("payload.workspaceId", is(WORKSPACE));
+        given().when().get("/api/environments/test").then().statusCode(200).body("payload.workspaceId", nullValue());
+    }
+
     private void createListed()
     {
         for (int i = 0; i < LISTED.size(); i++)

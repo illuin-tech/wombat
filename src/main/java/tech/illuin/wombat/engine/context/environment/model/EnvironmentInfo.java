@@ -10,6 +10,7 @@ import java.util.List;
 public record EnvironmentInfo(
     String id,
     String uuid,
+    String workspaceId,
     String name,
     String description,
     boolean provisioned,
@@ -21,7 +22,7 @@ public record EnvironmentInfo(
     public static EnvironmentInfo from(EnvironmentEntity entity, List<AssetEntity> assets)
     {
         return new EnvironmentInfo(
-            entity.id, entity.uuid, entity.name, entity.description, entity.provisioned,
+            entity.id, entity.uuid, entity.workspaceId, entity.name, entity.description, entity.provisioned,
             entity.createdAt, entity.updatedAt, entity.disabledAt,
             assets.stream().map(AssetInfo::from).toList()
         );

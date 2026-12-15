@@ -33,7 +33,7 @@ class PostgresSchemaTest
     private static final Set<String> EXPECTED_TABLES = Set.of(
         "server_metrics", "model_metrics", "environments", "assets", "asset_config_history",
         "users", "api_keys", "role_grants", "secrets", "modules", "core_deployments", "core_instances",
-        "simulations", "simulation_assets",
+        "simulations", "simulation_assets", "workspaces",
         "terms", "term_links", "term_vocabularies", "term_reconciliations", "term_reconciliation_lock",
         "term_reconciliation_rules", "term_reconciliation_targets", "term_reconciliation_flags"
     );

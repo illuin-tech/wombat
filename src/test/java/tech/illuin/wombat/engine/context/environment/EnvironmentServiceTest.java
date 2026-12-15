@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -23,12 +24,12 @@ class EnvironmentServiceTest
 {
     private final EnvironmentRepository environments = mock(EnvironmentRepository.class);
     private final AssetRepository assets = mock(AssetRepository.class);
-    private final EnvironmentService service = new EnvironmentService(this.environments, this.assets);
+    private final EnvironmentService service = new EnvironmentService(this.environments, this.assets, mock(WorkspaceService.class));
 
     @Test
     void create_persistsANewEnvironmentCreatedThroughTheApi()
     {
-        EnvironmentEntity created = this.service.create("prod", "Production", "Main", true);
+        EnvironmentEntity created = this.service.create(null, "prod", "Production", "Main", true);
 
         verify(this.environments).persist(created);
         assertEquals("prod", created.id);
@@ -44,8 +45,8 @@ class EnvironmentServiceTest
         when(this.environments.findByIdOptional("prod")).thenReturn(Optional.of(environment("prod", false)));
         when(this.environments.findByIdOptional("test")).thenReturn(Optional.of(environment("test", true)));
 
-        assertThrows(EnvironmentConflictException.class, () -> this.service.create("prod", "Production", null, false));
-        assertThrows(EnvironmentConflictException.class, () -> this.service.create("test", "Test", null, false));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "prod", "Production", null, false));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "test", "Test", null, false));
     }
 
     @Test
@@ -56,7 +57,7 @@ class EnvironmentServiceTest
         deleted.deletedAt = Instant.now();
         when(this.environments.findByIdOptional("prod")).thenReturn(Optional.of(deleted));
 
-        EnvironmentEntity created = this.service.create("prod", "Production", null, false);
+        EnvironmentEntity created = this.service.create(null, "prod", "Production", null, false);
 
         assertSame(deleted, created);
         assertEquals("kept", created.uuid);
@@ -68,8 +69,8 @@ class EnvironmentServiceTest
     @Test
     void get_ignoresUnknownAndSoftDeletedEnvironments()
     {
-        assertThrows(UnknownEnvironmentException.class, () -> this.service.get("prod"));
-        assertThrows(UnknownEnvironmentException.class, () -> this.service.getByUuid("uuid"));
+        assertThrows(UnknownEnvironmentException.class, () -> this.service.get(null, "prod"));
+        assertThrows(UnknownEnvironmentException.class, () -> this.service.getByUuid(null, "uuid"));
     }
 
     @Test
@@ -78,7 +79,7 @@ class EnvironmentServiceTest
         EnvironmentEntity entity = environment("prod", false);
         when(this.environments.findVisibleById("prod")).thenReturn(Optional.of(entity));
 
-        this.service.update("prod", "Renamed", "Described", true);
+        this.service.update(null, "prod", "Renamed", "Described", true);
 
         assertEquals("Renamed", entity.name);
         assertEquals("Described", entity.description);
@@ -93,10 +94,10 @@ class EnvironmentServiceTest
         entity.disabledAt = disabledAt;
         when(this.environments.findVisibleById("prod")).thenReturn(Optional.of(entity));
 
-        this.service.update("prod", "Production", null, true);
+        this.service.update(null, "prod", "Production", null, true);
         assertEquals(disabledAt, entity.disabledAt);
 
-        this.service.update("prod", "Production", null, false);
+        this.service.update(null, "prod", "Production", null, false);
         assertNull(entity.disabledAt);
     }
 
@@ -105,8 +106,8 @@ class EnvironmentServiceTest
     {
         when(this.environments.findVisibleById("test")).thenReturn(Optional.of(environment("test", true)));
 
-        assertThrows(EnvironmentConflictException.class, () -> this.service.update("test", "Test", null, false));
-        assertThrows(EnvironmentConflictException.class, () -> this.service.delete("test"));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.update(null, "test", "Test", null, false));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.delete(null, "test"));
     }
 
     @Test
@@ -115,7 +116,7 @@ class EnvironmentServiceTest
         EnvironmentEntity entity = environment("prod", false);
         when(this.environments.findVisibleById("prod")).thenReturn(Optional.of(entity));
 
-        this.service.delete("prod");
+        this.service.delete(null, "prod");
 
         assertNotNull(entity.deletedAt);
     }
@@ -127,7 +128,7 @@ class EnvironmentServiceTest
         when(this.environments.findVisibleById("prod")).thenReturn(Optional.of(entity));
         when(this.assets.countVisibleByEnvironment("prod")).thenReturn(1L);
 
-        assertThrows(EnvironmentConflictException.class, () -> this.service.delete("prod"));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.delete(null, "prod"));
         assertNull(entity.deletedAt);
     }
 

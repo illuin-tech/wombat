@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 
 import java.util.HashMap;
 import java.util.List;
@@ -35,14 +36,17 @@ class SimulationSandboxControllerTest
 {
     private static final String CREATED = "sim-controller";
     private static final String DUPLICATED = "sim-controller-copy";
+    private static final String WORKSPACE = "sim-controller-ws";
 
     @Inject SimulationRepository simulations;
     @Inject SimulationAssetRepository simulationAssets;
+    @Inject WorkspaceRepository workspaces;
 
     @AfterEach
     void clean()
     {
         clean(this.simulations, this.simulationAssets, List.of(CREATED, DUPLICATED));
+        ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
 
     @Test
@@ -227,6 +231,35 @@ class SimulationSandboxControllerTest
             .body("components.schemas.Scaled.properties.cost.'$ref'", is("#/components/schemas/Money"))
             .body("components.schemas.Money.type", is("object"))
             .body("components.schemas.Money.additionalProperties.type", is("number"));
+    }
+
+    @Test
+    void workspace_scopesEveryEndpoint_whileCopiesComeFromAnyWorkspace()
+    {
+        given().contentType(ContentType.JSON).body(Map.of("id", WORKSPACE, "name", "Sim controller")).when().post("/api/workspaces").then().statusCode(201);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON)
+            .body(Map.of("id", CREATED, "name", "In a workspace", "sourceEnvironmentId", "test", "assetIds", List.of("test-llm")))
+            .when().post("/api/simulation/sandbox")
+            .then()
+            .statusCode(201)
+            .body("payload.workspaceId", is(WORKSPACE))
+            .body("payload.assets.id", contains("test-llm"));
+
+        given().when().get("/api/simulation/sandbox").then().statusCode(200).body("payload.id", not(hasItem(CREATED)));
+        given().queryParam("workspace", WORKSPACE).when().get("/api/simulation/sandbox")
+            .then()
+            .statusCode(200)
+            .body("payload.id", contains(CREATED))
+            .body("payload[0].workspaceId", is(WORKSPACE));
+        given().when().get("/api/simulation/sandbox/" + CREATED).then().statusCode(404);
+        given().when().get("/api/simulation/sandbox/" + CREATED + "/assets").then().statusCode(404);
+        given().when().delete("/api/simulation/sandbox/" + CREATED).then().statusCode(404);
+
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", DUPLICATED, "name", "Copy"))
+            .when().post("/api/simulation/sandbox/" + CREATED + "/duplicate")
+            .then()
+            .statusCode(201)
+            .body("payload.workspaceId", is(WORKSPACE));
     }
 
     private io.restassured.response.Response create(String id, Map<String, Object> extra)

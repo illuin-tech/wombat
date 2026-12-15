@@ -20,6 +20,8 @@ export type Permission =
   | 'api.module.read'
   | 'api.module.manage'
   | 'api.term.read'
+  | 'api.workspace.read'
+  | 'api.workspace.manage'
   | 'api.apikey.manage'
   | 'api.apikey.admin'
   | 'api.user.manage'

@@ -8,9 +8,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * @param workspaceId                  {@code null} in the default workspace
- * @param sourceEnvironmentName        {@code null} without a source environment, or once it was deleted
- * @param sourceEnvironmentWorkspaceId the source environment's workspace, {@code null} in the default one
+ * @param workspaceId           {@code null} in the default workspace
+ * @param sourceEnvironmentName {@code null} without a source environment, or once it was deleted
  */
 public record SimulationInfo(
     String id,
@@ -21,7 +20,6 @@ public record SimulationInfo(
     SimulationPeriod referenceWindow,
     String sourceEnvironmentId,
     String sourceEnvironmentName,
-    String sourceEnvironmentWorkspaceId,
     Instant createdAt,
     Instant updatedAt,
     List<SimulationAssetInfo> assets
@@ -33,7 +31,7 @@ public record SimulationInfo(
     {
         return new SimulationInfo(
             entity.id, entity.workspaceId, entity.name, entity.description, entity.notes, entity.referenceWindow, entity.sourceEnvironmentId,
-            sourceEnvironment == null ? null : sourceEnvironment.name, sourceEnvironment == null ? null : sourceEnvironment.workspaceId,
+            sourceEnvironment == null ? null : sourceEnvironment.name,
             entity.createdAt, entity.updatedAt, assets
         );
     }

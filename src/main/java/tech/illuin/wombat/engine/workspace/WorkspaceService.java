@@ -4,10 +4,13 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.simulation.UnknownSimulationException;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
+import tech.illuin.wombat.engine.simulation.persistence.SimulationLink;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
 import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
@@ -19,9 +22,13 @@ import tech.illuin.wombat.security.WorkspaceRole;
 import tech.illuin.wombat.security.user.WorkspaceGrantEntity;
 import tech.illuin.wombat.security.user.WorkspaceGrantRepository;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -154,17 +161,143 @@ public class WorkspaceService
     public Moved move(String id, String to)
     {
         this.find(id);
+        List<String> environments = this.environmentRepository.findVisible(id, new EnvironmentFilter(null, Set.of()), Slice.ALL).rows().stream()
+            .map(environment -> environment.id)
+            .toList();
+        List<String> simulations = this.simulationRepository.findPage(id, null, Slice.ALL).rows().stream()
+            .map(simulation -> simulation.id)
+            .toList();
+        return this.move(id, environments, simulations, to);
+    }
+
+    /**
+     * Moves environments, with their assets, and simulations from a workspace to another, all or none. A simulation stays
+     * in the workspace of the environments it copies from: a move that would split them is refused, offering to move
+     * them together when that alone goes through.
+     *
+     * @param from {@code null} for the default workspace
+     * @param to   {@code null} for the default workspace
+     * @throws UnknownWorkspaceException   when either workspace does not exist
+     * @throws UnknownEnvironmentException naming the environments missing from {@code from}
+     * @throws UnknownSimulationException  naming the simulations missing from {@code from}
+     * @throws WorkspaceConflictException naming the provisioned environments, or the links the move would split
+     */
+    @Transactional
+    public Moved move(String from, Collection<String> environmentIds, Collection<String> simulationIds, String to)
+    {
+        this.require(from);
         this.require(to);
-        List<EnvironmentEntity> environments = this.environmentRepository.findVisible(id, new EnvironmentFilter(null, Set.of()), Slice.ALL).rows();
-        List<String> provisioned = environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
+        List<EnvironmentEntity> environments = this.environments(from, environmentIds);
+        List<SimulationEntity> simulations = this.simulations(from, simulationIds);
+        List<String> provisioned = provisioned(environments);
         if (!provisioned.isEmpty())
             throw new WorkspaceConflictException("Environments " + provisioned + " are provisioned: their declaration sets their workspace");
 
-        List<SimulationEntity> simulations = this.simulationRepository.findPage(id, null, Slice.ALL).rows();
+        Moved moving = new Moved(environments.stream().map(environment -> environment.id).toList(), simulations.stream().map(simulation -> simulation.id).toList());
+        List<SimulationLink> split = this.split(moving, to);
+        if (!split.isEmpty())
+            throw this.refusal(from, moving, split, to);
+
         environments.forEach(environment -> environment.workspaceId = to);
         simulations.forEach(simulation -> simulation.workspaceId = to);
-        logger.info("Moved {} environments and {} simulations from {} to {}", environments.size(), simulations.size(), describe(id), describe(to));
-        return new Moved(environments.stream().map(environment -> environment.id).toList(), simulations.stream().map(simulation -> simulation.id).toList());
+        logger.info("Moved environments {} and simulations {} from {} to {}", moving.environments(), moving.simulations(), describe(from), describe(to));
+        return moving;
+    }
+
+    /**
+     * @throws WorkspaceConflictException when the environment a simulation copies from is in another workspace
+     */
+    public static void requireSameWorkspace(String simulationWorkspaceId, EnvironmentEntity source)
+    {
+        if (!Objects.equals(simulationWorkspaceId, source.workspaceId))
+            throw new WorkspaceConflictException(
+                "Environment " + source.id + " is in another workspace: a simulation copies only from the environments of its own workspace"
+            );
+    }
+
+    /**
+     * Unlinks the simulations of other workspaces from an environment its declaration moved: they keep their copies,
+     * which no longer follow it.
+     */
+    @Transactional
+    public void unlink(String environmentId)
+    {
+        List<String> simulations = this.simulationRepository.links(Set.of(), Set.of(environmentId)).stream()
+            .filter(link -> !Objects.equals(link.simulationWorkspaceId(), link.environmentWorkspaceId()))
+            .map(SimulationLink::simulationId)
+            .distinct()
+            .toList();
+        if (simulations.isEmpty())
+            return;
+        this.simulationRepository.unlink(simulations, environmentId);
+        logger.warn("Environment {} was moved by its declaration: simulations {}, left in another workspace, no longer copy from it", environmentId, simulations);
+    }
+
+    private List<SimulationLink> split(Moved moving, String to)
+    {
+        return this.simulationRepository.links(moving.simulations(), moving.environments()).stream()
+            .filter(link -> link.crossesAfter(moving.simulations(), moving.environments(), to))
+            .sorted(Comparator.comparing(SimulationLink::simulationId).thenComparing(SimulationLink::environmentId))
+            .toList();
+    }
+
+    /* Offers what was asked plus what it links to directly, when moving that alone keeps every link whole */
+    private WorkspaceConflictException refusal(String from, Moved moving, List<SimulationLink> split, String to)
+    {
+        Set<String> environmentIds = new LinkedHashSet<>(moving.environments());
+        Set<String> simulationIds = new LinkedHashSet<>(moving.simulations());
+        split.forEach(link -> {
+            environmentIds.add(link.environmentId());
+            simulationIds.add(link.simulationId());
+        });
+        Moved joint = new Moved(List.copyOf(environmentIds), List.copyOf(simulationIds));
+
+        String message = "This move would split " + join(split) + " across workspaces: a simulation stays in the workspace of the environments it copies from.";
+        /* Only what sits here can come along, and a provisioned environment cannot */
+        boolean outside = split.stream().anyMatch(link -> !Objects.equals(link.simulationWorkspaceId(), from) || !Objects.equals(link.environmentWorkspaceId(), from));
+        boolean provisioned = !outside && !provisioned(this.environments(from, joint.environments())).isEmpty();
+        List<SimulationLink> still = outside || provisioned ? List.of() : this.split(joint, to);
+        if (!outside && !provisioned && still.isEmpty())
+            return new WorkspaceConflictException(message + " Move them together instead.", joint);
+        if (!still.isEmpty())
+            message += " Moving them together would still split " + join(still) + ".";
+        return new WorkspaceConflictException(message + " Remove those copies from the simulations first, or move the whole workspace.", null);
+    }
+
+    private List<EnvironmentEntity> environments(String workspaceId, Collection<String> ids)
+    {
+        List<EnvironmentEntity> environments = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(ids))
+            this.environmentRepository.findVisibleById(id)
+                .filter(environment -> Objects.equals(environment.workspaceId, workspaceId))
+                .ifPresentOrElse(environments::add, () -> missing.add(id));
+        if (!missing.isEmpty())
+            throw new UnknownEnvironmentException(String.join(", ", missing));
+        return environments;
+    }
+
+    private List<SimulationEntity> simulations(String workspaceId, Collection<String> ids)
+    {
+        List<SimulationEntity> simulations = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(ids))
+            this.simulationRepository.findByIdOptional(id)
+                .filter(simulation -> Objects.equals(simulation.workspaceId, workspaceId))
+                .ifPresentOrElse(simulations::add, () -> missing.add(id));
+        if (!missing.isEmpty())
+            throw new UnknownSimulationException(String.join(", ", missing));
+        return simulations;
+    }
+
+    private static List<String> provisioned(List<EnvironmentEntity> environments)
+    {
+        return environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
+    }
+
+    private static String join(List<SimulationLink> links)
+    {
+        return links.stream().map(SimulationLink::toString).collect(Collectors.joining(", "));
     }
 
     /**

@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Manages the assets created through the API. Provisioned ones (declared by the monitored-environments file or a
@@ -84,15 +85,27 @@ public class AssetService
     }
 
     /**
-     * Takes over a soft-deleted asset with the same id, which then keeps its uuid. Any environment can hold it,
-     * provisioned or not. The {@code properties} are the type-specific ones (e.g. its {@code profile}), in JSON.
+     * Takes over a soft-deleted asset with the same id, which then keeps its uuid and its history. Any environment can
+     * hold it, provisioned or not. The {@code properties} are the type-specific ones (e.g. its {@code profile}), in JSON.
+     *
+     * @param writableWorkspaces whether the caller writes the assets of a workspace, {@code null} for the default one: an
+     *                           asset deleted in a workspace they do not write stays theirs
      */
     @Transactional
-    public AssetEntity create(String workspaceId, String id, String environmentId, String name, String type, String description, boolean disabled, ObjectNode properties)
-    {
+    public AssetEntity create(
+        String workspaceId,
+        String id,
+        String environmentId,
+        String name,
+        String type,
+        String description,
+        boolean disabled,
+        ObjectNode properties,
+        Predicate<String> writableWorkspaces
+    ) {
         this.environment(workspaceId, environmentId);
         Optional<AssetEntity> existing = this.repository.findByIdOptional(id);
-        if (existing.isPresent() && existing.get().deletedAt == null)
+        if (existing.isPresent() && (existing.get().deletedAt == null || !writableWorkspaces.test(this.workspaceOf(existing.get()))))
             throw new AssetConflictException("Asset " + id + " already exists");
 
         Asset asset = this.reader.readValid(AssetIdentity.of(id, environmentId, type), properties);
@@ -157,6 +170,12 @@ public class AssetService
         if (entity.provisioned)
             throw new AssetConflictException("Asset " + id + " is provisioned, and cannot be edited");
         return entity;
+    }
+
+    /* That of its environment, deleted or not */
+    private String workspaceOf(AssetEntity asset)
+    {
+        return this.environmentRepository.findByIdOptional(asset.environmentId).map(environment -> environment.workspaceId).orElse(null);
     }
 
     private EnvironmentEntity environment(String workspaceId, String id)

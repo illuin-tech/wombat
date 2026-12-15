@@ -234,16 +234,23 @@ class SimulationSandboxControllerTest
     }
 
     @Test
-    void workspace_scopesEveryEndpoint_whileCopiesComeFromAnyWorkspace()
+    void workspace_scopesEveryEndpoint_andCopiesComeFromItOnly()
     {
         given().contentType(ContentType.JSON).body(Map.of("id", WORKSPACE, "name", "Sim controller")).when().post("/api/workspaces").then().statusCode(201);
         given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON)
             .body(Map.of("id", CREATED, "name", "In a workspace", "sourceEnvironmentId", "test", "assetIds", List.of("test-llm")))
             .when().post("/api/simulation/sandbox")
             .then()
+            .statusCode(409);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", CREATED, "name", "In a workspace"))
+            .when().post("/api/simulation/sandbox")
+            .then()
             .statusCode(201)
-            .body("payload.workspaceId", is(WORKSPACE))
-            .body("payload.assets.id", contains("test-llm"));
+            .body("payload.workspaceId", is(WORKSPACE));
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("sourceAssetId", "test-llm"))
+            .when().post("/api/simulation/sandbox/" + CREATED + "/assets")
+            .then()
+            .statusCode(409);
 
         given().when().get("/api/simulation/sandbox").then().statusCode(200).body("payload.id", not(hasItem(CREATED)));
         given().queryParam("workspace", WORKSPACE).when().get("/api/simulation/sandbox")

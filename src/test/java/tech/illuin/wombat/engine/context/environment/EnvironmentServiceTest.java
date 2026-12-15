@@ -29,7 +29,7 @@ class EnvironmentServiceTest
     @Test
     void create_persistsANewEnvironmentCreatedThroughTheApi()
     {
-        EnvironmentEntity created = this.service.create(null, "prod", "Production", "Main", true);
+        EnvironmentEntity created = this.service.create(null, "prod", "Production", "Main", true, workspace -> true);
 
         verify(this.environments).persist(created);
         assertEquals("prod", created.id);
@@ -45,8 +45,8 @@ class EnvironmentServiceTest
         when(this.environments.findByIdOptional("prod")).thenReturn(Optional.of(environment("prod", false)));
         when(this.environments.findByIdOptional("test")).thenReturn(Optional.of(environment("test", true)));
 
-        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "prod", "Production", null, false));
-        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "test", "Test", null, false));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "prod", "Production", null, false, workspace -> true));
+        assertThrows(EnvironmentConflictException.class, () -> this.service.create(null, "test", "Test", null, false, workspace -> true));
     }
 
     @Test
@@ -57,7 +57,7 @@ class EnvironmentServiceTest
         deleted.deletedAt = Instant.now();
         when(this.environments.findByIdOptional("prod")).thenReturn(Optional.of(deleted));
 
-        EnvironmentEntity created = this.service.create(null, "prod", "Production", null, false);
+        EnvironmentEntity created = this.service.create(null, "prod", "Production", null, false, workspace -> true);
 
         assertSame(deleted, created);
         assertEquals("kept", created.uuid);

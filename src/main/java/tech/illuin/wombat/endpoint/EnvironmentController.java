@@ -31,7 +31,6 @@ import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentInfo;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
-import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
@@ -39,7 +38,6 @@ import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
-import java.util.Objects;
 
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
@@ -140,7 +138,8 @@ public class EnvironmentController
     public Response<EnvironmentInfo> getByUuid(@QueryParam("workspace") String workspace, @PathParam("uuid") String uuid)
     {
         try {
-            return Response.success(this.toInfo(this.service.getByUuid(workspace, uuid)));
+            EnvironmentEntity environment = this.service.getByUuid(workspace, uuid);
+            return Response.success(this.toInfo(environment));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -162,7 +161,11 @@ public class EnvironmentController
     public Response<EnvironmentInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid EnvironmentCreateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.create(workspace, request.id(), request.name(), request.description(), request.disabled())));
+            EnvironmentEntity environment = this.service.create(
+                workspace, request.id(), request.name(), request.description(), request.disabled(),
+                Caller.grants(this.identity).allowing(Permission.API_ENVIRONMENT_WRITE)
+            );
+            return Response.success(this.toInfo(environment));
         }
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());
@@ -187,7 +190,8 @@ public class EnvironmentController
     public Response<EnvironmentInfo> update(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid EnvironmentUpdateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.update(workspace, id, request.name(), request.description(), request.disabled())));
+            EnvironmentEntity updated = this.service.update(workspace, id, request.name(), request.description(), request.disabled());
+            return Response.success(this.toInfo(updated));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -216,40 +220,6 @@ public class EnvironmentController
         }
     }
 
-    /**
-     * Moves environments, with their assets, from the request's workspace to another, all or none. Ids are global, so
-     * they and the API paths do not change.
-     */
-    @POST
-    @Path("/move")
-    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
-        @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", implementation = Moved.class)
-    })))
-    @APIResponse(responseCode = "400", description = "Invalid payload, or the environments are already there")
-    @APIResponse(responseCode = "403", description = "Moving there also requires " + Permission.Names.API_ENVIRONMENT_WRITE + " in the target workspace")
-    @APIResponse(responseCode = "404", description = "Unknown target workspace, or environments missing from this one")
-    @APIResponse(responseCode = "409", description = "Provisioned environments, whose declaration sets their workspace")
-    public Response<Moved> move(@QueryParam("workspace") String workspace, @NotNull @Valid MoveRequest request)
-    {
-        if (Objects.equals(workspace, request.to()))
-            throw new BadRequestException("The environments are already in that workspace");
-        if (!Caller.grants(this.identity).allows(Permission.API_ENVIRONMENT_WRITE, request.to()))
-            throw new ForbiddenException("Moving there requires " + Permission.Names.API_ENVIRONMENT_WRITE + " in the target workspace");
-        try {
-            return Response.success(new Moved(this.service.move(workspace, request.ids(), request.to()), List.of()));
-        }
-        catch (UnknownWorkspaceException | UnknownEnvironmentException e) {
-            throw new NotFoundException(e.getMessage());
-        }
-        catch (EnvironmentConflictException e) {
-            throw new ClientErrorException(e.getMessage(), CONFLICT);
-        }
-    }
-
     @GET
     @Path("/{id}/assets/{assetId}/history")
     @Produces(MediaType.APPLICATION_JSON)
@@ -269,6 +239,9 @@ public class EnvironmentController
     {
         try {
             this.service.get(workspace, id);
+            /* Asset ids are global: only this environment's assets, deleted ones included */
+            if (this.assetRepository.findByIdOptional(assetId).filter(asset -> id.equals(asset.environmentId)).isEmpty())
+                throw new NotFoundException("Unknown asset " + assetId + " in environment " + id);
             return Response.success(
                 this.historyRepository.findByAsset(assetId).stream()
                     .map(AssetHistoryInfo::from)

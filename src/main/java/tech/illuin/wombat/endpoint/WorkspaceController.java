@@ -22,8 +22,9 @@ import org.jboss.resteasy.reactive.ResponseStatus;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.context.SlugHelper;
+import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
+import tech.illuin.wombat.engine.simulation.UnknownSimulationException;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
-import tech.illuin.wombat.engine.workspace.WorkspaceConflictException;
 import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
@@ -35,10 +36,10 @@ import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
 import tech.illuin.wombat.security.user.RoleGrantService;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 /**
  * The workspaces, which govern environments and simulations: the other endpoints take one as their {@code workspace}
@@ -121,12 +122,7 @@ public class WorkspaceController
     @APIResponse(responseCode = "409", description = "A workspace with this id already exists")
     public Response<WorkspaceInfo> create(@NotNull @Valid WorkspaceCreateRequest request)
     {
-        try {
-            return Response.success(this.service.create(request.id(), request.name(), request.description(), request.icon()));
-        }
-        catch (WorkspaceConflictException e) {
-            throw new ClientErrorException(e.getMessage(), CONFLICT);
-        }
+        return Response.success(this.service.create(request.id(), request.name(), request.description(), request.icon()));
     }
 
     @PUT
@@ -160,12 +156,47 @@ public class WorkspaceController
     {
         try {
             this.service.delete(id);
+            this.roleGrants.reload();
         }
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());
         }
-        catch (WorkspaceConflictException e) {
-            throw new ClientErrorException(e.getMessage(), CONFLICT);
+    }
+
+    /**
+     * Moves environments, with their assets, and simulations from the request's workspace to another, all or none. Ids
+     * are global, so they and the API paths do not change. A simulation stays in the workspace of the environments it
+     * copies from: a move that would split them is refused, with the joint move to offer in {@code status.metadata.joint}
+     * when moving them together goes through as is.
+     */
+    @POST
+    @Path("/move")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
+        @SchemaProperty(name = "status", implementation = Status.class),
+        @SchemaProperty(name = "payload", implementation = Moved.class)
+    })))
+    @APIResponse(responseCode = "400", description = "Nothing to move, or it is already there")
+    @APIResponse(responseCode = "403", description = "Moving requires editing what moves in both workspaces")
+    @APIResponse(responseCode = "404", description = "Unknown workspace, or environments or simulations missing from this one")
+    @APIResponse(responseCode = "409", description = "Provisioned environments, or links between simulations and environments the move would split")
+    public Response<Moved> moveItems(@QueryParam("workspace") String workspace, @NotNull @Valid MoveRequest request)
+    {
+        if (request.environments().isEmpty() && request.simulations().isEmpty())
+            throw new BadRequestException("Nothing to move: name environments or simulations");
+        if (Objects.equals(workspace, request.to()))
+            throw new BadRequestException("They are already in that workspace");
+        Grants grants = Caller.grants(this.identity);
+        for (String side : Arrays.asList(workspace, request.to()))
+            if ((!request.environments().isEmpty() && !grants.allows(Permission.API_ENVIRONMENT_WRITE, side))
+                || (!request.simulations().isEmpty() && !grants.allows(Permission.API_SIMULATION_WRITE, side)))
+                throw new ForbiddenException("Moving them requires editing them in both workspaces");
+        try {
+            return Response.success(this.service.move(workspace, request.environments(), request.simulations(), request.to()));
+        }
+        catch (UnknownWorkspaceException | UnknownEnvironmentException | UnknownSimulationException e) {
+            throw new NotFoundException(e.getMessage());
         }
     }
 
@@ -195,9 +226,6 @@ public class WorkspaceController
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());
         }
-        catch (WorkspaceConflictException e) {
-            throw new ClientErrorException(e.getMessage(), CONFLICT);
-        }
     }
 
     /**
@@ -226,9 +254,6 @@ public class WorkspaceController
         }
         catch (UnknownWorkspaceException e) {
             throw new NotFoundException(e.getMessage());
-        }
-        catch (WorkspaceConflictException e) {
-            throw new ClientErrorException(e.getMessage(), CONFLICT);
         }
     }
 

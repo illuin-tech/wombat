@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -46,6 +47,14 @@ public record Grants(
         if (workspace == null)
             return this.instance.contains(permission);
         return this.workspaces.stream().anyMatch(held -> held.permission() == permission && held.appliesTo(workspace));
+    }
+
+    /**
+     * @return whether {@code permission} is held in a workspace, {@code null} for the default one
+     */
+    public Predicate<String> allowing(Permission permission)
+    {
+        return workspace -> this.allows(permission, workspace);
     }
 
     /**

@@ -12,7 +12,7 @@ Simulations are managed from the **Simulations** page, or through `api/simulatio
 ## Simulations and their assets
 
 A simulation has an id, a name, a description, notes and a [reference window](#evaluation). It is created:
-* **from an existing environment**: the assets picked are copied into it, and the environment is kept as its source;
+* **from an existing environment** of its workspace: the assets picked are copied into it, and the environment is kept as its source;
 * **from scratch**: it starts empty.
 
 Assets are then added to it, either as copies of an asset of any environment, or written from scratch with any

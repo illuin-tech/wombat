@@ -1,5 +1,5 @@
 import type { Moved, WorkspaceCreation, WorkspaceFields, WorkspaceInfo, WorkspaceMember, WorkspaceRole } from '@/domain/workspace'
-import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
+import { ApiError, request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
 import type { ListSlice } from '@/services/tools/usePage'
 
 export type { Moved, WorkspaceCreation, WorkspaceFields, WorkspaceInfo, WorkspaceMember, WorkspaceRole } from '@/domain/workspace'
@@ -46,6 +46,23 @@ const MOVE_MESSAGES: StatusMessages = {
   ...WORKSPACE_MESSAGES,
   403: 'Moving there needs writing environments and simulations in both workspaces.',
   404: 'This workspace or the target no longer exists.',
+}
+
+/**
+ * Moves environments, with their assets, and simulations from the current workspace to `to`, `null` for the default
+ * one, all or none. A move splitting a simulation from an environment it copies from is refused: see {@link jointMove}.
+ */
+export function moveItems(items: Moved, to: string | null): Promise<Moved> {
+  return request<Moved>('/api/workspaces/move', {
+    method: 'POST',
+    body: { to, ...items },
+    messages: { ...MOVE_MESSAGES, 404: 'What you are moving, or the target workspace, no longer exists.' },
+  })
+}
+
+/** What a refused move offers to move together instead, when that goes through as is. */
+export function jointMove(error: unknown): Moved | null {
+  return error instanceof ApiError && error.status === 409 ? (error.metadata.joint as Moved | undefined) ?? null : null
 }
 
 /** Moves every environment and simulation of the workspace to `to`, `null` for the default one; the workspace stays. */

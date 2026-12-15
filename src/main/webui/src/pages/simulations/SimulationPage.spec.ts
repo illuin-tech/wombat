@@ -14,10 +14,10 @@ import {
   evaluateSimulation,
   fetchSimulation,
   fetchSimulationAsset,
-  moveSimulations,
   syncSimulationAsset,
   updateSimulation,
 } from '@/services/api/simulations'
+import { moveItems } from '@/services/api/workspaces'
 import SimulationPage from './SimulationPage.vue'
 
 const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
@@ -36,10 +36,12 @@ vi.mock('@/services/api/secrets', () => ({ checkSecretKey: vi.fn() }))
 vi.mock('@/services/api/simulations', () => ({
   fetchSimulation: vi.fn(), updateSimulation: vi.fn(), deleteSimulation: vi.fn(), fetchSimulationAsset: vi.fn(),
   createSimulationAsset: vi.fn(), updateSimulationAsset: vi.fn(), deleteSimulationAsset: vi.fn(), syncSimulationAsset: vi.fn(),
-  evaluateSimulation: vi.fn(), moveSimulations: vi.fn(),
+  evaluateSimulation: vi.fn(),
 }))
-vi.mock('@/services/api/workspaces', () => ({
+vi.mock('@/services/api/workspaces', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/api/workspaces')>()),
   fetchWorkspacePage: vi.fn(async () => ({ rows: [{ id: 'kangaroo', name: 'Team Kangaroo', environmentCount: 0, simulationCount: 0 }], total: 1 })),
+  moveItems: vi.fn(),
 }))
 
 const MANAGER = ['ui.simulations.read', 'ui.simulations.manage', 'api.simulation.write']
@@ -234,7 +236,7 @@ describe('SimulationPage', () => {
   })
 
   it('moves the simulation to another workspace, then follows it there', async () => {
-    vi.mocked(moveSimulations).mockResolvedValue({ environments: [], simulations: ['what-if'] })
+    vi.mocked(moveItems).mockResolvedValue({ environments: [], simulations: ['what-if'] })
     await render(MANAGER)
 
     await wrapper.find('.record-move').trigger('click')
@@ -245,7 +247,7 @@ describe('SimulationPage', () => {
     document.querySelector<HTMLButtonElement>('.move-dialog-submit')!.click()
     await flushPromises()
 
-    expect(moveSimulations).toHaveBeenCalledExactlyOnceWith(['what-if'], 'kangaroo')
+    expect(moveItems).toHaveBeenCalledExactlyOnceWith({ environments: [], simulations: ['what-if'] }, 'kangaroo')
     expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/simulations/what-if')
   })
 

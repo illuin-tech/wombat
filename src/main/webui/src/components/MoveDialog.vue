@@ -10,7 +10,8 @@ import NoticeCard from '@/components/NoticeCard.vue'
 
 /**
  * Moves something out of the workspace `from` into another, among those where the user holds every one of
- * `permissions`. Given `expected`, the move waits for it to be typed, as deletions do.
+ * `permissions`. Given `expected`, the move waits for it to be typed, as deletions do. Given `alternative`, e.g. after a
+ * refusal, a second action offers it to the same workspace.
  */
 const props = withDefaults(defineProps<{
   open: boolean
@@ -22,8 +23,9 @@ const props = withDefaults(defineProps<{
   expected?: string | null
   busy?: boolean
   error?: string | null
-}>(), { action: 'Move', busyAction: 'Moving…', expected: null, busy: false, error: null })
-const emit = defineEmits<{ close: []; confirm: [to: string | null] }>()
+  alternative?: string | null
+}>(), { action: 'Move', busyAction: 'Moving…', expected: null, busy: false, error: null, alternative: null })
+const emit = defineEmits<{ close: []; confirm: [to: string | null]; alternative: [to: string | null] }>()
 
 const SHOWN = 20
 const SEARCH_DELAY_MS = 200
@@ -110,7 +112,8 @@ function confirm(): void {
       </label>
       <span v-if="error" class="form-error" role="alert">{{ error }}</span>
       <div class="form-actions">
-        <button class="move-dialog-submit" :class="expected === null ? 'btn-apply' : 'btn-danger'" type="submit" :disabled="!ready">{{ busy ? busyAction : action }}</button>
+        <button v-if="alternative" class="move-dialog-alternative btn-apply" type="button" :disabled="!ready" @click="emit('alternative', to as string | null)">{{ alternative }}</button>
+        <button v-else class="move-dialog-submit" :class="expected === null ? 'btn-apply' : 'btn-danger'" type="submit" :disabled="!ready">{{ busy ? busyAction : action }}</button>
         <button class="btn-reset" type="button" @click="emit('close')">Cancel</button>
       </div>
     </form>

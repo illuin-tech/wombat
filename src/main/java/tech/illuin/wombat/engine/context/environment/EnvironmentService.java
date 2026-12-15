@@ -13,15 +13,12 @@ import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Manages the environments created through the API. Provisioned ones (declared by the monitored-environments file or a
@@ -89,17 +86,19 @@ public class EnvironmentService
     }
 
     /**
-     * Takes over a soft-deleted environment with the same id, which then keeps its uuid. Ids are unique across
-     * workspaces.
+     * Takes over a soft-deleted environment with the same id, which then keeps its uuid and its past. Ids are unique
+     * across workspaces.
      *
+     * @param writableWorkspaces whether the caller writes the environments of a workspace, {@code null} for the default
+     *                           one: an environment deleted in a workspace they do not write stays theirs
      * @throws tech.illuin.wombat.engine.workspace.UnknownWorkspaceException when the workspace does not exist
      */
     @Transactional
-    public EnvironmentEntity create(String workspaceId, String id, String name, String description, boolean disabled)
+    public EnvironmentEntity create(String workspaceId, String id, String name, String description, boolean disabled, Predicate<String> writableWorkspaces)
     {
         this.workspaces.require(workspaceId);
         Optional<EnvironmentEntity> existing = this.repository.findByIdOptional(id);
-        if (existing.isPresent() && existing.get().deletedAt == null)
+        if (existing.isPresent() && (existing.get().deletedAt == null || !writableWorkspaces.test(existing.get().workspaceId)))
             throw new EnvironmentConflictException("Environment " + id + " already exists");
 
         EnvironmentEntity entity = existing.orElseGet(EnvironmentEntity::new);
@@ -143,38 +142,6 @@ public class EnvironmentService
         if (entity.provisioned)
             throw new EnvironmentConflictException("Environment " + id + " is provisioned, and cannot be edited");
         return entity;
-    }
-
-    /**
-     * Moves environments, with their assets, from a workspace to another, all or none. Ids are global, so they do not
-     * change.
-     *
-     * @param to {@code null} for the default workspace
-     * @return the ids moved
-     * @throws tech.illuin.wombat.engine.workspace.UnknownWorkspaceException when {@code to} does not exist
-     * @throws UnknownEnvironmentException naming those missing from {@code workspaceId}
-     * @throws EnvironmentConflictException naming the provisioned ones, whose declaration sets their workspace
-     */
-    @Transactional
-    public List<String> move(String workspaceId, Collection<String> ids, String to)
-    {
-        this.workspaces.require(to);
-        List<EnvironmentEntity> environments = new ArrayList<>();
-        List<String> missing = new ArrayList<>();
-        for (String id : new LinkedHashSet<>(ids))
-            this.repository.findVisibleById(id)
-                .filter(environment -> Objects.equals(environment.workspaceId, workspaceId))
-                .ifPresentOrElse(environments::add, () -> missing.add(id));
-        if (!missing.isEmpty())
-            throw new UnknownEnvironmentException(String.join(", ", missing));
-        List<String> provisioned = environments.stream().filter(environment -> environment.provisioned).map(environment -> environment.id).toList();
-        if (!provisioned.isEmpty())
-            throw new EnvironmentConflictException("Environments " + provisioned + " are provisioned: their declaration sets their workspace");
-
-        environments.forEach(environment -> environment.workspaceId = to);
-        List<String> moved = environments.stream().map(environment -> environment.id).toList();
-        logger.info("Moved environments {} from {} to {}", moved, WorkspaceService.describe(workspaceId), WorkspaceService.describe(to));
-        return moved;
     }
 
     /** Keeps the time it was disabled at while it stays disabled. */

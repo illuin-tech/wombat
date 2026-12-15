@@ -51,7 +51,7 @@ class AssetServiceTest
     void setUp()
     {
         this.clean();
-        this.environments.create(null, ENVIRONMENT, "Asset service", null, false);
+        this.environments.create(null, ENVIRONMENT, "Asset service", null, false, workspace -> true);
     }
 
     @AfterEach
@@ -111,7 +111,7 @@ class AssetServiceTest
     {
         ObjectNode properties = this.properties();
 
-        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", "tech.illuin.unknown", null, false, properties));
+        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", "tech.illuin.unknown", null, false, properties, workspace -> true));
     }
 
     @Test
@@ -120,7 +120,7 @@ class AssetServiceTest
         ObjectNode properties = this.mapper.createObjectNode();
         properties.putObject("profile").put("models", "not-a-list");
 
-        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", TYPE, null, false, properties));
+        assertThrows(InvalidAssetException.class, () -> this.service.create(null, "user-llm", ENVIRONMENT, "User LLM", TYPE, null, false, properties, workspace -> true));
     }
 
     @Test
@@ -195,7 +195,7 @@ class AssetServiceTest
 
     private AssetEntity create(String id, String environmentId)
     {
-        return this.service.create(null, id, environmentId, "User LLM", TYPE, "Described", false, this.properties());
+        return this.service.create(null, id, environmentId, "User LLM", TYPE, "Described", false, this.properties(), workspace -> true);
     }
 
     /** The type-specific properties of the provisioned llm-static asset, as an API caller would send them. */

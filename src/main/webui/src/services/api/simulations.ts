@@ -1,5 +1,4 @@
 import type { EvaluationScope, SimulationAssetInfo, SimulationEvaluation, SimulationInfo, SimulationPeriod, SimulationSummary } from '@/domain/simulation'
-import type { Moved } from '@/domain/workspace'
 import { request, requestPage, type Paged, type StatusMessages } from '@/services/api/client'
 import type { ListSlice } from '@/services/tools/usePage'
 
@@ -131,13 +130,4 @@ export function syncSimulationAsset(simulationId: string, assetId: string): Prom
 /** Evaluates the simulation's assets as they are stored; `referenceWindow` overrides the simulation's own. */
 export function evaluateSimulation(id: string, body: { scopes: EvaluationScope[]; referenceWindow?: SimulationPeriod }): Promise<SimulationEvaluation> {
   return request<SimulationEvaluation>(`${simulationPath(id)}/evaluation`, { method: 'POST', body, messages: SIMULATION_MESSAGES })
-}
-
-/** Moves simulations, with their assets, from the current workspace to `to`, `null` for the default one. */
-export function moveSimulations(ids: string[], to: string | null): Promise<Moved> {
-  return request<Moved>(`${SANDBOX}/move`, {
-    method: 'POST',
-    body: { to, ids },
-    messages: { ...SIMULATION_MESSAGES, 403: 'Moving there needs editing simulations in both workspaces.', 404: 'This simulation or the target workspace no longer exists.' },
-  })
 }

@@ -114,14 +114,22 @@ a workspace admin can use every stored secret.
 An API key acts where its owner holds its permissions: in the instance, and in each workspace they are a member of.
 
 Since ids are global, moving an environment or a simulation to another workspace does not change its id. Move them with
-`POST /api/environments/move` and `POST /api/simulation/sandbox/move` (`{"to": "team-b", "ids": [...]}`, from the
-request's `workspace`), or move everything a workspace holds with `POST /api/workspaces/{id}/move` (`{"to": "team-b"}`).
-Moving takes write access in both workspaces, so only admins move anything into the default workspace, which every role
-on the instance reads. Provisioned environments move only through their declaration. `POST /api/workspaces/{id}/merge`
+`POST /api/workspaces/move` (`{"to": "team-b", "environments": [...], "simulations": [...]}`, from the request's
+`workspace`, all or none), or move everything a workspace holds with `POST /api/workspaces/{id}/move`
+(`{"to": "team-b"}`). Moving takes write access to what moves in both workspaces, so only admins move anything into the
+default workspace, which every role on the instance reads. Provisioned environments move only through their declaration.
+
+A simulation stays in the workspace of the environments it copies from: its source environment, and the environments of
+the assets it copied, since a copy reads its source's activity. It copies only from its own workspace, and a move that
+would split a simulation from such an environment is refused with a `409` saying why. When moving them together goes
+through as is, `status.metadata.joint` holds that move (`{"environments": [...], "simulations": [...]}`); otherwise, for
+a simulation also copying from environments that stay, remove those copies first, or move the whole workspace. A
+declaration moving a provisioned environment unlinks the simulations it leaves behind: they keep their copies, which can
+no longer be synced nor read its activity.
+
+`POST /api/workspaces/{id}/merge`
 (admins) also makes the workspace's members members of the target, keeping the higher role of those in both, then
 deletes it.
-In the UI, **Move to…** on an environment's or a simulation's page moves it, and a workspace's settings page has
-**Move everything to…** and **Merge into…**, which ask for the workspace's id to be typed.
 
 ## Access rules
 

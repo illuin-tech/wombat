@@ -130,6 +130,7 @@ public class EnvironmentReconciler
             entity.deletedAt = null;
             entity.provisioned = true;
             entity.workspaceId = environment.workspace();
+            this.workspaces.unlink(id);
             logger.debug("Restored environment {}", id);
         }
         else if (!entity.provisioned)
@@ -142,6 +143,8 @@ public class EnvironmentReconciler
                         + ", and in " + WorkspaceService.describe(entity.workspaceId) + " by another declaration"
                 );
             entity.workspaceId = environment.workspace();
+            /* The declaration decides: simulations left behind stop copying from it rather than cross workspaces */
+            this.workspaces.unlink(id);
             logger.debug("Moved environment {} to {}", id, WorkspaceService.describe(entity.workspaceId));
         }
         if (!entity.name.equals(environment.id()))

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { byDisplayName, type AssetInfo } from '@/domain/environment'
+import { byDisplayName, type AssetInfo, type EnvironmentInfo } from '@/domain/environment'
 import { DESCRIPTION_MAX_LENGTH, descriptionError, NAME_MAX_LENGTH, nameError, NOTES_MAX_LENGTH, notesError } from '@/domain/identifiers'
 import { assetTypesByName, type ModuleMetadata } from '@/domain/module'
 import {
@@ -14,12 +14,12 @@ import {
   type SimulationPeriod,
 } from '@/domain/simulation'
 import { errorText } from '@/services/api/client'
+import { fetchEnvironments } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
 import {
   createSimulationAsset,
   deleteSimulation,
   deleteSimulationAsset,
-  moveSimulations,
   fetchSimulation,
   fetchSimulationAsset,
   syncSimulationAsset,
@@ -41,6 +41,7 @@ import CreationChoice, { type CreationSource } from '@/components/CreationChoice
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import Modal from '@/components/Modal.vue'
 import MoveDialog from '@/components/MoveDialog.vue'
+import { jointMove, moveItems, type Moved } from '@/services/api/workspaces'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
@@ -66,9 +67,12 @@ const deleteError = ref<string | null>(null)
 const confirmingMove = ref(false)
 const moving = ref(false)
 const moveError = ref<string | null>(null)
+/* What a refused move offers to move together instead */
+const joint = ref<Moved | null>(null)
 
 const choosingSource = ref(false)
 const picking = ref(false)
+const environments = shallowRef<EnvironmentInfo[] | null>(null)
 const pickError = ref<string | null>(null)
 const editedAsset = ref<SimulationAssetInfo | null>(null)
 const assetEditorOpen = ref(false)
@@ -82,7 +86,7 @@ const costShown = ref(true)
 const user = computed(() => appInfo.value?.user)
 const canEdit = computed(() => canHere(user.value, 'ui.simulations.manage') && canHere(user.value, 'api.simulation.write'))
 /* The source may be in another workspace, which the user may not read */
-const canReadSource = computed(() => canIn(user.value, 'ui.environments.read', simulation.value?.sourceEnvironmentWorkspaceId ?? null))
+const canReadSource = computed(() => canIn(user.value, 'ui.environments.read', currentWorkspace.value))
 const typesByName = computed(() => assetTypesByName(modules.value))
 const nameProblem = computed(() => nameError(form.name))
 const descriptionProblem = computed(() => descriptionError(form.description))
@@ -164,16 +168,18 @@ async function remove(): Promise<void> {
 }
 
 /* Saved first: the page then follows the simulation to its workspace */
-async function move(to: string | null): Promise<void> {
+async function move(to: string | null, items: Moved = { environments: [], simulations: [simulation.value!.id] }): Promise<void> {
   moving.value = true
   moveError.value = null
+  joint.value = null
   try {
     await autosave.flush()
-    await moveSimulations([simulation.value!.id], to)
+    await moveItems(items, to)
     confirmingMove.value = false
     await router.push(workspaceLocation('simulation', { id: simulation.value!.id }, undefined, to))
   } catch (caught) {
     moveError.value = errorText(caught)
+    joint.value = jointMove(caught)
   } finally {
     moving.value = false
   }
@@ -188,6 +194,10 @@ function chooseSource(source: CreationSource): void {
   }
   picking.value = true
   pickError.value = null
+  if (!environments.value)
+    fetchEnvironments()
+      .then(loaded => { environments.value = [...loaded].sort(byDisplayName) })
+      .catch(caught => { pickError.value = errorText(caught) })
 }
 
 /* The copy is saved at once, named and described as its source, then opened for changes */
@@ -276,7 +286,7 @@ onMounted(() => void load())
             <RouterLink
               v-else-if="simulation.sourceEnvironmentId && canReadSource"
               class="sim-source"
-              :to="workspaceLocation('environment', { id: simulation.sourceEnvironmentId }, undefined, simulation.sourceEnvironmentWorkspaceId ?? null)"
+              :to="workspaceLocation('environment', { id: simulation.sourceEnvironmentId })"
             >From {{ simulation.sourceEnvironmentName }}</RouterLink>
             <span v-else-if="simulation.sourceEnvironmentId" class="sim-source">From {{ simulation.sourceEnvironmentName }}</span>
           </div>
@@ -351,7 +361,7 @@ onMounted(() => void load())
       />
     </Modal>
 
-    <AssetCopyPicker :open="picking" :modules="modules" :error="pickError" @close="picking = false" @pick="copy" />
+    <AssetCopyPicker :open="picking" :environments="environments" :modules="modules" :error="pickError" @close="picking = false" @pick="copy" />
 
     <AssetEditorModal
       v-if="assetAdapter"
@@ -402,7 +412,9 @@ onMounted(() => void load())
       :permissions="['api.simulation.write']"
       :busy="moving"
       :error="moveError"
-      @close="confirmingMove = false"
+      :alternative="joint && 'Move them together'"
+      @close="confirmingMove = false; joint = null"
+      @alternative="to => move(to, joint!)"
       @confirm="move"
     >
       The simulation moves with its assets, and keeps its id. Its copies stay linked to their sources.

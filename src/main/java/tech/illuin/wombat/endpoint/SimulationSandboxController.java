@@ -44,18 +44,14 @@ import tech.illuin.wombat.engine.simulation.model.SimulationSummary;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
-import tech.illuin.wombat.engine.workspace.model.Moved;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
-import tech.illuin.wombat.security.Grants;
 import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
-import java.util.function.Predicate;
 import java.util.Map;
 import java.util.Set;
 
@@ -114,7 +110,7 @@ public class SimulationSandboxController
         @QueryParam("limit") @Min(1) @Max(200) Integer limit
     ) {
         Map<String, Long> counts = this.service.assetCounts();
-        Map<String, String> environmentNames = this.service.environmentNames();
+        Map<String, String> environmentNames = this.service.environmentNames(workspace);
         return Response.success(this.service.list(workspace, query, new Slice(offset, limit)).map(simulation -> SimulationSummary.from(
             simulation,
             simulation.sourceEnvironmentId == null ? null : environmentNames.get(simulation.sourceEnvironmentId),
@@ -150,17 +146,17 @@ public class SimulationSandboxController
         @SchemaProperty(name = "payload", implementation = SimulationInfo.class)
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload, or an asset that cannot be copied")
-    @APIResponse(responseCode = "403", description = "Copying assets also requires " + Permission.Names.API_ASSET_READ)
+    @APIResponse(responseCode = "403", description = "Copying assets also requires " + Permission.Names.API_ASSET_READ + " in the workspace")
     @APIResponse(responseCode = "404", description = "Unknown workspace, source environment, or asset in it")
-    @APIResponse(responseCode = "409", description = "A simulation with this id already exists, in any workspace")
+    @APIResponse(responseCode = "409", description = "A simulation with this id already exists, in any workspace, or the source environment is in another workspace")
     public Response<SimulationInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid SimulationCreateRequest request)
     {
         if (!request.assetIds().isEmpty())
-            this.requireAssetRead();
+            this.requireAssetRead(workspace);
         try {
             return Response.success(this.toInfo(this.service.create(
                 workspace, request.id(), request.name(), request.description(), request.notes(), request.referenceWindow(),
-                request.sourceEnvironmentId(), request.assetIds(), this.readable()
+                request.sourceEnvironmentId(), request.assetIds()
             )));
         }
         catch (UnknownWorkspaceException | UnknownEnvironmentException | UnknownAssetException e) {
@@ -306,17 +302,17 @@ public class SimulationSandboxController
         @SchemaProperty(name = "payload", implementation = SimulationAssetInfo.class)
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload, unknown asset type or invalid properties")
-    @APIResponse(responseCode = "403", description = "Copying an asset also requires " + Permission.Names.API_ASSET_READ)
+    @APIResponse(responseCode = "403", description = "Copying an asset also requires " + Permission.Names.API_ASSET_READ + " in the workspace")
     @APIResponse(responseCode = "404", description = "Unknown simulation, or source asset")
-    @APIResponse(responseCode = "409", description = "An asset with this id already exists in the simulation")
+    @APIResponse(responseCode = "409", description = "An asset with this id already exists in the simulation, or the source is in another workspace")
     public Response<SimulationAssetInfo> createAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid SimulationAssetCreateRequest request)
     {
         if (request.sourceAssetId() != null)
-            this.requireAssetRead();
+            this.requireAssetRead(workspace);
         try {
             return Response.success(this.toInfo(this.assetService.create(
-                this.service.get(workspace, id), request.id(), request.name(), request.description(), request.notes(),
-                request.sourceAssetId(), request.type(), request.properties(), this.readable()
+                workspace, id, request.id(), request.name(), request.description(), request.notes(),
+                request.sourceAssetId(), request.type(), request.properties()
             )));
         }
         catch (UnknownSimulationException | UnknownAssetException e) {
@@ -383,14 +379,14 @@ public class SimulationSandboxController
         @SchemaProperty(name = "status", implementation = Status.class),
         @SchemaProperty(name = "payload", implementation = SimulationAssetInfo.class)
     })))
-    @APIResponse(responseCode = "403", description = "Syncing also requires " + Permission.Names.API_ASSET_READ)
+    @APIResponse(responseCode = "403", description = "Syncing also requires " + Permission.Names.API_ASSET_READ + " in the workspace")
     @APIResponse(responseCode = "404", description = "Unknown simulation or asset")
-    @APIResponse(responseCode = "409", description = "The asset has no source, or it was deleted")
+    @APIResponse(responseCode = "409", description = "The asset has no source, it was deleted, or it is in another workspace")
     public Response<SimulationAssetInfo> syncAsset(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
     {
-        this.requireAssetRead();
+        this.requireAssetRead(workspace);
         try {
-            return Response.success(this.toInfo(this.assetService.sync(workspace, id, assetId, this.readable())));
+            return Response.success(this.toInfo(this.assetService.sync(workspace, id, assetId)));
         }
         catch (UnknownSimulationException | UnknownSimulationAssetException | UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -400,48 +396,11 @@ public class SimulationSandboxController
         }
     }
 
-    /**
-     * Moves simulations, with their assets, from the request's workspace to another, all or none. Ids are global, so
-     * they and the API paths do not change, and copies keep their sources.
-     */
-    @POST
-    @Path("/move")
-    @PermissionInWorkspace(Permission.API_SIMULATION_WRITE)
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
-        @SchemaProperty(name = "status", implementation = Status.class),
-        @SchemaProperty(name = "payload", implementation = Moved.class)
-    })))
-    @APIResponse(responseCode = "400", description = "Invalid payload, or the simulations are already there")
-    @APIResponse(responseCode = "403", description = "Moving there also requires " + Permission.Names.API_SIMULATION_WRITE + " in the target workspace")
-    @APIResponse(responseCode = "404", description = "Unknown target workspace, or simulations missing from this one")
-    public Response<Moved> move(@QueryParam("workspace") String workspace, @NotNull @Valid MoveRequest request)
+    /* Copying an asset reads it, which a key may not be allowed to */
+    private void requireAssetRead(String workspace)
     {
-        if (Objects.equals(workspace, request.to()))
-            throw new BadRequestException("The simulations are already in that workspace");
-        if (!Caller.grants(this.identity).allows(Permission.API_SIMULATION_WRITE, request.to()))
-            throw new ForbiddenException("Moving there requires " + Permission.Names.API_SIMULATION_WRITE + " in the target workspace");
-        try {
-            return Response.success(new Moved(List.of(), this.service.move(workspace, request.ids(), request.to())));
-        }
-        catch (UnknownWorkspaceException | UnknownSimulationException e) {
-            throw new NotFoundException(e.getMessage());
-        }
-    }
-
-    /* Copying an asset reads it, which the caller may not be allowed to anywhere */
-    private void requireAssetRead()
-    {
-        if (!Caller.grants(this.identity).held().contains(Permission.API_ASSET_READ))
+        if (!Caller.grants(this.identity).allows(Permission.API_ASSET_READ, workspace))
             throw new ForbiddenException("Copying assets requires the permission " + Permission.Names.API_ASSET_READ);
-    }
-
-    /* Nor in the workspace of the source: a source the caller cannot read is unknown to them */
-    private Predicate<String> readable()
-    {
-        Grants grants = Caller.grants(this.identity);
-        return workspace -> grants.allows(Permission.API_ASSET_READ, workspace);
     }
 
     private SimulationInfo toInfo(SimulationEntity entity)

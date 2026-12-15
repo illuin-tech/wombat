@@ -2,17 +2,24 @@ package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.util.List;
 
 /**
- * Environments or simulations to move from the request's workspace to another.
+ * Environments and simulations to move together from the request's workspace to another.
  *
- * @param to the workspace they go to, the default one when null
+ * @param to           the workspace they go to, the default one when null
+ * @param environments none when absent
+ * @param simulations  none when absent
  */
 public record MoveRequest(
     @JsonProperty("to") String to,
-    @NotEmpty @JsonProperty("ids") @Schema(required = true) List<@NotBlank String> ids
-) {}
+    @JsonProperty("environments") List<@NotBlank String> environments,
+    @JsonProperty("simulations") List<@NotBlank String> simulations
+) {
+    public MoveRequest
+    {
+        environments = environments == null ? List.of() : environments;
+        simulations = simulations == null ? List.of() : simulations;
+    }
+}

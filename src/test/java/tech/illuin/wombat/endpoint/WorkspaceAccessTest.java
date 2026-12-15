@@ -1,6 +1,8 @@
 package tech.illuin.wombat.endpoint;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.security.TestSecurity;
@@ -9,8 +11,11 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.engine.context.asset.AssetService;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
+import tech.illuin.wombat.engine.context.environment.EnvironmentService;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
@@ -56,6 +61,9 @@ class WorkspaceAccessTest
     private static final String ENVIRONMENT = "access-ws-env";
     private static final String CREATED = "access-ws-created";
     private static final String SIMULATION = "access-ws-sim";
+    /* Deleted in the default workspace */
+    private static final String DELETED_ENVIRONMENT = "access-deleted-env";
+    private static final String DELETED_ASSET = "access-deleted-asset";
     /* Subjects of the @TestSecurity users, whose issuer is empty */
     private static final String MEMBER = "access-member";
     private static final String WORKSPACE_ADMIN = "access-admin";
@@ -70,6 +78,9 @@ class WorkspaceAccessTest
     @Inject UserService users;
     @Inject RoleGrantService roleGrants;
     @Inject ApiKeyService apiKeys;
+    @Inject EnvironmentService environmentService;
+    @Inject AssetService assetService;
+    @Inject JsonMapper mapper;
 
     private String memberId;
 
@@ -97,7 +108,7 @@ class WorkspaceAccessTest
     void clean()
     {
         SimulationSandboxControllerTest.clean(this.simulations, this.simulationAssets, List.of(SIMULATION));
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT, CREATED), List.of());
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT, CREATED, DELETED_ENVIRONMENT), List.of(DELETED_ASSET));
         QuarkusTransaction.requiringNew().run(() -> this.grants.deleteByWorkspace(WORKSPACE));
         ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
@@ -110,6 +121,8 @@ class WorkspaceAccessTest
         given().queryParam("workspace", WORKSPACE).when().get("/api/environments/" + ENVIRONMENT).then().statusCode(200);
         given().when().get("/api/environments").then().statusCode(403);
         given().queryParam("workspace", "other-ws").when().get("/api/environments").then().statusCode(403);
+        /* test-llm is in the default workspace: an environment of this one does not open its history */
+        given().queryParam("workspace", WORKSPACE).when().get("/api/environments/" + ENVIRONMENT + "/assets/test-llm/history").then().statusCode(404);
         given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("name", "Renamed"))
             .when().put("/api/environments/" + ENVIRONMENT)
             .then()
@@ -147,6 +160,7 @@ class WorkspaceAccessTest
         given().contentType(ContentType.JSON).body(Map.of("id", CREATED, "name", "Elsewhere")).when().post("/api/environments").then().statusCode(403);
 
         given().contentType(ContentType.JSON).body(Map.of("name", "Renamed workspace")).when().put("/api/workspaces/" + WORKSPACE).then().statusCode(200);
+        given().contentType(ContentType.JSON).body(Map.of("id", "access-ws-new", "name", "New")).when().post("/api/workspaces").then().statusCode(403);
         given().when().get("/api/workspaces/" + WORKSPACE + "/members").then().statusCode(200).body("payload", hasSize(2));
         given().contentType(ContentType.JSON).body(Map.of("role", "admin"))
             .when().put("/api/workspaces/" + WORKSPACE + "/members/" + this.memberId)
@@ -155,13 +169,58 @@ class WorkspaceAccessTest
         given().when().delete("/api/workspaces/" + WORKSPACE).then().statusCode(403);
     }
 
+    /* An id deleted elsewhere keeps its past: taking it over takes writing where it was deleted too */
+    @Test
+    @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
+    void workspaceAdmin_cannotTakeOverAnIdDeletedInAnotherWorkspace()
+    {
+        Map<String, Object> asset = this.deleteInTheDefaultWorkspace();
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", DELETED_ENVIRONMENT, "name", "Taken"))
+            .when().post("/api/environments")
+            .then()
+            .statusCode(409);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(asset)
+            .when().post("/api/assets")
+            .then()
+            .statusCode(409);
+    }
+
+    @Test
+    @TestSecurity(user = "access-boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
+    void admin_takesOverAnIdDeletedInAnotherWorkspace()
+    {
+        Map<String, Object> asset = this.deleteInTheDefaultWorkspace();
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", DELETED_ENVIRONMENT, "name", "Taken"))
+            .when().post("/api/environments")
+            .then()
+            .statusCode(201);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(asset)
+            .when().post("/api/assets")
+            .then()
+            .statusCode(201);
+    }
+
+    /** @return a request creating the deleted asset again, in this workspace's environment */
+    private Map<String, Object> deleteInTheDefaultWorkspace()
+    {
+        AssetEntity provisioned = QuarkusTransaction.requiringNew().call(() -> this.assets.findById("test-llm"));
+        ObjectNode properties = this.mapper.valueToTree(provisioned.properties);
+        properties.remove(List.of("id", "environment-id", "environmentId", "name", "type"));
+
+        this.environmentService.create(null, DELETED_ENVIRONMENT, "Deleted", null, false, workspace -> true);
+        this.environmentService.delete(null, DELETED_ENVIRONMENT);
+        this.assetService.create(null, DELETED_ASSET, "test", "Deleted", provisioned.type, null, false, properties, workspace -> true);
+        this.assetService.delete(null, DELETED_ASSET);
+        return Map.of("id", DELETED_ASSET, "environmentId", ENVIRONMENT, "name", "Taken", "type", provisioned.type, "properties", properties);
+    }
+
     /* Moving into the default workspace, open to every role on the instance, takes global writes */
     @Test
     @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
     void workspaceAdmin_cannotMoveIntoTheDefaultWorkspace_norMerge()
     {
-        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("ids", List.of(ENVIRONMENT)))
-            .when().post("/api/environments/move")
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("environments", List.of(ENVIRONMENT)))
+            .when().post("/api/workspaces/move")
             .then()
             .statusCode(403);
         given().contentType(ContentType.JSON).body("{}").when().post("/api/workspaces/" + WORKSPACE + "/move").then().statusCode(403);
@@ -171,19 +230,19 @@ class WorkspaceAccessTest
 
     @Test
     @TestSecurity(user = WORKSPACE_ADMIN, augmentors = PermissionAugmentor.class)
-    void copies_comeFromWorkspacesTheCallerReads()
+    void copies_comeFromTheSimulationsWorkspaceOnly()
     {
         given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON)
             .body(Map.of("id", SIMULATION, "name", "Copy", "sourceEnvironmentId", "test", "assetIds", List.of("test-llm")))
             .when().post("/api/simulation/sandbox")
             .then()
-            .statusCode(404);
+            .statusCode(409);
         given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON)
             .body(Map.of("id", SIMULATION, "name", "Copy", "sourceEnvironmentId", ENVIRONMENT))
             .when().post("/api/simulation/sandbox")
             .then()
             .statusCode(201)
-            .body("payload.sourceEnvironmentWorkspaceId", is(WORKSPACE));
+            .body("payload.sourceEnvironmentName", is("In a workspace"));
     }
 
     @Test
@@ -216,8 +275,8 @@ class WorkspaceAccessTest
         given().when().delete(members + this.memberId).then().statusCode(200);
         given().when().get("/api/workspaces/" + WORKSPACE + "/members").then().statusCode(200).body("payload", hasSize(1));
 
-        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("ids", List.of(ENVIRONMENT)))
-            .when().post("/api/environments/move")
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("environments", List.of(ENVIRONMENT)))
+            .when().post("/api/workspaces/move")
             .then()
             .statusCode(200);
         given().when().get("/api/environments/" + ENVIRONMENT).then().statusCode(200);

@@ -1,8 +1,10 @@
 package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +28,7 @@ import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.model.AssetInfo;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
 import tech.illuin.wombat.security.PermissionInWorkspace;
 
@@ -48,10 +51,12 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 public class AssetController
 {
     private final AssetService service;
+    private final SecurityIdentity identity;
 
-    public AssetController(AssetService service)
+    public AssetController(AssetService service, SecurityIdentity identity)
     {
         this.service = service;
+        this.identity = identity;
     }
 
     @GET
@@ -64,11 +69,8 @@ public class AssetController
     public Response<List<AssetInfo>> list(@QueryParam("workspace") String workspace, @QueryParam("environmentId") String environmentId)
     {
         try {
-            return Response.success(
-                this.service.list(workspace, Optional.ofNullable(environmentId)).stream()
-                    .map(AssetInfo::from)
-                    .toList()
-            );
+            List<AssetEntity> assets = this.service.list(workspace, Optional.ofNullable(environmentId));
+            return Response.success(assets.stream().map(AssetInfo::from).toList());
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -126,9 +128,11 @@ public class AssetController
     public Response<AssetInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid AssetCreateRequest request)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.create(
-                workspace, request.id(), request.environmentId(), request.name(), request.type(), request.description(), request.disabled(), request.properties()
-            )));
+            AssetEntity asset = this.service.create(
+                workspace, request.id(), request.environmentId(), request.name(), request.type(), request.description(), request.disabled(), request.properties(),
+                Caller.grants(this.identity).allowing(Permission.API_ASSET_WRITE)
+            );
+            return Response.success(AssetInfo.from(asset));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -156,7 +160,8 @@ public class AssetController
     public Response<AssetInfo> update(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid AssetUpdateRequest request)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.update(workspace, id, request.name(), request.description(), request.disabled(), request.properties())));
+            AssetEntity updated = this.service.update(workspace, id, request.name(), request.description(), request.disabled(), request.properties());
+            return Response.success(AssetInfo.from(updated));
         }
         catch (UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());

@@ -9,6 +9,7 @@ import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
+import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
@@ -19,8 +20,6 @@ import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -91,35 +89,37 @@ public class SimulationService
     }
 
     /**
-     * @return the names of the environments simulations may name as their source, by id; deleted ones are absent
+     * @param workspaceId {@code null} for the default workspace
+     * @return the names of the environments the workspace's simulations may name as their source, by id; deleted ones are
+     * absent
      */
     @Transactional
-    public Map<String, String> environmentNames()
+    public Map<String, String> environmentNames(String workspaceId)
     {
-        return this.environmentRepository.findVisible().stream()
+        return this.environmentRepository.findVisible(workspaceId, new EnvironmentFilter(null, Set.of()), Slice.ALL).rows().stream()
             .collect(Collectors.toMap(environment -> environment.id, environment -> environment.name));
     }
 
     /**
-     * @return the simulation's source environment, in any workspace, empty without one or once it was deleted
+     * @return the simulation's source environment, empty without one, once it was deleted, or in another workspace
      */
     @Transactional
     public Optional<EnvironmentEntity> sourceEnvironment(SimulationEntity simulation)
     {
         if (simulation.sourceEnvironmentId == null)
             return Optional.empty();
-        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId);
+        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId)
+            .filter(environment -> Objects.equals(environment.workspaceId, simulation.workspaceId));
     }
 
     /**
      * Copies the {@code assetIds} of {@code sourceEnvironmentId}, if given, in the same transaction: either they all are,
-     * or the simulation is not created. The source environment may be in any workspace. Ids are unique across
+     * or the simulation is not created. The source environment is in the simulation's workspace. Ids are unique across
      * workspaces.
      *
-     * @param referenceWindow    {@link SimulationPeriod#MONTH} when null
-     * @param assetIds           assets of {@code sourceEnvironmentId}, which they require
-     * @param readableWorkspaces whether the caller reads the environments of a workspace, {@code null} for the default
-     *                           one: a source they cannot read is unknown
+     * @param referenceWindow {@link SimulationPeriod#MONTH} when null
+     * @param assetIds        assets of {@code sourceEnvironmentId}, which they require
+     * @throws tech.illuin.wombat.engine.workspace.WorkspaceConflictException when the source is in another workspace
      */
     @Transactional
     public SimulationEntity create(
@@ -130,8 +130,7 @@ public class SimulationService
         String notes,
         SimulationPeriod referenceWindow,
         String sourceEnvironmentId,
-        List<String> assetIds,
-        Predicate<String> readableWorkspaces
+        List<String> assetIds
     ) {
         if (sourceEnvironmentId == null && !assetIds.isEmpty())
             throw new IllegalArgumentException("assets are copied from a source environment, which is missing");
@@ -139,9 +138,8 @@ public class SimulationService
         if (this.repository.findByIdOptional(id).isPresent())
             throw new SimulationConflictException("Simulation " + id + " already exists");
         if (sourceEnvironmentId != null)
-            this.environmentRepository.findVisibleById(sourceEnvironmentId)
-                .filter(environment -> readableWorkspaces.test(environment.workspaceId))
-                .orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId));
+            WorkspaceService.requireSameWorkspace(workspaceId, this.environmentRepository.findVisibleById(sourceEnvironmentId)
+                .orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId)));
 
         SimulationEntity entity = new SimulationEntity();
         entity.id = id;
@@ -203,34 +201,6 @@ public class SimulationService
         for (SimulationAssetEntity asset : this.simulationAssetRepository.findBySimulation(originalId))
             this.simulationAssetRepository.persist(this.simulationAssets.duplicate(entity, asset));
         return entity;
-    }
-
-    /**
-     * Moves simulations, with their assets, from a workspace to another, all or none. Ids are global, so they do not
-     * change, and copies keep their sources wherever these are.
-     *
-     * @param to {@code null} for the default workspace
-     * @return the ids moved
-     * @throws tech.illuin.wombat.engine.workspace.UnknownWorkspaceException when {@code to} does not exist
-     * @throws UnknownSimulationException naming those missing from {@code workspaceId}
-     */
-    @Transactional
-    public List<String> move(String workspaceId, Collection<String> ids, String to)
-    {
-        this.workspaces.require(to);
-        List<SimulationEntity> simulations = new ArrayList<>();
-        List<String> missing = new ArrayList<>();
-        for (String id : new LinkedHashSet<>(ids))
-            this.repository.findByIdOptional(id)
-                .filter(simulation -> Objects.equals(simulation.workspaceId, workspaceId))
-                .ifPresentOrElse(simulations::add, () -> missing.add(id));
-        if (!missing.isEmpty())
-            throw new UnknownSimulationException(String.join(", ", missing));
-
-        simulations.forEach(simulation -> simulation.workspaceId = to);
-        List<String> moved = simulations.stream().map(simulation -> simulation.id).toList();
-        logger.info("Moved simulations {} from {} to {}", moved, WorkspaceService.describe(workspaceId), WorkspaceService.describe(to));
-        return moved;
     }
 
     /**

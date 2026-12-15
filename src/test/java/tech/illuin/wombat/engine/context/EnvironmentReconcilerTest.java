@@ -386,6 +386,7 @@ class EnvironmentReconcilerTest
         this.reconcile(Map.of("e1", new MonitoredEnvironment("Env 1", "team-b", List.of())));
 
         assertEquals("team-b", existing.workspaceId);
+        verify(this.workspaces).unlink("e1");
     }
 
     @Test

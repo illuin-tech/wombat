@@ -60,8 +60,6 @@ export interface SimulationSummary {
 }
 
 export interface SimulationInfo extends Omit<SimulationSummary, 'assetCount'> {
-  /** The source environment's workspace, null in the default one. */
-  sourceEnvironmentWorkspaceId?: string | null
   notes?: string | null
   assets: SimulationAssetInfo[]
 }

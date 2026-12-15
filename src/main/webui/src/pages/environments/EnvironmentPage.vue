@@ -10,7 +10,6 @@ import {
   deleteEnvironment,
   fetchEnvironment,
   fetchLiveEnvironments,
-  moveEnvironments,
   updateEnvironment,
   type EnvironmentFields,
 } from '@/services/api/environments'
@@ -22,6 +21,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LockBadge from '@/components/LockBadge.vue'
 import MoveDialog from '@/components/MoveDialog.vue'
+import { jointMove, moveItems, type Moved } from '@/services/api/workspaces'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -67,6 +67,8 @@ const deleteError = ref<string | null>(null)
 const confirmingMove = ref(false)
 const moving = ref(false)
 const moveError = ref<string | null>(null)
+/* What a refused move offers to move together instead */
+const joint = ref<Moved | null>(null)
 
 const editedAsset = ref<AssetInfo | null>(null)
 const assetEditorOpen = ref(false)
@@ -190,16 +192,18 @@ async function remove(): Promise<void> {
 }
 
 /* Saved first: the page then follows the environment to its workspace */
-async function move(to: string | null): Promise<void> {
+async function move(to: string | null, items: Moved = { environments: [environment.value!.id], simulations: [] }): Promise<void> {
   moving.value = true
   moveError.value = null
+  joint.value = null
   try {
     await autosave.flush()
-    await moveEnvironments([environment.value!.id], to)
+    await moveItems(items, to)
     confirmingMove.value = false
     await router.push(workspaceLocation('environment', { id: environment.value!.id }, undefined, to))
   } catch (caught) {
     moveError.value = errorText(caught)
+    joint.value = jointMove(caught)
   } finally {
     moving.value = false
   }
@@ -358,7 +362,9 @@ onMounted(() => void load())
       :permissions="['api.environment.write']"
       :busy="moving"
       :error="moveError"
-      @close="confirmingMove = false"
+      :alternative="joint && 'Move them together'"
+      @close="confirmingMove = false; joint = null"
+      @alternative="to => move(to, joint!)"
       @confirm="move"
     >
       The environment moves with its assets, and keeps its id.

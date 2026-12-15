@@ -23,6 +23,7 @@ import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 
 import java.util.Collection;
 import java.util.List;
@@ -30,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -116,23 +116,22 @@ public class SimulationAssetService
      * and unique within the simulation. Without a source, {@code id}, {@code name}, {@code type} and {@code properties}
      * are required.
      *
-     * @param simulation         the simulation to add it to, read in its workspace
-     * @param readableWorkspaces whether the caller reads the assets of a workspace, {@code null} for the default one: a
-     *                           source they cannot read is unknown
+     * @throws UnknownSimulationException when the simulation is not in {@code workspaceId}
+     * @throws tech.illuin.wombat.engine.workspace.WorkspaceConflictException when the source is in another workspace
      */
     @Transactional
     public SimulationAssetEntity create(
-        SimulationEntity simulation,
+        String workspaceId,
+        String simulationId,
         String id,
         String name,
         String description,
         String notes,
         String sourceAssetId,
         String type,
-        ObjectNode properties,
-        Predicate<String> readableWorkspaces
+        ObjectNode properties
     ) {
-        String simulationId = simulation.id;
+        SimulationEntity simulation = this.simulation(workspaceId, simulationId);
         if (sourceAssetId == null)
         {
             if (id == null || name == null || type == null || properties == null)
@@ -147,8 +146,8 @@ public class SimulationAssetService
         }
 
         AssetEntity source = this.assetRepository.findVisibleById(sourceAssetId)
-            .filter(asset -> this.isReadable(asset, readableWorkspaces))
             .orElseThrow(() -> new UnknownAssetException(sourceAssetId));
+        this.requireInWorkspace(simulation.workspaceId, source);
         if (type != null && !type.equals(source.type))
             throw new InvalidAssetException("Asset " + sourceAssetId + " is of type " + source.type + ", not " + type);
         if (id != null && this.repository.findOne(simulationId, id).isPresent())
@@ -183,11 +182,12 @@ public class SimulationAssetService
     }
 
     /**
-     * Replaces the definition with the source's current one, overwriting any change made to the copy. A source the
-     * caller cannot read, through {@code readableWorkspaces}, is unknown.
+     * Replaces the definition with the source's current one, overwriting any change made to the copy.
+     *
+     * @throws tech.illuin.wombat.engine.workspace.WorkspaceConflictException when the source is in another workspace
      */
     @Transactional
-    public SimulationAssetEntity sync(String workspaceId, String simulationId, String id, Predicate<String> readableWorkspaces)
+    public SimulationAssetEntity sync(String workspaceId, String simulationId, String id)
     {
         SimulationAssetEntity entity = this.get(workspaceId, simulationId, id);
         if (entity.sourceAssetId == null)
@@ -196,8 +196,7 @@ public class SimulationAssetService
         AssetEntity source = this.assetRepository.findVisibleById(entity.sourceAssetId)
             .filter(candidate -> this.isSource(entity, candidate))
             .orElseThrow(() -> new SimulationAssetConflictException("The asset " + id + " was copied from was deleted"));
-        if (!this.isReadable(source, readableWorkspaces))
-            throw new UnknownAssetException(source.id);
+        this.requireInWorkspace(workspaceId, source);
         entity.properties = this.rebind(source.properties, identity(simulationId, id, entity.type));
         entity.syncedAt = EnvironmentEntity.now();
         return entity;
@@ -278,12 +277,11 @@ public class SimulationAssetService
         return candidate;
     }
 
-    /* Through its environment's workspace */
-    private boolean isReadable(AssetEntity asset, Predicate<String> readableWorkspaces)
+    /* Through its environment */
+    private void requireInWorkspace(String simulationWorkspaceId, AssetEntity source)
     {
-        return this.environmentRepository.findVisibleById(asset.environmentId)
-            .filter(environment -> readableWorkspaces.test(environment.workspaceId))
-            .isPresent();
+        this.environmentRepository.findVisibleById(source.environmentId)
+            .ifPresent(environment -> WorkspaceService.requireSameWorkspace(simulationWorkspaceId, environment));
     }
 
     /* A simulation of another workspace is unknown */

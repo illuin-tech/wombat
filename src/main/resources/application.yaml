@@ -90,6 +90,22 @@ quarkus:
   keycloak:
     devservices:
       enabled: false
+  # OTLP export of Wombat's own metrics and logs, see doc/telemetry.md. Off unless quarkus.otel.sdk.disabled=false
+  # (QUARKUS_OTEL_SDK_DISABLED=false) and an endpoint is set; /q/metrics is served either way.
+  otel:
+    sdk:
+      disabled: true
+    # Build time: no traces, only the metrics and logs the Micrometer bridge turns on
+    traces:
+      enabled: false
+    exporter:
+      otlp:
+        # Over HTTP, the protocol Prometheus' and Loki's OTLP receivers accept (gRPC is Quarkus' default)
+        protocol: http/protobuf
+        metrics:
+          protocol: http/protobuf
+        logs:
+          protocol: http/protobuf
   micrometer:
     binder:
       netty:

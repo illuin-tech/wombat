@@ -168,6 +168,10 @@ Sampling orchestration is not shared between instances, though: so each `standal
 
 > ⚠️ In the near future Wombat will gain an orchestration layer for accommodating multi-tenant standalone/aggregator instances ; for now this is only partially supported. If this is something you need please reach out to us.
 
+## Monitoring the nodes
+
+Each instance serves its own metrics on `/q/metrics`. Workers usually run on other clusters, so it's easier for each node to push its metrics and logs to one backend next to the aggregator over OpenTelemetry. Every node tags them with its `wombat.mode` and `wombat.worker.id`: see [Telemetry](telemetry.md).
+
 ## Running it locally
 
 [`compose/demo-distributed/compose.yaml`](../compose/demo-distributed/compose.yaml) runs a ready-made setup: an aggregator on port `8080` and two workers, `east` on `8081` and `west` on `8082`, next to the Boavizta and Ecologits APIs.

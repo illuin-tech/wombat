@@ -9,6 +9,7 @@ import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
@@ -100,14 +101,14 @@ public class SimulationService
     }
 
     /**
-     * @return the name of the simulation's source environment, empty without one or once it was deleted
+     * @return the simulation's source environment, in any workspace, empty without one or once it was deleted
      */
     @Transactional
-    public Optional<String> sourceEnvironmentName(SimulationEntity simulation)
+    public Optional<EnvironmentEntity> sourceEnvironment(SimulationEntity simulation)
     {
         if (simulation.sourceEnvironmentId == null)
             return Optional.empty();
-        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId).map(environment -> environment.name);
+        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId);
     }
 
     /**

@@ -448,7 +448,7 @@ public class SimulationSandboxController
     {
         return SimulationInfo.from(
             entity,
-            this.service.sourceEnvironmentName(entity).orElse(null),
+            this.service.sourceEnvironment(entity).orElse(null),
             this.assetService.describe(this.assetService.list(entity.workspaceId, entity.id))
         );
     }

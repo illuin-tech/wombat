@@ -7,6 +7,7 @@ import { asLocalDateTime } from '@/services/format/formatters'
 import { ApiError } from '@/services/api/client'
 import { NO_DATA_REASON } from '@/services/api/impact'
 import { useAppInfo } from '@/services/auth/session'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { datesQuery, filtersFor, rememberDashboard, resetServices, servicesState } from '@/pages/impact/model/useDashboardQuery'
 import { aggregateDashboard, buildDashboardRequests, serviceOptions } from '@/pages/impact/model/dashboard'
 import { computeTimeRange } from '@/pages/impact/model/timeRange'
@@ -78,7 +79,7 @@ watch(() => [
   // Always show the effective range in the URL, so the default one can be shared as is.
   if (selected.id !== requestedId || !filters.from || !filters.to) {
     const query = { ...route.query, ...datesQuery(asLocalDateTime(selectedRange.start), asLocalDateTime(selectedRange.end)) }
-    void router.replace({ name: 'impact', params: { environment: selected.id }, query })
+    void router.replace(workspaceLocation('impact', { environment: selected.id }, query))
     return
   }
   rememberDashboard(selected.id, filters.from, filters.to)
@@ -90,7 +91,7 @@ onMounted(dashboard.loadEnvironments)
 
 function resetFilters(): void {
   resetServices()
-  void router.push({ name: 'impact', params: { environment: requestedEnvironmentId.value } })
+  void router.push(workspaceLocation('impact', { environment: requestedEnvironmentId.value }))
 }
 </script>
 

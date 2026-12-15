@@ -6,7 +6,8 @@ import { displayName, type AssetType, type EnvironmentInfo } from '@/domain/envi
 import { errorText } from '@/services/api/client'
 import { fetchEnvironmentPage, fetchLiveEnvironments } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
-import { can } from '@/services/auth/permissions'
+import { canHere } from '@/services/auth/permissions'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { useAsync } from '@/services/tools/useAsync'
 import { LIST_PAGE_SIZES, useFilter, useFilters, usePagedListing } from '@/services/tools/usePage'
@@ -47,13 +48,13 @@ const { listing, offset, size } = usePagedListing(
 )
 const statusOptions = (Object.keys(STATUS_LABELS) as EnvironmentStatus[]).map(value => ({ value, label: STATUS_LABELS[value] }))
 const statusSummary = computed(() => statuses.value.length === 0 ? 'Any status' : statuses.value.map(status => STATUS_LABELS[status]).join(', '))
-const canCreate = computed(() => can(appInfo.value?.user, 'ui.environments.manage') && can(appInfo.value?.user, 'api.environment.write'))
+const canCreate = computed(() => canHere(appInfo.value?.user, 'ui.environments.manage') && canHere(appInfo.value?.user, 'api.environment.write'))
 const filtered = computed(() => query.value !== '' || statuses.value.length > 0)
 const error = computed(() => listing.error.value ?? context.error.value)
 const skeletonRows = [0, 1, 2]
 
 function open(environment: EnvironmentInfo): void {
-  void router.push({ name: 'environment', params: { id: environment.id } })
+  void router.push(workspaceLocation('environment', { id: environment.id }))
 }
 
 onMounted(() => context.run())
@@ -63,7 +64,7 @@ onMounted(() => context.run())
   <div class="main">
     <div class="list-head">
       <PageHead title="Environments" description="The environments Wombat monitors, and their assets." />
-      <RouterLink v-if="canCreate" class="btn-apply btn-link" :to="{ name: 'environment-create' }" id="newEnvironment">New environment</RouterLink>
+      <RouterLink v-if="canCreate" class="btn-apply btn-link" :to="workspaceLocation('environment-create')" id="newEnvironment">New environment</RouterLink>
     </div>
 
     <div v-if="error" class="form-error" role="alert">{{ errorText(error) }}</div>

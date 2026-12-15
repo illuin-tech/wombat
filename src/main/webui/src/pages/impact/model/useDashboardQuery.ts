@@ -1,6 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue'
 import type { LocationQuery, LocationQueryRaw, RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 import { parseServices, type ServicesSelection } from '@/pages/impact/model/servicesQuery'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
 
 export interface DashboardFilters {
   environment: string
@@ -21,6 +22,8 @@ export interface ServicesState {
 
 /** Last dashboard the user looked at, so the header links bring them back to it. */
 export interface LastDashboard {
+  /** Null for the default workspace. */
+  workspace: string | null
   environment: string | null
   from: string | null
   to: string | null
@@ -34,7 +37,7 @@ function emptyState(): ServicesState {
 }
 
 function emptyLastDashboard(): LastDashboard {
-  return { environment: null, from: null, to: null }
+  return { workspace: null, environment: null, from: null, to: null }
 }
 
 function nullableString(value: unknown): value is string | null {
@@ -68,8 +71,8 @@ export function loadServicesState(storage?: Pick<Storage, 'getItem'>): ServicesS
 }
 
 export function loadLastDashboard(storage?: Pick<Storage, 'getItem'>): LastDashboard {
-  return readStored(LAST_DASHBOARD_KEY, ({ environment, from, to }) =>
-    nullableString(environment) && nullableString(from) && nullableString(to) ? { environment, from, to } : null,
+  return readStored(LAST_DASHBOARD_KEY, ({ workspace = null, environment, from, to }) =>
+    nullableString(workspace) && nullableString(environment) && nullableString(from) && nullableString(to) ? { workspace, environment, from, to } : null,
   emptyLastDashboard, storage)
 }
 
@@ -117,14 +120,17 @@ export function resetServices(): void {
 
 export function rememberDashboard(environment: string, from: string | null, to: string | null): void {
   const current = lastDashboard.value
-  if (current.environment === environment && current.from === from && current.to === to) return
-  lastDashboard.value = { environment, from, to }
+  const workspace = currentWorkspace.value
+  if (current.workspace === workspace && current.environment === environment && current.from === from && current.to === to) return
+  lastDashboard.value = { workspace, environment, from, to }
 }
 
-/** Where the header links lead: the last dashboard looked at, or the default one through `/`. */
+/** Where the header links lead: the last dashboard looked at in the current workspace, or its home. */
 export const lastDashboardLocation = computed<RouteLocationRaw>(() => {
-  const { environment, from, to } = lastDashboard.value
-  return environment ? { name: 'impact', params: { environment }, query: datesQuery(from, to) } : { name: 'home' }
+  const { workspace, environment, from, to } = lastDashboard.value
+  return environment && workspace === currentWorkspace.value
+    ? workspaceLocation('impact', { environment }, datesQuery(from, to))
+    : workspaceLocation('home')
 })
 
 /** Route guard moving the `services` of bookmarks predating the stored selection out of the URL. */
@@ -133,7 +139,7 @@ export function importQueryServices(to: RouteLocationNormalized): RouteLocationR
   const environment = String(to.params.environment ?? '')
   applyServices(environment, many(to.query.services))
   const { services: _ignored, ...query } = to.query
-  return { name: 'impact', params: { environment }, query, hash: to.hash, replace: true }
+  return { name: to.name, params: to.params, query, hash: to.hash, replace: true }
 }
 
 /** Where `/` and legacy `/?environment=x&from=…` bookmarks land. */
@@ -142,5 +148,5 @@ export function legacyRedirect(query: LocationQuery, environmentIds: string[]): 
   const environment = requested && environmentIds.includes(requested) ? requested : environmentIds[0]
   if (!environment) return null
   const { environment: _ignored, ...rest } = query
-  return { name: 'impact', params: { environment }, query: rest }
+  return workspaceLocation('impact', { environment }, rest)
 }

@@ -14,7 +14,8 @@ import {
   type EnvironmentFields,
 } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
-import { can } from '@/services/auth/permissions'
+import { can, canHere } from '@/services/auth/permissions'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -66,8 +67,8 @@ const assetEditorOpen = ref(false)
 
 const user = computed(() => appInfo.value?.user)
 const locked = computed(() => environment.value?.provisioned ?? false)
-const canEditEnvironment = computed(() => creating.value || (can(user.value, 'api.environment.write') && !locked.value))
-const canEditAssets = computed(() => can(user.value, 'api.asset.write') && !locked.value && !creating.value)
+const canEditEnvironment = computed(() => creating.value || (canHere(user.value, 'api.environment.write') && !locked.value))
+const canEditAssets = computed(() => canHere(user.value, 'api.asset.write') && !locked.value && !creating.value)
 /* The asset editor saves into this environment */
 const assetAdapter = computed<AssetEditorAdapter | null>(() => {
   const environmentId = environment.value?.id
@@ -159,7 +160,7 @@ async function create(): Promise<void> {
   try {
     const created = await createEnvironment({ id: id.value, ...fields() })
     show(created)
-    await router.replace({ name: 'environment', params: { id: created.id } })
+    await router.replace(workspaceLocation('environment', { id: created.id }))
   } catch (caught) {
     creationError.value = errorText(caught)
   } finally {
@@ -174,7 +175,7 @@ async function remove(): Promise<void> {
     await deleteEnvironment(environment.value!.id)
     autosave.reset(fields())
     confirmingDelete.value = false
-    await router.push({ name: 'environments' })
+    await router.push(workspaceLocation('environments'))
   } catch (caught) {
     deleteError.value = errorText(caught)
   } finally {
@@ -211,7 +212,7 @@ onMounted(() => void load())
 
 <template>
   <div class="main form-page">
-    <RouterLink class="back-link" :to="{ name: 'environments' }">← Environments</RouterLink>
+    <RouterLink class="back-link" :to="workspaceLocation('environments')">← Environments</RouterLink>
 
     <NoticeCard v-if="loadError" title="This environment could not be loaded" tone="error">{{ loadError }}</NoticeCard>
 

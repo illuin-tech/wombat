@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { can, settingsLinks } from '@/services/auth/permissions'
+import { can, canHere, settingsLinks } from '@/services/auth/permissions'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { useDropdown } from '@/layout/useDropdown'
 import { lastDashboardLocation } from '@/pages/impact/model/useDashboardQuery'
@@ -11,9 +12,9 @@ const route = useRoute()
 const links = computed(() => settingsLinks(appInfo.value?.user))
 const onEnvironments = computed(() => typeof route.name === 'string' && route.name.startsWith('environment'))
 const onMonitor = computed(() => route.name === 'home' || route.name === 'impact' || onEnvironments.value)
-const showEnvironments = computed(() => can(appInfo.value?.user, 'ui.environments.read'))
+const showEnvironments = computed(() => canHere(appInfo.value?.user, 'ui.environments.read'))
 const onSimulations = computed(() => typeof route.name === 'string' && route.name.startsWith('simulation'))
-const showSimulations = computed(() => can(appInfo.value?.user, 'ui.simulations.read'))
+const showSimulations = computed(() => canHere(appInfo.value?.user, 'ui.simulations.read'))
 const onEncyclopaedia = computed(() => typeof route.name === 'string' && route.name.startsWith('encyclopaedia'))
 const showEncyclopaedia = computed(() => can(appInfo.value?.user, 'ui.encyclopaedia.read'))
 const inSettings = computed(() => links.value.some(link => route.path === link.to || route.path.startsWith(`${link.to}/`)))
@@ -45,7 +46,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
           </svg>
         </RouterLink>
         <div class="header-nav-dropdown">
-          <RouterLink class="header-nav-item" :to="{ name: 'environments' }" :aria-current="onEnvironments ? 'page' : undefined" id="environmentsLink">
+          <RouterLink class="header-nav-item" :to="workspaceLocation('environments')" :aria-current="onEnvironments ? 'page' : undefined" id="environmentsLink">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2 2 7l10 5 10-5-10-5z" />
               <path d="m2 17 10 5 10-5" />
@@ -59,7 +60,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
         <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
         Monitor
       </RouterLink>
-      <RouterLink v-if="showSimulations" class="header-nav-link" :to="{ name: 'simulations' }" :aria-current="onSimulations ? 'page' : undefined" id="simulationsLink">
+      <RouterLink v-if="showSimulations" class="header-nav-link" :to="workspaceLocation('simulations')" :aria-current="onSimulations ? 'page' : undefined" id="simulationsLink">
         <svg class="header-nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6" /><path d="M10 3v6l-5.5 10a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3" /><path d="M7.5 15h9" /></svg>
         Simulate
       </RouterLink>

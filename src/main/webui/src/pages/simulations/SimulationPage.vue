@@ -27,7 +27,8 @@ import {
   updateSimulationAsset,
   type SimulationFields,
 } from '@/services/api/simulations'
-import { can } from '@/services/auth/permissions'
+import { can, canHere, canIn } from '@/services/auth/permissions'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { useAutosave } from '@/services/tools/useAutosave'
 import { autosaveStatusText, useAutosaveGuard } from '@/services/tools/useAutosaveGuard'
@@ -76,7 +77,9 @@ const impactShown = ref(true)
 const costShown = ref(true)
 
 const user = computed(() => appInfo.value?.user)
-const canEdit = computed(() => can(user.value, 'ui.simulations.manage') && can(user.value, 'api.simulation.write'))
+const canEdit = computed(() => canHere(user.value, 'ui.simulations.manage') && canHere(user.value, 'api.simulation.write'))
+/* The source may be in another workspace, which the user may not read */
+const canReadSource = computed(() => canIn(user.value, 'ui.environments.read', simulation.value?.sourceEnvironmentWorkspaceId ?? null))
 const typesByName = computed(() => assetTypesByName(modules.value))
 const nameProblem = computed(() => nameError(form.name))
 const descriptionProblem = computed(() => descriptionError(form.description))
@@ -149,7 +152,7 @@ async function remove(): Promise<void> {
     await deleteSimulation(simulation.value!.id)
     autosave.reset(fields())
     confirmingDelete.value = false
-    await router.push({ name: 'simulations' })
+    await router.push(workspaceLocation('simulations'))
   } catch (caught) {
     deleteError.value = errorText(caught)
   } finally {
@@ -233,7 +236,7 @@ onMounted(() => void load())
 
 <template>
   <div class="main form-page">
-    <RouterLink class="back-link" :to="{ name: 'simulations' }">← Simulations</RouterLink>
+    <RouterLink class="back-link" :to="workspaceLocation('simulations')">← Simulations</RouterLink>
 
     <NoticeCard v-if="loadError" title="This simulation could not be loaded" tone="error">{{ loadError }}</NoticeCard>
 
@@ -256,10 +259,11 @@ onMounted(() => void load())
             <code class="record-id">{{ simulation.id }}</code>
             <span v-if="sourceEnvironmentRemoved(simulation)" class="sim-source removed">Source environment removed</span>
             <RouterLink
-              v-else-if="simulation.sourceEnvironmentId"
+              v-else-if="simulation.sourceEnvironmentId && canReadSource"
               class="sim-source"
-              :to="{ name: 'environment', params: { id: simulation.sourceEnvironmentId } }"
+              :to="workspaceLocation('environment', { id: simulation.sourceEnvironmentId }, undefined, simulation.sourceEnvironmentWorkspaceId ?? null)"
             >From {{ simulation.sourceEnvironmentName }}</RouterLink>
+            <span v-else-if="simulation.sourceEnvironmentId" class="sim-source">From {{ simulation.sourceEnvironmentName }}</span>
           </div>
 
           <div class="record-description">

@@ -1,3 +1,5 @@
+import { currentWorkspace, workspaceUrl } from '@/services/tools/workspace'
+
 /** Status returned by Quarkus OIDC instead of an IdP redirect when an XHR hits an expired session. */
 export const SESSION_EXPIRED_STATUS = 499
 
@@ -59,6 +61,18 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   messages?: StatusMessages
+  /** The workspace an endpoint of {@link WORKSPACE_ENDPOINTS} acts in, `null` for the default one: the current one when absent. */
+  workspace?: string | null
+}
+
+/** The endpoints acting in the workspace their `workspace` parameter names, the default one when absent. */
+const WORKSPACE_ENDPOINTS = ['/api/environments', '/api/assets', '/api/simulation/sandbox', '/api/impact']
+
+function inWorkspace(url: string, workspace: string | null | undefined): string {
+  const path = url.split('?')[0]
+  if (!WORKSPACE_ENDPOINTS.some(endpoint => path === endpoint || path.startsWith(`${endpoint}/`)))
+    return url
+  return workspaceUrl(url, workspace === undefined ? currentWorkspace.value : workspace)
 }
 
 export async function request<T>(url: string, options: RequestOptions = {}): Promise<T> {
@@ -74,7 +88,7 @@ export async function requestResponse<T>(url: string, options: RequestOptions = 
   if (options.body !== undefined)
     headers['Content-Type'] = 'application/json'
 
-  const response = await fetch(url, {
+  const response = await fetch(inWorkspace(url, options.workspace), {
     method: options.method ?? 'GET',
     headers,
     credentials: 'same-origin',
@@ -110,7 +124,7 @@ export async function requestPage<T>(url: string, query: ListQuery, options: Req
     for (const item of Array.isArray(value) ? value : [value])
       if (item !== null && item !== undefined && item !== '' && item !== false)
         params.append(key, String(item))
-  const response = await requestResponse<T[]>(params.size > 0 ? `${url}?${params}` : url, options)
+  const response = await requestResponse<T[]>(params.size > 0 ? `${url}${url.includes('?') ? '&' : '?'}${params}` : url, options)
   const total = statusMetadata(response.status).total
   return { rows: response.payload, total: typeof total === 'number' ? total : response.payload.length }
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
 import { permissionGuard } from '@/services/auth/guard'
-import { settingsLinks } from '@/services/auth/permissions'
+import { canAnywhere, canHere, canIn, settingsLinks } from '@/services/auth/permissions'
+import { currentWorkspace } from '@/services/tools/workspace'
 
 function route(meta: RouteLocationNormalized['meta'], fullPath = '/users'): RouteLocationNormalized {
   return { meta, fullPath } as RouteLocationNormalized
@@ -36,5 +37,39 @@ describe('settings menu links', () => {
     expect(settingsLinks({ permissions: ['ui.users.read', 'ui.apikeys.manage'] }).map(link => link.to)).toEqual(['/api-keys', '/users'])
     expect(settingsLinks({ permissions: ['ui.users.read', 'ui.apikeys.manage', 'ui.modules.read'] }).map(link => link.label)).toEqual(['Modules', 'API keys', 'Users'])
     expect(settingsLinks(null)).toEqual([])
+  })
+})
+
+describe('permissions in workspaces', () => {
+  const member = {
+    permissions: ['ui.apikeys.manage'],
+    workspaces: [{ id: 'team-a', permissions: ['ui.environments.read'] }],
+  }
+  const admin = { permissions: ['ui.environments.read'], everyWorkspace: ['ui.environments.read'] }
+
+  it('hold in the default workspace from the user\'s own, and in a named one from their grants there', () => {
+    expect(canIn(member, 'ui.environments.read', 'team-a')).toBe(true)
+    expect(canIn(member, 'ui.environments.read', 'team-b')).toBe(false)
+    expect(canIn(member, 'ui.environments.read', null)).toBe(false)
+    expect(canIn(admin, 'ui.environments.read', 'team-b')).toBe(true)
+    expect(canAnywhere(member, 'ui.environments.read')).toBe(true)
+    expect(canAnywhere(member, 'ui.simulations.read')).toBe(false)
+  })
+
+  it('hold in the current workspace for the pages', () => {
+    currentWorkspace.value = 'team-a'
+    expect(canHere(member, 'ui.environments.read')).toBe(true)
+    currentWorkspace.value = null
+    expect(canHere(member, 'ui.environments.read')).toBe(false)
+  })
+
+  it('are checked in the workspace of a page, and home opens to a member of any workspace', async () => {
+    const check = permissionGuard(async () => member) as (to: RouteLocationNormalized) => Promise<unknown>
+    const page = (workspace: string) => ({ name: 'w-environments', meta: { permission: 'ui.environments.read', workspacePage: true }, params: { workspace }, fullPath: `/w/${workspace}/environments` })
+
+    expect(await check(page('team-a') as unknown as RouteLocationNormalized)).toBe(true)
+    expect(await check(page('team-b') as unknown as RouteLocationNormalized)).toEqual({ name: 'forbidden', query: { from: '/w/team-b/environments' }, replace: true })
+    const home = { name: 'home', meta: { permission: 'ui.environments.read', workspacePage: true }, params: {}, fullPath: '/' }
+    expect(await check(home as unknown as RouteLocationNormalized)).toBe(true)
   })
 })

@@ -7,7 +7,8 @@ import {encodeFilters, includedServices} from '@/pages/impact/model/dashboard'
 import {applyServices, datesQuery} from '@/pages/impact/model/useDashboardQuery'
 import DropdownPicker from '@/components/DropdownPicker.vue'
 import DateRangePicker from '@/components/DateRangePicker.vue'
-import {can} from '@/services/auth/permissions'
+import {canHere} from '@/services/auth/permissions'
+import {workspaceLocation} from '@/services/tools/workspace'
 import {useAppInfo} from '@/services/auth/session'
 
 const props = defineProps<{
@@ -26,7 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{reset: []}>()
 const router = useRouter()
 const {appInfo} = useAppInfo()
-const canConfigure = computed(() => can(appInfo.value?.user, 'ui.environments.read'))
+const canConfigure = computed(() => canHere(appInfo.value?.user, 'ui.environments.read'))
 const environmentId = ref(props.environmentId)
 const from = ref(props.from)
 const to = ref(props.to)
@@ -57,13 +58,13 @@ function selectEnvironment(values: string[]): void {
   const selected = values[0]
   if (!selected || selected === environmentId.value) return
   environmentId.value = selected
-  void router.push({name: 'impact', params: {environment: selected}, query: datesQuery(from.value, to.value)})
+  void router.push(workspaceLocation('impact', {environment: selected}, datesQuery(from.value, to.value)))
 }
 
 /** Puts the picked dates in the URL, skipping the navigation when they did not change. */
 function applyDates(): void {
   if (from.value !== props.from || to.value !== props.to)
-    void router.push({name: 'impact', params: {environment: environmentId.value}, query: datesQuery(from.value, to.value)})
+    void router.push(workspaceLocation('impact', {environment: environmentId.value}, datesQuery(from.value, to.value)))
 }
 
 /** The picker emits `from` then `to`, so the range is complete, and applied right away, once `to` arrives. */
@@ -99,7 +100,7 @@ function apply(): void {
       <span class="filter-label">Environment</span>
       <div class="picker-addon">
         <DropdownPicker picker-id="envPicker" input-name="environment" label="Environment" :options="environmentOptions" :model-value="[environmentId]" :summary="environmentSummary" :multiple="false" :disabled="environmentsLoading || environments.length === 0" @update:model-value="selectEnvironment" />
-        <RouterLink v-if="canConfigure" id="envConfigure" class="picker-addon-button" :to="{name: 'environment', params: {id: environmentId}}" title="Configure the environment" aria-label="Configure the environment">
+        <RouterLink v-if="canConfigure" id="envConfigure" class="picker-addon-button" :to="workspaceLocation('environment', {id: environmentId})" title="Configure the environment" aria-label="Configure the environment">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
         </RouterLink>
       </div>

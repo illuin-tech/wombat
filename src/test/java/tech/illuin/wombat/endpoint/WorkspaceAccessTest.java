@@ -182,7 +182,8 @@ class WorkspaceAccessTest
             .body(Map.of("id", SIMULATION, "name", "Copy", "sourceEnvironmentId", ENVIRONMENT))
             .when().post("/api/simulation/sandbox")
             .then()
-            .statusCode(201);
+            .statusCode(201)
+            .body("payload.sourceEnvironmentWorkspaceId", is(WORKSPACE));
     }
 
     @Test

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { workspaceLocation } from '@/services/tools/workspace'
 /** A shortcut to the environment's dashboard, which only shows enabled environments with recognized assets. */
 defineProps<{ environmentId: string; live: boolean; compact?: boolean }>()
 </script>
@@ -8,7 +9,7 @@ defineProps<{ environmentId: string; live: boolean; compact?: boolean }>()
     v-if="live"
     class="dashboard-link"
     :class="{ compact }"
-    :to="{ name: 'impact', params: { environment: environmentId } }"
+    :to="workspaceLocation('impact', { environment: environmentId })"
     title="Open in the dashboard"
     @click.stop
   >

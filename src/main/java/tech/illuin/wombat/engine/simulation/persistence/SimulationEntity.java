@@ -39,6 +39,10 @@ public class SimulationEntity
     @Column(name = "source_environment_id")
     public String sourceEnvironmentId;
 
+    /** {@code null} in the default workspace. */
+    @Column(name = "workspace_id")
+    public String workspaceId;
+
     @Column(name = "created_at", nullable = false, columnDefinition = "INTEGER")
     public Instant createdAt;
 

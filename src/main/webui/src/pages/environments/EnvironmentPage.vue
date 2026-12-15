@@ -14,11 +14,14 @@ import {
   type EnvironmentFields,
 } from '@/services/api/environments'
 import { fetchModules } from '@/services/api/modules'
-import { can } from '@/services/auth/permissions'
+import { can, canHere } from '@/services/auth/permissions'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import LockBadge from '@/components/LockBadge.vue'
+import MoveDialog from '@/components/MoveDialog.vue'
+import { jointMove, moveItems, type Moved } from '@/services/api/workspaces'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
@@ -61,13 +64,19 @@ const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
 
+const confirmingMove = ref(false)
+const moving = ref(false)
+const moveError = ref<string | null>(null)
+/* What a refused move offers to move together instead */
+const joint = ref<Moved | null>(null)
+
 const editedAsset = ref<AssetInfo | null>(null)
 const assetEditorOpen = ref(false)
 
 const user = computed(() => appInfo.value?.user)
 const locked = computed(() => environment.value?.provisioned ?? false)
-const canEditEnvironment = computed(() => creating.value || (can(user.value, 'api.environment.write') && !locked.value))
-const canEditAssets = computed(() => can(user.value, 'api.asset.write') && !locked.value && !creating.value)
+const canEditEnvironment = computed(() => creating.value || (canHere(user.value, 'api.environment.write') && !locked.value))
+const canEditAssets = computed(() => canHere(user.value, 'api.asset.write') && !locked.value && !creating.value)
 /* The asset editor saves into this environment */
 const assetAdapter = computed<AssetEditorAdapter | null>(() => {
   const environmentId = environment.value?.id
@@ -159,7 +168,7 @@ async function create(): Promise<void> {
   try {
     const created = await createEnvironment({ id: id.value, ...fields() })
     show(created)
-    await router.replace({ name: 'environment', params: { id: created.id } })
+    await router.replace(workspaceLocation('environment', { id: created.id }))
   } catch (caught) {
     creationError.value = errorText(caught)
   } finally {
@@ -174,11 +183,29 @@ async function remove(): Promise<void> {
     await deleteEnvironment(environment.value!.id)
     autosave.reset(fields())
     confirmingDelete.value = false
-    await router.push({ name: 'environments' })
+    await router.push(workspaceLocation('environments'))
   } catch (caught) {
     deleteError.value = errorText(caught)
   } finally {
     deleting.value = false
+  }
+}
+
+/* Saved first: the page then follows the environment to its workspace */
+async function move(to: string | null, items: Moved = { environments: [environment.value!.id], simulations: [] }): Promise<void> {
+  moving.value = true
+  moveError.value = null
+  joint.value = null
+  try {
+    await autosave.flush()
+    await moveItems(items, to)
+    confirmingMove.value = false
+    await router.push(workspaceLocation('environment', { id: environment.value!.id }, undefined, to))
+  } catch (caught) {
+    moveError.value = errorText(caught)
+    joint.value = jointMove(caught)
+  } finally {
+    moving.value = false
   }
 }
 
@@ -211,7 +238,7 @@ onMounted(() => void load())
 
 <template>
   <div class="main form-page">
-    <RouterLink class="back-link" :to="{ name: 'environments' }">← Environments</RouterLink>
+    <RouterLink class="back-link" :to="workspaceLocation('environments')">← Environments</RouterLink>
 
     <NoticeCard v-if="loadError" title="This environment could not be loaded" tone="error">{{ loadError }}</NoticeCard>
 
@@ -268,6 +295,7 @@ onMounted(() => void load())
           <ToggleSwitch v-model="form.active" label="Active" :disabled="!canEditEnvironment" />
           <template v-if="!creating && environment">
             <DashboardLink :environment-id="environment.id" :live="live" />
+            <button v-if="canEditEnvironment" class="btn-reset record-move" type="button" @click="confirmingMove = true">Move to…</button>
             <!-- The explanation sits on a wrapper: a disabled button gets no hover, hence no tooltip, in some browsers -->
             <span v-if="canEditEnvironment" class="record-delete-wrapper" :title="deleteBlockedReason ?? undefined">
               <button class="btn-danger record-delete" type="button" :disabled="deleteBlockedReason !== null" @click="confirmingDelete = true">Delete</button>
@@ -325,6 +353,22 @@ onMounted(() => void load())
     >
       The environment leaves the dashboard; its past metrics are kept.
     </ConfirmDeleteDialog>
+
+    <MoveDialog
+      v-if="environment"
+      :open="confirmingMove"
+      :title="`Move ${displayName(environment)}`"
+      :from="currentWorkspace"
+      :permissions="['api.environment.write']"
+      :busy="moving"
+      :error="moveError"
+      :alternative="joint && 'Move them together'"
+      @close="confirmingMove = false; joint = null"
+      @alternative="to => move(to, joint!)"
+      @confirm="move"
+    >
+      The environment moves with its assets, and keeps its id.
+    </MoveDialog>
 
     <ConfirmDialog v-if="guard.leaving.value" open title="Leave without saving?" confirm-label="Leave" @close="guard.stay()" @confirm="guard.leave()">
       Some changes could not be saved.

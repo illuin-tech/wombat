@@ -19,6 +19,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
@@ -26,7 +27,6 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
@@ -43,6 +43,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.persistence.micrometer.MicrometerMetricPersister;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.engine.impact.llm.LLMModelMetricRepository;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
@@ -107,6 +108,9 @@ class DistributedSetupTest
 
     @Inject
     EnvironmentRepository environments;
+
+    @Inject
+    WorkspaceRepository workspaces;
 
     @Inject
     ApiKeyService keys;
@@ -231,6 +235,22 @@ class DistributedSetupTest
         assertNull(this.asset("east.east-anthropic"));
     }
 
+    /* The workspace is part of the declaration: the aggregator creates a missing one, and two workers must agree on it. */
+    @Test
+    void workers_declareTheWorkspaceOfTheirEnvironments()
+    {
+        this.east.declare(new MonitoredEnvironments(Map.of("fleet", new MonitoredEnvironment("fleet", "fleet-ws", List.of(cluster("fleet", "fleet-cluster"))))));
+
+        assertEquals("fleet-ws", this.environments.findById("fleet").workspaceId);
+        assertEquals("fleet-ws", this.workspaces.findById("fleet-ws").name);
+
+        FeignException rejected = assertThrows(FeignException.class, () -> this.west.declare(
+            new MonitoredEnvironments(Map.of("fleet", new MonitoredEnvironment("fleet", "other-ws", List.of(cluster("fleet", "fleet-cluster")))))
+        ));
+        assertEquals(409, rejected.status());
+        assertNull(this.workspaces.findById("other-ws"));
+    }
+
     @Test
     void worker_cannotDeclareWithAnUppercaseId()
     {
@@ -264,7 +284,7 @@ class DistributedSetupTest
 
     private static MonitoredEnvironments environment(String id, Asset... assets)
     {
-        return new MonitoredEnvironments(Map.of(id, new Environment(id, List.of(assets))));
+        return new MonitoredEnvironments(Map.of(id, new MonitoredEnvironment(id, null, List.of(assets))));
     }
 
     private static KubernetesAPIAsset cluster(String environment, String id)

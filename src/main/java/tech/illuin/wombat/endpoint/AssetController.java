@@ -1,9 +1,10 @@
 package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +28,9 @@ import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.model.AssetInfo;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,17 +41,22 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  * The assets of every environment. Those declared by the monitored-environments file or a worker are provisioned, kept
  * in sync by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler} and read-only here; the others are
  * managed through this API. Soft-deleted assets are unknown.
+ * <p>
+ * Every endpoint acts in the workspace named by {@code workspace}, the default one when absent: an asset belongs to its
+ * environment's workspace, and is unknown from any other.
  */
 @Path("api/assets")
 @EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_ASSET_READ)
+@PermissionInWorkspace(Permission.API_ASSET_READ)
 public class AssetController
 {
     private final AssetService service;
+    private final SecurityIdentity identity;
 
-    public AssetController(AssetService service)
+    public AssetController(AssetService service, SecurityIdentity identity)
     {
         this.service = service;
+        this.identity = identity;
     }
 
     @GET
@@ -58,14 +66,11 @@ public class AssetController
         @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = AssetInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown environment")
-    public Response<List<AssetInfo>> list(@QueryParam("environmentId") String environmentId)
+    public Response<List<AssetInfo>> list(@QueryParam("workspace") String workspace, @QueryParam("environmentId") String environmentId)
     {
         try {
-            return Response.success(
-                this.service.list(Optional.ofNullable(environmentId)).stream()
-                    .map(AssetInfo::from)
-                    .toList()
-            );
+            List<AssetEntity> assets = this.service.list(workspace, Optional.ofNullable(environmentId));
+            return Response.success(assets.stream().map(AssetInfo::from).toList());
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -80,10 +85,10 @@ public class AssetController
         @SchemaProperty(name = "payload", implementation = AssetInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown asset")
-    public Response<AssetInfo> get(@PathParam("id") String id)
+    public Response<AssetInfo> get(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.get(id)));
+            return Response.success(AssetInfo.from(this.service.get(workspace, id)));
         }
         catch (UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -98,10 +103,10 @@ public class AssetController
         @SchemaProperty(name = "payload", implementation = AssetInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown asset")
-    public Response<AssetInfo> getByUuid(@PathParam("uuid") String uuid)
+    public Response<AssetInfo> getByUuid(@QueryParam("workspace") String workspace, @PathParam("uuid") String uuid)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.getByUuid(uuid)));
+            return Response.success(AssetInfo.from(this.service.getByUuid(workspace, uuid)));
         }
         catch (UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -109,7 +114,7 @@ public class AssetController
     }
 
     @POST
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -120,12 +125,14 @@ public class AssetController
     @APIResponse(responseCode = "400", description = "Invalid payload, unknown asset type or invalid properties")
     @APIResponse(responseCode = "404", description = "Unknown environment")
     @APIResponse(responseCode = "409", description = "An asset with this id already exists")
-    public Response<AssetInfo> create(@NotNull @Valid AssetCreateRequest request)
+    public Response<AssetInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid AssetCreateRequest request)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.create(
-                request.id(), request.environmentId(), request.name(), request.type(), request.description(), request.disabled(), request.properties()
-            )));
+            AssetEntity asset = this.service.create(
+                workspace, request.id(), request.environmentId(), request.name(), request.type(), request.description(), request.disabled(), request.properties(),
+                Caller.grants(this.identity).allowing(Permission.API_ASSET_WRITE)
+            );
+            return Response.success(AssetInfo.from(asset));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -140,7 +147,7 @@ public class AssetController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -150,10 +157,11 @@ public class AssetController
     @APIResponse(responseCode = "400", description = "Invalid payload or properties")
     @APIResponse(responseCode = "404", description = "Unknown asset")
     @APIResponse(responseCode = "409", description = "The asset is provisioned")
-    public Response<AssetInfo> update(@PathParam("id") String id, @NotNull @Valid AssetUpdateRequest request)
+    public Response<AssetInfo> update(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid AssetUpdateRequest request)
     {
         try {
-            return Response.success(AssetInfo.from(this.service.update(id, request.name(), request.description(), request.disabled(), request.properties())));
+            AssetEntity updated = this.service.update(workspace, id, request.name(), request.description(), request.disabled(), request.properties());
+            return Response.success(AssetInfo.from(updated));
         }
         catch (UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());
@@ -168,14 +176,14 @@ public class AssetController
 
     @DELETE
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ASSET_WRITE)
+    @PermissionInWorkspace(Permission.API_ASSET_WRITE)
     @APIResponse(responseCode = "204", description = "Soft-deleted")
     @APIResponse(responseCode = "404", description = "Unknown asset")
     @APIResponse(responseCode = "409", description = "The asset is provisioned")
-    public void delete(@PathParam("id") String id)
+    public void delete(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            this.service.delete(id);
+            this.service.delete(workspace, id);
         }
         catch (UnknownAssetException e) {
             throw new NotFoundException(e.getMessage());

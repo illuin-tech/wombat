@@ -65,6 +65,16 @@
 .confirm-delete code { font-family: monospace; color: var(--text); }
 .confirm-delete-input { font-family: monospace; }
 
+/* Moving to another workspace: the targets, searched, then picked */
+.move-dialog { display: flex; flex-direction: column; gap: 14px; }
+.move-dialog-text { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.move-dialog-text:empty { display: none; }
+.pick-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: none; }
+.pick-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
+.pick-option { display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 13px; cursor: pointer; }
+.pick-option:hover, .pick-option:has(input:checked) { background: var(--accent-green-soft); }
+.pick-list .form-hint { padding: 8px 10px; }
+
 /* A button showing only an icon, which says what it does through its aria-label and title */
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 50%; color: var(--text-muted); cursor: pointer; transition: color 0.15s, border-color 0.15s; }
 .icon-button:hover, .icon-button:focus-visible { color: var(--accent-green); border-color: var(--accent-green); outline: none; }
@@ -116,6 +126,8 @@ select:disabled { opacity: 0.5; cursor: not-allowed; }
 .search-input { background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 6px 12px; border-radius: var(--radius-sm); outline: none; min-width: 220px; transition: border-color 0.15s, box-shadow 0.15s; }
 .search-input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }
 .table-empty { padding: 22px 26px; font-size: 13px; color: var(--text-dim); }
+/* What a table is about, between its head and its rows */
+.table-note { padding: 12px 26px 4px; font-size: 12px; color: var(--text-dim); line-height: 1.5; }
 .list-pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
 .list-pager-buttons { display: flex; align-items: center; gap: 8px; }
 .list-pager-size { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
@@ -235,3 +247,18 @@ code.wombat-mark { padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1
   .asset-editor-fields { grid-template-columns: 1fr; }
   .creation-choice { grid-template-columns: 1fr; }
 }
+
+/* EmojiPicker */
+.emoji-picker { position: relative; display: inline-flex; }
+.emoji-picker-trigger { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.emoji-picker-trigger:hover, .emoji-picker-trigger[aria-expanded="true"] { border-color: var(--accent-green); }
+.emoji-picker-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 100; width: 300px; padding: 8px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow); }
+.emoji-picker-sections { max-height: 280px; overflow-y: auto; }
+.emoji-picker-heading { display: block; margin: 8px 4px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim); }
+.emoji-picker-sections > :first-child .emoji-picker-heading { margin-top: 0; }
+.emoji-picker-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emoji-picker-option { height: 32px; border: none; border-radius: 6px; background: none; font-size: 18px; cursor: pointer; }
+.emoji-picker-option:hover, .emoji-picker-option.picked { background: var(--accent-green-soft); }
+.emoji-picker-foot { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.emoji-picker-foot input { flex: 1; min-width: 0; background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 6px 10px; border-radius: var(--radius-sm); outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.emoji-picker-foot input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px rgba(22,163,74,0.12); }

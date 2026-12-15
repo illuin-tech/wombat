@@ -17,14 +17,19 @@ import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepo
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Manages the assets created through the API. Provisioned ones (declared by the monitored-environments file or a
  * worker) are read-only here, see {@link EnvironmentReconciler}; soft-deleted ones are unknown. Every change is
  * historized, like those of the reconciler.
+ * <p>
+ * Each method acts in one workspace, {@code null} for the default one: an asset belongs to its environment's workspace,
+ * and is unknown from any other.
  */
 @ApplicationScoped
 public class AssetService
@@ -55,36 +60,52 @@ public class AssetService
     }
 
     @Transactional
-    public List<AssetEntity> list(Optional<String> environmentId)
+    public List<AssetEntity> list(String workspaceId, Optional<String> environmentId)
     {
         if (environmentId.isEmpty())
-            return this.repository.findVisible();
-        this.environment(environmentId.get());
+            return this.repository.findVisibleByEnvironments(this.environmentRepository.findVisibleIds(workspaceId));
+        this.environment(workspaceId, environmentId.get());
         return this.repository.findVisibleByEnvironment(environmentId.get());
     }
 
     @Transactional
-    public AssetEntity get(String id)
+    public AssetEntity get(String workspaceId, String id)
     {
-        return this.repository.findVisibleById(id).orElseThrow(() -> new UnknownAssetException(id));
+        return this.repository.findVisibleById(id)
+            .filter(asset -> this.isIn(asset, workspaceId))
+            .orElseThrow(() -> new UnknownAssetException(id));
     }
 
     @Transactional
-    public AssetEntity getByUuid(String uuid)
+    public AssetEntity getByUuid(String workspaceId, String uuid)
     {
-        return this.repository.findVisibleByUuid(uuid).orElseThrow(() -> new UnknownAssetException(uuid));
+        return this.repository.findVisibleByUuid(uuid)
+            .filter(asset -> this.isIn(asset, workspaceId))
+            .orElseThrow(() -> new UnknownAssetException(uuid));
     }
 
     /**
-     * Takes over a soft-deleted asset with the same id, which then keeps its uuid. Any environment can hold it,
-     * provisioned or not. The {@code properties} are the type-specific ones (e.g. its {@code profile}), in JSON.
+     * Takes over a soft-deleted asset with the same id, which then keeps its uuid and its history. Any environment can
+     * hold it, provisioned or not. The {@code properties} are the type-specific ones (e.g. its {@code profile}), in JSON.
+     *
+     * @param writableWorkspaces whether the caller writes the assets of a workspace, {@code null} for the default one: an
+     *                           asset deleted in a workspace they do not write stays theirs
      */
     @Transactional
-    public AssetEntity create(String id, String environmentId, String name, String type, String description, boolean disabled, ObjectNode properties)
-    {
-        this.environment(environmentId);
+    public AssetEntity create(
+        String workspaceId,
+        String id,
+        String environmentId,
+        String name,
+        String type,
+        String description,
+        boolean disabled,
+        ObjectNode properties,
+        Predicate<String> writableWorkspaces
+    ) {
+        this.environment(workspaceId, environmentId);
         Optional<AssetEntity> existing = this.repository.findByIdOptional(id);
-        if (existing.isPresent() && existing.get().deletedAt == null)
+        if (existing.isPresent() && (existing.get().deletedAt == null || !writableWorkspaces.test(this.workspaceOf(existing.get()))))
             throw new AssetConflictException("Asset " + id + " already exists");
 
         Asset asset = this.reader.readValid(AssetIdentity.of(id, environmentId, type), properties);
@@ -105,9 +126,9 @@ public class AssetService
     }
 
     @Transactional
-    public AssetEntity update(String id, String name, String description, boolean disabled, ObjectNode properties)
+    public AssetEntity update(String workspaceId, String id, String name, String description, boolean disabled, ObjectNode properties)
     {
-        AssetEntity entity = this.editable(id);
+        AssetEntity entity = this.editable(workspaceId, id);
         Asset asset = this.reader.readValid(AssetIdentity.of(entity.id, entity.environmentId, entity.type), properties);
 
         boolean changed = !entity.name.equals(name) || !entity.properties.equals(asset);
@@ -123,9 +144,9 @@ public class AssetService
     }
 
     @Transactional
-    public void delete(String id)
+    public void delete(String workspaceId, String id)
     {
-        AssetEntity entity = this.editable(id);
+        AssetEntity entity = this.editable(workspaceId, id);
         entity.deletedAt = EnvironmentEntity.now();
         this.history.record(AssetConfigAction.DELETE, entity);
         this.refreshLater(entity.properties.identity());
@@ -143,17 +164,32 @@ public class AssetService
         }, CompletableFuture.delayedExecutor(REFRESH_DELAY.toSeconds(), TimeUnit.SECONDS));
     }
 
-    private AssetEntity editable(String id)
+    private AssetEntity editable(String workspaceId, String id)
     {
-        AssetEntity entity = this.get(id);
+        AssetEntity entity = this.get(workspaceId, id);
         if (entity.provisioned)
             throw new AssetConflictException("Asset " + id + " is provisioned, and cannot be edited");
         return entity;
     }
 
-    private EnvironmentEntity environment(String id)
+    /* That of its environment, deleted or not */
+    private String workspaceOf(AssetEntity asset)
     {
-        return this.environmentRepository.findVisibleById(id).orElseThrow(() -> new UnknownEnvironmentException(id));
+        return this.environmentRepository.findByIdOptional(asset.environmentId).map(environment -> environment.workspaceId).orElse(null);
+    }
+
+    private EnvironmentEntity environment(String workspaceId, String id)
+    {
+        return this.environmentRepository.findVisibleById(id)
+            .filter(environment -> Objects.equals(environment.workspaceId, workspaceId))
+            .orElseThrow(() -> new UnknownEnvironmentException(id));
+    }
+
+    private boolean isIn(AssetEntity asset, String workspaceId)
+    {
+        return this.environmentRepository.findVisibleById(asset.environmentId)
+            .filter(environment -> Objects.equals(environment.workspaceId, workspaceId))
+            .isPresent();
     }
 
     private static void apply(AssetEntity entity, String name, Asset properties)

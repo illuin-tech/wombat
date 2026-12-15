@@ -2,7 +2,9 @@ package tech.illuin.wombat.endpoint;
 
 import jakarta.inject.Inject;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
 import jakarta.transaction.Transactional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -18,14 +20,18 @@ import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.engine.connector.ecologits.EcologitsTestData;
 import tech.illuin.wombat.engine.term.persistence.TermRepository;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.persistence.model.KubernetesMetricEntity;
 
 import java.util.List;
+import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
@@ -43,6 +49,9 @@ class ImpactControllerTest
     @Inject EcologitsClient ecologitsClient;
     @Inject KubernetesMetricRepository datapointRepository;
     @Inject TermRepository terms;
+    @Inject WorkspaceRepository workspaces;
+
+    private static final String WORKSPACE = "impact-controller-ws";
 
     @BeforeEach
     @Transactional
@@ -57,6 +66,33 @@ class ImpactControllerTest
 
         datapointRepository.save(metricRow(1_000L, "podA", "api", 100.0));
         datapointRepository.save(metricRow(1_000L, "podA", "worker", 300.0));
+    }
+
+    @AfterEach
+    void cleanWorkspaces()
+    {
+        ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
+    }
+
+    @Test
+    void workspace_holdsTheEnvironmentsEvaluated()
+    {
+        given().contentType(ContentType.JSON).body(Map.of("id", WORKSPACE, "name", "Impact controller")).when().post("/api/workspaces").then().statusCode(201);
+
+        given().when().get("/api/impact/environments").then().statusCode(200).body("payload.id", hasItem("test"));
+        given().queryParam("workspace", WORKSPACE).when().get("/api/impact/environments").then().statusCode(200).body("payload", empty());
+        given().queryParam("workspace", WORKSPACE).when().get("/api/impact/environments/test/assets").then().statusCode(404);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON)
+            .body("{ \"environments\": [ { \"id\": \"test\" } ] }")
+            .when().post("/api/impact")
+            .then()
+            .statusCode(400)
+            .body("status.metadata.reason", is(ImpactController.NO_DATA_REASON));
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body("{}")
+            .when().post("/api/impact/timeline")
+            .then()
+            .statusCode(400)
+            .body("status.metadata.reason", is(ImpactController.NO_DATA_REASON));
     }
 
     private static KubernetesMetricEntity metricRow(long instantMs, String pod, String container, double cpu)

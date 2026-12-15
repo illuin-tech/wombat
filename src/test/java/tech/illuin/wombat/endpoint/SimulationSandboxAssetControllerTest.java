@@ -133,7 +133,7 @@ class SimulationSandboxAssetControllerTest
 
         /* Through the service: the API answers 400 without a message, as for any invalid definition */
         InvalidAssetException e = assertThrows(InvalidAssetException.class, () -> this.service.create(
-            SIMULATION, "simulated", "Simulated", null, null, null, LLMSimulatedModule.TYPE.name(), properties
+            null, SIMULATION, "simulated", "Simulated", null, null, null, LLMSimulatedModule.TYPE.name(), properties
         ));
         assertTrue(e.getMessage().contains("stateless"), e.getMessage());
     }

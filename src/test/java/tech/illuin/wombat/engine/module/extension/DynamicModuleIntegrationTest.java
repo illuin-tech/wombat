@@ -18,9 +18,9 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.WombatCore;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.AssetType;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.context.ResolvedContext;
@@ -30,6 +30,7 @@ import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 
 import java.io.FileOutputStream;
@@ -82,7 +83,7 @@ class DynamicModuleIntegrationTest
 
             MonitoredEnvironments envs = yamlMapper.readValue(yaml, MonitoredEnvironments.class);
             assertEquals(1, envs.environments().size());
-            Environment env = envs.environments().get("dynamic-env");
+            MonitoredEnvironment env = envs.environments().get("dynamic-env");
             assertNotNull(env);
             assertEquals(1, env.assets().size());
 
@@ -108,7 +109,7 @@ class DynamicModuleIntegrationTest
 
             // 3. WombatCore Registration & Execution
             try (WombatCore core = new WombatCore(
-                () -> new ResolvedContext(List.of(env)),
+                () -> new ResolvedContext(List.of(new Environment(env.id(), env.assets()))),
                 new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
                 (asset, type, metrics) -> {},
                 List.of(dynamicModule)

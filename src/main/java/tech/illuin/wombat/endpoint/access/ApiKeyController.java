@@ -58,7 +58,7 @@ public class ApiKeyController
     public Response<ApiKeySettings> settings()
     {
         this.requireAuthentication();
-        List<String> grantable = Caller.permissions(this.identity).stream()
+        List<String> grantable = Caller.grants(this.identity).held().stream()
             .filter(Permission::grantableToApiKeys)
             .map(Permission::value)
             .sorted()

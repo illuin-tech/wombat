@@ -7,10 +7,13 @@ import io.smallrye.mutiny.Uni;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.Optional;
+
 @ApplicationScoped
 public class UiPagePolicy implements HttpSecurityPolicy
 {
     static final String NAME = "wombat-ui-page";
+    private static final String WORKSPACE_PREFIX = "/w/";
 
     private final AccessPolicy accessPolicy;
     private final AuthProperties properties;
@@ -28,7 +31,16 @@ public class UiPagePolicy implements HttpSecurityPolicy
             if (current == null || (this.properties.enabled() && this.accessPolicy.check(current) != CheckResult.PERMIT))
                 return Uni.createFrom().item(CheckResult.DENY);
 
-            return current.checkPermission(new StringPermission(requiredFor(request.normalizedPath()).value()))
+            String path = request.normalizedPath();
+            Grants grants = Caller.grants(current);
+            Optional<WorkspacePage> page = workspacePage(path);
+            if (page.isPresent())
+                return Uni.createFrom().item(grants.allows(page.get().permission(), page.get().workspace()) ? CheckResult.PERMIT : CheckResult.DENY);
+            /* Home leads to a dashboard the caller reads, maybe only in a workspace */
+            if (path.equals("/") && grants.held().contains(Permission.UI_DASHBOARD_READ))
+                return Uni.createFrom().item(CheckResult.PERMIT);
+
+            return current.checkPermission(new StringPermission(requiredFor(path).value()))
                 .map(allowed -> allowed ? CheckResult.PERMIT : CheckResult.DENY);
         });
     }
@@ -39,8 +51,26 @@ public class UiPagePolicy implements HttpSecurityPolicy
         return NAME;
     }
 
+    /**
+     * A page of a named workspace, {@code /w/<workspace>/<page>}: its permission is checked in that workspace. Its settings
+     * page is for those who manage it.
+     */
+    static Optional<WorkspacePage> workspacePage(String path)
+    {
+        if (!path.startsWith(WORKSPACE_PREFIX))
+            return Optional.empty();
+        String[] segments = path.substring(WORKSPACE_PREFIX.length()).split("/", 2);
+        if (segments[0].isEmpty())
+            return Optional.empty();
+        String page = segments.length > 1 ? "/" + segments[1] : "/";
+        Permission permission = page.equals("/settings") ? Permission.API_WORKSPACE_MANAGE : requiredFor(page);
+        return Optional.of(new WorkspacePage(segments[0], permission));
+    }
+
     static Permission requiredFor(String path)
     {
+        if (path.equals("/workspaces") || path.startsWith("/workspaces/"))
+            return Permission.UI_WORKSPACES_MANAGE;
         if (path.equals("/users") || path.startsWith("/users/"))
             return Permission.UI_USERS_READ;
         if (path.equals("/api-keys") || path.startsWith("/api-keys/"))
@@ -59,4 +89,6 @@ public class UiPagePolicy implements HttpSecurityPolicy
             return Permission.UI_ENCYCLOPAEDIA_READ;
         return Permission.UI_DASHBOARD_READ;
     }
+
+    record WorkspacePage(String workspace, Permission permission) {}
 }

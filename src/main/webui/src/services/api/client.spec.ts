@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, request, requestPage, requestResponse } from '@/services/api/client'
+import { currentWorkspace } from '@/services/tools/workspace'
 
 function respond(status: number, body: string): void {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status, headers: { 'Content-Type': 'application/json' } })))
@@ -72,5 +73,36 @@ describe('request page', () => {
     respond(200, JSON.stringify({ status: { message: 'Success' }, payload: [1, 2] }))
     expect(await requestPage<number>('/api/environments', {})).toEqual({ rows: [1, 2], total: 2 })
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/environments')
+  })
+})
+
+describe('requests in a workspace', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    currentWorkspace.value = null
+  })
+
+  it('name the current workspace to the endpoints acting in one, unless told another', async () => {
+    /* A response per call: a body is read once */
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ status: { message: 'Success' }, payload: [] }), { status: 200 })))
+    currentWorkspace.value = 'team-a'
+
+    await request('/api/environments/prod')
+    await requestPage('/api/simulation/sandbox', { q: 'what-if' })
+    await request('/api/modules')
+    await request('/api/environments', { workspace: null })
+    await request('/api/impact', { method: 'POST', body: {}, workspace: 'team-b' })
+    await request('/api/workspaces/move', { method: 'POST', body: {} })
+    await request('/api/workspaces/team-a')
+
+    expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toEqual([
+      '/api/environments/prod?workspace=team-a',
+      '/api/simulation/sandbox?q=what-if&workspace=team-a',
+      '/api/modules',
+      '/api/environments',
+      '/api/impact?workspace=team-b',
+      '/api/workspaces/move?workspace=team-a',
+      '/api/workspaces/team-a',
+    ])
   })
 })

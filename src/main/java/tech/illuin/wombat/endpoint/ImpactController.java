@@ -1,7 +1,6 @@
 package tech.illuin.wombat.endpoint;
 
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -10,6 +9,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import tech.illuin.wombat.engine.context.environment.EnvironmentService;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.context.WombatContextProvider;
@@ -27,6 +27,7 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -37,9 +38,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * The impact of the environments of the workspace named by {@code workspace}, the default one when absent.
+ */
 @Path("api/impact")
 @EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_IMPACT_READ)
+@PermissionInWorkspace(Permission.API_IMPACT_READ)
 public class ImpactController
 {
     public static final String NO_DATA_REASON = "no-data";
@@ -48,11 +52,13 @@ public class ImpactController
 
     private final AssetEvaluator assetEvaluator;
     private final WombatContextProvider contextProvider;
+    private final EnvironmentService environmentService;
 
-    public ImpactController(AssetEvaluator assetEvaluator, WombatContextProvider contextProvider)
+    public ImpactController(AssetEvaluator assetEvaluator, WombatContextProvider contextProvider, EnvironmentService environmentService)
     {
         this.assetEvaluator = assetEvaluator;
         this.contextProvider = contextProvider;
+        this.environmentService = environmentService;
     }
 
     @GET
@@ -70,9 +76,12 @@ public class ImpactController
             )
         )
     )
-    public Response<List<Environment>> getEnvironments()
+    public Response<List<Environment>> getEnvironments(@QueryParam("workspace") String workspace)
     {
-        List<Environment> environments = this.contextProvider.provide().environments();
+        Set<String> ids = this.environmentService.ids(workspace);
+        List<Environment> environments = this.contextProvider.provide().environments().stream()
+            .filter(environment -> ids.contains(environment.id()))
+            .toList();
         return Response.success(environments);
     }
 
@@ -91,10 +100,10 @@ public class ImpactController
             )
         )
     )
-    public Response<List<EnvironmentDescription.AssetSummary>> getAssets(@PathParam("environment") String environment)
+    public Response<List<EnvironmentDescription.AssetSummary>> getAssets(@QueryParam("workspace") String workspace, @PathParam("environment") String environment)
     {
         try {
-            List<EnvironmentDescription.AssetSummary> assets = this.environment(environment).assets().stream()
+            List<EnvironmentDescription.AssetSummary> assets = this.environment(workspace, environment).assets().stream()
                 .map(EnvironmentDescription.AssetSummary::from)
                 .toList();
             return Response.success(assets);
@@ -119,11 +128,11 @@ public class ImpactController
             )
         )
     )
-    public Response<List<AssetImpactResponse>> getImpact(@Valid ImpactRequest request)
+    public Response<List<AssetImpactResponse>> getImpact(@QueryParam("workspace") String workspace, @Valid ImpactRequest request)
     {
         try {
             TimeRange timeRange = request.sourceTimeRange() == null ? currentMonthTimeRange() : request.sourceTimeRange();
-            AssetFilter scope = scope(request.environments());
+            AssetFilter scope = this.scope(workspace, request.environments());
 
             EvaluationReport report = this.calculate(timeRange, scope);
             List<AssetImpact> assetImpacts = report.evaluations(AssetImpact.class);
@@ -156,11 +165,11 @@ public class ImpactController
             )
         )
     )
-    public Response<TimelineResponse> getTimeline(@Valid ImpactRequest request)
+    public Response<TimelineResponse> getTimeline(@QueryParam("workspace") String workspace, @Valid ImpactRequest request)
     {
         try {
             TimeRange sourceTimeRange = request.sourceTimeRange() == null ? currentMonthTimeRange() : request.sourceTimeRange();
-            AssetFilter scope = scope(request.environments());
+            AssetFilter scope = this.scope(workspace, request.environments());
             TimelineStep step = TimelineStep.of(sourceTimeRange);
             TimeRange timelineRange = TimeRange.cloneRescale(sourceTimeRange, Duration.ofMillis(step.millis()));
             EvaluationReport report = this.calculate(timelineRange, scope);
@@ -201,14 +210,24 @@ public class ImpactController
         );
     }
 
-    private static AssetFilter scope(List<ImpactRequest.Environment> environments)
+    /**
+     * The workspace's environments, or those requested: one outside the workspace matches no asset, like an unknown one.
+     * Never empty, as an empty filter accepts every asset.
+     */
+    private AssetFilter scope(String workspace, List<ImpactRequest.Environment> environments)
     {
-        if (environments.isEmpty())
-            return AssetFilter.none();
-
-        return new AssetFilter(environments.stream()
-            .map(ImpactController::environmentScope)
-            .collect(Collectors.toSet()));
+        Set<String> ids = this.environmentService.ids(workspace);
+        Set<AssetFilter.Environment> scope = environments.isEmpty()
+            ? ids.stream()
+                .map(id -> new AssetFilter.Environment(id, Set.of()))
+                .collect(Collectors.toSet())
+            : environments.stream()
+                .filter(environment -> ids.contains(environment.id()))
+                .map(ImpactController::environmentScope)
+                .collect(Collectors.toSet());
+        if (scope.isEmpty())
+            throw noData("No environment of the workspace matched the request", null, List.of());
+        return new AssetFilter(scope);
     }
 
     private static AssetFilter.Environment environmentScope(ImpactRequest.Environment environment)
@@ -221,10 +240,11 @@ public class ImpactController
             .collect(Collectors.toSet()));
     }
 
-    private Environment environment(String environmentId) throws UnknownEnvironmentException
+    private Environment environment(String workspace, String environmentId) throws UnknownEnvironmentException
     {
+        Set<String> ids = this.environmentService.ids(workspace);
         return this.contextProvider.provide().environments().stream()
-            .filter(candidate -> candidate.id().equals(environmentId))
+            .filter(candidate -> candidate.id().equals(environmentId) && ids.contains(environmentId))
             .findFirst()
             .orElseThrow(() -> new UnknownEnvironmentException(environmentId));
     }

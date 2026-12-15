@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import { useTheme } from '@/layout/theme/useTheme'
-import { lastDashboardLocation } from '@/pages/impact/model/useDashboardQuery'
+import WorkspaceSwitcher from '@/layout/WorkspaceSwitcher.vue'
 import { useHeaderFit } from '@/layout/useHeaderFit'
 
 const { isDark, toggleTheme } = useTheme()
@@ -12,10 +11,7 @@ useHeaderFit(header)
 
 <template>
   <div ref="header" class="header">
-    <RouterLink class="header-home" :to="lastDashboardLocation" title="Back to the report">
-      <img src="/icons/wombat-large-mask.png" alt="Wombat" class="header-logo" />
-      <h1>Wombat<span class="header-tagline"> — <span>Environmental Impact</span></span></h1>
-    </RouterLink>
+    <WorkspaceSwitcher />
     <slot name="nav" />
     <slot name="headerExtra" />
     <slot name="userMenu" />

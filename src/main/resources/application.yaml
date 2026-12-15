@@ -20,6 +20,9 @@ quarkus:
             - /environments/*
             - /encyclopaedia
             - /encyclopaedia/*
+            - /workspaces
+            - /workspaces/*
+            - /w/*
   quinoa:
     ui-dir: src/main/webui
     build-dir: dist

@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 
 import java.util.List;
 
@@ -24,6 +25,15 @@ final class ContextControllerCleanup
             }
             for (String id : environmentIds)
                 environments.findByIdOptional(id).ifPresent(environments::delete);
+        });
+    }
+
+    /** Removes the workspaces a test created, once their environments and simulations are gone. */
+    static void cleanWorkspaces(WorkspaceRepository workspaces, List<String> workspaceIds)
+    {
+        QuarkusTransaction.requiringNew().run(() -> {
+            for (String id : workspaceIds)
+                workspaces.findByIdOptional(id).ifPresent(workspaces::delete);
         });
     }
 }

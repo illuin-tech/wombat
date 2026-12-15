@@ -2,7 +2,7 @@ package tech.illuin.wombat.endpoint;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
-import io.quarkus.security.PermissionsAllowed;
+import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,9 +30,12 @@ import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
 import tech.illuin.wombat.engine.context.environment.model.EnvironmentInfo;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
+import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionInWorkspace;
 
 import java.util.List;
 
@@ -42,21 +45,30 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
  * The environments, with their assets and the per-asset change history. Those declared by the monitored-environments
  * file or a worker are provisioned, kept in sync by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler}
  * and read-only here; the others are managed through this API. Soft-deleted environments are unknown.
+ * <p>
+ * Every endpoint acts in the workspace named by {@code workspace}, the default one when absent: an environment of
+ * another workspace is unknown.
  */
 @Path("api/environments")
 @EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
-@PermissionsAllowed(Permission.Names.API_ENVIRONMENT_READ)
+@PermissionInWorkspace(Permission.API_ENVIRONMENT_READ)
 public class EnvironmentController
 {
     private final EnvironmentService service;
     private final AssetRepository assetRepository;
     private final AssetConfigHistoryRepository historyRepository;
+    private final SecurityIdentity identity;
 
-    public EnvironmentController(EnvironmentService service, AssetRepository assetRepository, AssetConfigHistoryRepository historyRepository)
-    {
+    public EnvironmentController(
+        EnvironmentService service,
+        AssetRepository assetRepository,
+        AssetConfigHistoryRepository historyRepository,
+        SecurityIdentity identity
+    ) {
         this.service = service;
         this.assetRepository = assetRepository;
         this.historyRepository = historyRepository;
+        this.identity = identity;
     }
 
     /**
@@ -81,6 +93,7 @@ public class EnvironmentController
     )
     @APIResponse(responseCode = "400", description = "A status is not one, or the offset or limit is out of bounds")
     public Response<List<EnvironmentInfo>> list(
+        @QueryParam("workspace") String workspace,
         @QueryParam("q") String query,
         @QueryParam("status") List<String> statuses,
         @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
@@ -93,7 +106,7 @@ public class EnvironmentController
         catch (IllegalArgumentException e) {
             throw new BadRequestException(e.getMessage());
         }
-        return Response.success(this.service.list(filter, new Slice(offset, limit)).map(this::toInfo));
+        return Response.success(this.service.list(workspace, filter, new Slice(offset, limit)).map(this::toInfo));
     }
 
     @GET
@@ -104,10 +117,10 @@ public class EnvironmentController
         @SchemaProperty(name = "payload", implementation = EnvironmentInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown environment")
-    public Response<EnvironmentInfo> get(@PathParam("id") String id)
+    public Response<EnvironmentInfo> get(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            return Response.success(this.toInfo(this.service.get(id)));
+            return Response.success(this.toInfo(this.service.get(workspace, id)));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -122,10 +135,11 @@ public class EnvironmentController
         @SchemaProperty(name = "payload", implementation = EnvironmentInfo.class)
     })))
     @APIResponse(responseCode = "404", description = "Unknown environment")
-    public Response<EnvironmentInfo> getByUuid(@PathParam("uuid") String uuid)
+    public Response<EnvironmentInfo> getByUuid(@QueryParam("workspace") String workspace, @PathParam("uuid") String uuid)
     {
         try {
-            return Response.success(this.toInfo(this.service.getByUuid(uuid)));
+            EnvironmentEntity environment = this.service.getByUuid(workspace, uuid);
+            return Response.success(this.toInfo(environment));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -133,7 +147,7 @@ public class EnvironmentController
     }
 
     @POST
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @ResponseStatus(201)
@@ -142,11 +156,19 @@ public class EnvironmentController
         @SchemaProperty(name = "payload", implementation = EnvironmentInfo.class)
     })))
     @APIResponse(responseCode = "400", description = "Invalid payload")
-    @APIResponse(responseCode = "409", description = "An environment with this id already exists")
-    public Response<EnvironmentInfo> create(@NotNull @Valid EnvironmentCreateRequest request)
+    @APIResponse(responseCode = "404", description = "Unknown workspace")
+    @APIResponse(responseCode = "409", description = "An environment with this id already exists, in any workspace")
+    public Response<EnvironmentInfo> create(@QueryParam("workspace") String workspace, @NotNull @Valid EnvironmentCreateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.create(request.id(), request.name(), request.description(), request.disabled())));
+            EnvironmentEntity environment = this.service.create(
+                workspace, request.id(), request.name(), request.description(), request.disabled(),
+                Caller.grants(this.identity).allowing(Permission.API_ENVIRONMENT_WRITE)
+            );
+            return Response.success(this.toInfo(environment));
+        }
+        catch (UnknownWorkspaceException e) {
+            throw new NotFoundException(e.getMessage());
         }
         catch (EnvironmentConflictException e) {
             throw new ClientErrorException(e.getMessage(), CONFLICT);
@@ -155,7 +177,7 @@ public class EnvironmentController
 
     @PUT
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(properties = {
@@ -165,10 +187,11 @@ public class EnvironmentController
     @APIResponse(responseCode = "400", description = "Invalid payload")
     @APIResponse(responseCode = "404", description = "Unknown environment")
     @APIResponse(responseCode = "409", description = "The environment is provisioned")
-    public Response<EnvironmentInfo> update(@PathParam("id") String id, @NotNull @Valid EnvironmentUpdateRequest request)
+    public Response<EnvironmentInfo> update(@QueryParam("workspace") String workspace, @PathParam("id") String id, @NotNull @Valid EnvironmentUpdateRequest request)
     {
         try {
-            return Response.success(this.toInfo(this.service.update(id, request.name(), request.description(), request.disabled())));
+            EnvironmentEntity updated = this.service.update(workspace, id, request.name(), request.description(), request.disabled());
+            return Response.success(this.toInfo(updated));
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -180,14 +203,14 @@ public class EnvironmentController
 
     @DELETE
     @Path("/{id}")
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @PermissionInWorkspace(Permission.API_ENVIRONMENT_WRITE)
     @APIResponse(responseCode = "204", description = "Soft-deleted")
     @APIResponse(responseCode = "404", description = "Unknown environment")
     @APIResponse(responseCode = "409", description = "The environment is provisioned, or still holds assets")
-    public void delete(@PathParam("id") String id)
+    public void delete(@QueryParam("workspace") String workspace, @PathParam("id") String id)
     {
         try {
-            this.service.delete(id);
+            this.service.delete(workspace, id);
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
@@ -212,10 +235,13 @@ public class EnvironmentController
             )
         )
     )
-    public Response<List<AssetHistoryInfo>> history(@PathParam("id") String id, @PathParam("assetId") String assetId)
+    public Response<List<AssetHistoryInfo>> history(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
     {
         try {
-            this.service.get(id);
+            this.service.get(workspace, id);
+            /* Asset ids are global: only this environment's assets, deleted ones included */
+            if (this.assetRepository.findByIdOptional(assetId).filter(asset -> id.equals(asset.environmentId)).isEmpty())
+                throw new NotFoundException("Unknown asset " + assetId + " in environment " + id);
             return Response.success(
                 this.historyRepository.findByAsset(assetId).stream()
                     .map(AssetHistoryInfo::from)

@@ -37,6 +37,16 @@ public class AssetRepository extends Repository<AssetEntity, String>
             .getResultList();
     }
 
+    public List<AssetEntity> findVisibleByEnvironments(Collection<String> environmentIds)
+    {
+        if (environmentIds.isEmpty())
+            return List.of();
+        return getEntityManager()
+            .createQuery("FROM AssetEntity WHERE environmentId IN :environmentIds AND deletedAt IS NULL", AssetEntity.class)
+            .setParameter("environmentIds", environmentIds)
+            .getResultList();
+    }
+
     public long countVisibleByEnvironment(String environmentId)
     {
         return getEntityManager()

@@ -2,16 +2,21 @@ package tech.illuin.wombat.engine.simulation;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
+import tech.illuin.wombat.engine.context.environment.model.EnvironmentFilter;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 
@@ -19,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -35,19 +41,24 @@ public class SimulationService
     private final SimulationAssetService simulationAssets;
     private final EnvironmentRepository environmentRepository;
     private final AssetRepository assetRepository;
+    private final WorkspaceService workspaces;
+
+    private static final Logger logger = LoggerFactory.getLogger(SimulationService.class);
 
     public SimulationService(
         SimulationRepository repository,
         SimulationAssetRepository simulationAssetRepository,
         SimulationAssetService simulationAssets,
         EnvironmentRepository environmentRepository,
-        AssetRepository assetRepository
+        AssetRepository assetRepository,
+        WorkspaceService workspaces
     ) {
         this.repository = repository;
         this.simulationAssetRepository = simulationAssetRepository;
         this.simulationAssets = simulationAssets;
         this.environmentRepository = environmentRepository;
         this.assetRepository = assetRepository;
+        this.workspaces = workspaces;
     }
 
     /**
@@ -55,15 +66,17 @@ public class SimulationService
      *              one when null
      */
     @Transactional
-    public Page<SimulationEntity> list(String query, Slice slice)
+    public Page<SimulationEntity> list(String workspaceId, String query, Slice slice)
     {
-        return this.repository.findPage(query, slice);
+        return this.repository.findPage(workspaceId, query, slice);
     }
 
     @Transactional
-    public SimulationEntity get(String id)
+    public SimulationEntity get(String workspaceId, String id)
     {
-        return this.repository.findByIdOptional(id).orElseThrow(() -> new UnknownSimulationException(id));
+        return this.repository.findByIdOptional(id)
+            .filter(simulation -> Objects.equals(simulation.workspaceId, workspaceId))
+            .orElseThrow(() -> new UnknownSimulationException(id));
     }
 
     /**
@@ -76,35 +89,41 @@ public class SimulationService
     }
 
     /**
-     * @return the names of the environments simulations may name as their source, by id; deleted ones are absent
+     * @param workspaceId {@code null} for the default workspace
+     * @return the names of the environments the workspace's simulations may name as their source, by id; deleted ones are
+     * absent
      */
     @Transactional
-    public Map<String, String> environmentNames()
+    public Map<String, String> environmentNames(String workspaceId)
     {
-        return this.environmentRepository.findVisible().stream()
+        return this.environmentRepository.findVisible(workspaceId, new EnvironmentFilter(null, Set.of()), Slice.ALL).rows().stream()
             .collect(Collectors.toMap(environment -> environment.id, environment -> environment.name));
     }
 
     /**
-     * @return the name of the simulation's source environment, empty without one or once it was deleted
+     * @return the simulation's source environment, empty without one, once it was deleted, or in another workspace
      */
     @Transactional
-    public Optional<String> sourceEnvironmentName(SimulationEntity simulation)
+    public Optional<EnvironmentEntity> sourceEnvironment(SimulationEntity simulation)
     {
         if (simulation.sourceEnvironmentId == null)
             return Optional.empty();
-        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId).map(environment -> environment.name);
+        return this.environmentRepository.findVisibleById(simulation.sourceEnvironmentId)
+            .filter(environment -> Objects.equals(environment.workspaceId, simulation.workspaceId));
     }
 
     /**
      * Copies the {@code assetIds} of {@code sourceEnvironmentId}, if given, in the same transaction: either they all are,
-     * or the simulation is not created.
+     * or the simulation is not created. The source environment is in the simulation's workspace. Ids are unique across
+     * workspaces.
      *
      * @param referenceWindow {@link SimulationPeriod#MONTH} when null
      * @param assetIds        assets of {@code sourceEnvironmentId}, which they require
+     * @throws tech.illuin.wombat.engine.workspace.WorkspaceConflictException when the source is in another workspace
      */
     @Transactional
     public SimulationEntity create(
+        String workspaceId,
         String id,
         String name,
         String description,
@@ -115,13 +134,16 @@ public class SimulationService
     ) {
         if (sourceEnvironmentId == null && !assetIds.isEmpty())
             throw new IllegalArgumentException("assets are copied from a source environment, which is missing");
+        this.workspaces.require(workspaceId);
         if (this.repository.findByIdOptional(id).isPresent())
             throw new SimulationConflictException("Simulation " + id + " already exists");
         if (sourceEnvironmentId != null)
-            this.environmentRepository.findVisibleById(sourceEnvironmentId).orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId));
+            WorkspaceService.requireSameWorkspace(workspaceId, this.environmentRepository.findVisibleById(sourceEnvironmentId)
+                .orElseThrow(() -> new UnknownEnvironmentException(sourceEnvironmentId)));
 
         SimulationEntity entity = new SimulationEntity();
         entity.id = id;
+        entity.workspaceId = workspaceId;
         entity.name = name;
         entity.description = description;
         entity.notes = notes;
@@ -146,9 +168,9 @@ public class SimulationService
      * Replaces the editable fields; the id and the source environment are immutable.
      */
     @Transactional
-    public SimulationEntity update(String id, String name, String description, String notes, SimulationPeriod referenceWindow)
+    public SimulationEntity update(String workspaceId, String id, String name, String description, String notes, SimulationPeriod referenceWindow)
     {
-        SimulationEntity entity = this.get(id);
+        SimulationEntity entity = this.get(workspaceId, id);
         entity.name = name;
         entity.description = description;
         entity.notes = notes;
@@ -157,17 +179,18 @@ public class SimulationService
     }
 
     /**
-     * Copies the simulation with all its assets, which keep their ids, sources and sync times.
+     * Copies the simulation with all its assets, which keep their ids, sources and sync times, into its workspace.
      */
     @Transactional
-    public SimulationEntity duplicate(String originalId, String id, String name)
+    public SimulationEntity duplicate(String workspaceId, String originalId, String id, String name)
     {
-        SimulationEntity original = this.get(originalId);
+        SimulationEntity original = this.get(workspaceId, originalId);
         if (this.repository.findByIdOptional(id).isPresent())
             throw new SimulationConflictException("Simulation " + id + " already exists");
 
         SimulationEntity entity = new SimulationEntity();
         entity.id = id;
+        entity.workspaceId = original.workspaceId;
         entity.name = name;
         entity.description = original.description;
         entity.notes = original.notes;
@@ -184,9 +207,9 @@ public class SimulationService
      * Hard-deletes the simulation and its assets.
      */
     @Transactional
-    public void delete(String id)
+    public void delete(String workspaceId, String id)
     {
-        SimulationEntity entity = this.get(id);
+        SimulationEntity entity = this.get(workspaceId, id);
         this.simulationAssetRepository.deleteBySimulation(id);
         this.repository.delete(entity);
     }

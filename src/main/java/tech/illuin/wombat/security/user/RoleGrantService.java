@@ -9,8 +9,11 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Role;
+import tech.illuin.wombat.security.WorkspaceRole;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -21,8 +24,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Roles granted by admins from the users page. Every request needs its caller's grants, so they are all held in memory:
- * reloaded after each change here, and at least every {@link #RELOAD_INTERVAL} so other replicas' changes show up too.
+ * Roles granted by admins: on the instance from the users page, and on workspaces from their page. Every request needs
+ * its caller's grants, so they are all held in memory: reloaded after each change here, and at least every
+ * {@link #RELOAD_INTERVAL} so other replicas' changes show up too.
  */
 @ApplicationScoped
 public class RoleGrantService
@@ -32,14 +36,23 @@ public class RoleGrantService
     private static final Logger logger = LoggerFactory.getLogger(RoleGrantService.class);
 
     private final RoleGrantRepository grants;
+    private final WorkspaceGrantRepository workspaceGrants;
+    private final WorkspaceRepository workspaces;
     private final UserRepository users;
     private final UserService userService;
 
     private volatile Snapshot snapshot;
 
-    public RoleGrantService(RoleGrantRepository grants, UserRepository users, UserService userService)
-    {
+    public RoleGrantService(
+        RoleGrantRepository grants,
+        WorkspaceGrantRepository workspaceGrants,
+        WorkspaceRepository workspaces,
+        UserRepository users,
+        UserService userService
+    ) {
         this.grants = grants;
+        this.workspaceGrants = workspaceGrants;
+        this.workspaces = workspaces;
         this.users = users;
         this.userService = userService;
     }
@@ -62,7 +75,7 @@ public class RoleGrantService
         catch (QuarkusTransactionException e) {
             logger.warn("Could not load the roles granted in Wombat, using the previous ones", e);
             Snapshot previous = this.snapshot;
-            this.snapshot = new Snapshot(previous == null ? Map.of() : previous.byIdentity(), Instant.now());
+            this.snapshot = previous == null ? new Snapshot(Map.of(), Map.of(), Instant.now()) : new Snapshot(previous.byIdentity(), previous.workspacesByIdentity(), Instant.now());
         }
     }
 
@@ -73,6 +86,15 @@ public class RoleGrantService
         if (current == null)
             return Set.of();
         return current.byIdentity().getOrDefault(key(issuer, subject), Set.of());
+    }
+
+    /** The workspace roles granted to this identity, by workspace id, from memory. */
+    public Map<String, WorkspaceRole> workspacesOf(String issuer, String subject)
+    {
+        Snapshot current = this.snapshot;
+        if (current == null)
+            return Map.of();
+        return current.workspacesByIdentity().getOrDefault(key(issuer, subject), Map.of());
     }
 
     /** The roles granted to each user, by user id, for the users page. */
@@ -120,13 +142,81 @@ public class RoleGrantService
         this.reload();
     }
 
-    private void reload()
+    /**
+     * @throws NotFoundException for an unknown workspace
+     */
+    public List<WorkspaceMember> members(String workspaceId)
+    {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            this.workspace(workspaceId);
+            return this.workspaceGrants.findByWorkspaceWithUser(workspaceId).stream()
+                .map(row -> {
+                    WorkspaceGrantEntity grant = (WorkspaceGrantEntity) row[0];
+                    UserEntity user = (UserEntity) row[1];
+                    return new WorkspaceMember(user.id, user.name, user.email, grant.role, grant.grantedAt);
+                })
+                .toList();
+        });
+    }
+
+    /**
+     * Gives the user this role on the workspace, replacing the one they held there.
+     */
+    public void grantWorkspace(Caller admin, String workspaceId, String userId, String roleValue)
+    {
+        WorkspaceRole role = WorkspaceRole.fromValue(roleValue).orElseThrow(() -> new BadRequestException("Unknown workspace role " + roleValue));
+        QuarkusTransaction.requiringNew().run(() -> {
+            this.workspace(workspaceId);
+            UserEntity user = this.users.findByIdOptional(userId).orElseThrow(NotFoundException::new);
+            WorkspaceGrantEntity grant = this.workspaceGrants.findByWorkspaceAndUser(workspaceId, userId).orElseGet(WorkspaceGrantEntity::new);
+            if (role.value().equals(grant.role))
+                return;
+
+            grant.workspaceId = workspaceId;
+            grant.userId = user.id;
+            grant.role = role.value();
+            grant.grantedBy = this.userService.ensure(admin).id;
+            grant.grantedAt = EnvironmentEntity.now();
+            if (!this.workspaceGrants.isPersistent(grant))
+                this.workspaceGrants.persist(grant);
+            logger.info("{} made {} a workspace {} of {}", admin.name(), user.name, role.value(), workspaceId);
+        });
+        this.reload();
+    }
+
+    public void revokeWorkspace(Caller admin, String workspaceId, String userId)
+    {
+        QuarkusTransaction.requiringNew().run(() -> {
+            this.workspace(workspaceId);
+            UserEntity user = this.users.findByIdOptional(userId).orElseThrow(NotFoundException::new);
+            this.workspaceGrants.findByWorkspaceAndUser(workspaceId, userId).ifPresent(grant -> {
+                this.workspaceGrants.delete(grant);
+                logger.info("{} removed {} from workspace {}", admin.name(), user.name, workspaceId);
+            });
+        });
+        this.reload();
+    }
+
+    private void workspace(String workspaceId)
+    {
+        if (this.workspaces.findByIdOptional(workspaceId).isEmpty())
+            throw new NotFoundException("Unknown workspace: " + workspaceId);
+    }
+
+    /** Loads every grant again now, e.g. after a merge carried members from a workspace to another. */
+    public void reload()
     {
         Map<String, Set<Role>> byIdentity = new HashMap<>();
         List<Object[]> rows = QuarkusTransaction.requiringNew().call(this.grants::findAllWithIdentity);
         for (Object[] row : rows)
             Role.fromValue((String) row[2]).ifPresent(role -> byIdentity.computeIfAbsent(key((String) row[0], (String) row[1]), k -> EnumSet.noneOf(Role.class)).add(role));
-        this.snapshot = new Snapshot(Map.copyOf(byIdentity), Instant.now());
+
+        Map<String, Map<String, WorkspaceRole>> workspacesByIdentity = new HashMap<>();
+        List<Object[]> workspaceRows = QuarkusTransaction.requiringNew().call(this.workspaceGrants::findAllWithIdentity);
+        for (Object[] row : workspaceRows)
+            WorkspaceRole.fromValue((String) row[3]).ifPresent(role -> workspacesByIdentity.computeIfAbsent(key((String) row[0], (String) row[1]), k -> new HashMap<>()).put((String) row[2], role));
+
+        this.snapshot = new Snapshot(Map.copyOf(byIdentity), Map.copyOf(workspacesByIdentity), Instant.now());
     }
 
     private static Role role(String value)
@@ -139,5 +229,5 @@ public class RoleGrantService
         return issuer + '\n' + subject;
     }
 
-    private record Snapshot(Map<String, Set<Role>> byIdentity, Instant loadedAt) {}
+    private record Snapshot(Map<String, Set<Role>> byIdentity, Map<String, Map<String, WorkspaceRole>> workspacesByIdentity, Instant loadedAt) {}
 }

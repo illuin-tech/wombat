@@ -7,8 +7,11 @@ import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Visible environments are those not soft-deleted, as the API sees them; active ones are also not disabled, as
@@ -37,15 +40,57 @@ public class EnvironmentRepository extends Repository<EnvironmentEntity, String>
     }
 
     /**
-     * @return the visible environments matching the filter, by name then id
+     * @param workspaceId {@code null} for the default workspace
+     * @return the visible environments of the workspace matching the filter, by name then id
      */
-    public Page<EnvironmentEntity> findVisible(EnvironmentFilter filter, Slice slice)
+    public Page<EnvironmentEntity> findVisible(String workspaceId, EnvironmentFilter filter, Slice slice)
     {
         Where where = new Where()
             .and("e.deletedAt IS NULL")
+            .inWorkspace(workspaceId)
             .contains(filter.query(), "e.id", "e.name", "e.description")
             .anyOf(filter.statuses().stream().map(EnvironmentRepository::condition).toList());
         return this.findPage(where, "LOWER(e.name), e.id", slice);
+    }
+
+    /**
+     * @return the number of visible environments per workspace id; workspaces without any are absent
+     */
+    public Map<String, Long> countVisibleByWorkspace(Collection<String> workspaceIds)
+    {
+        if (workspaceIds.isEmpty())
+            return Map.of();
+        return getEntityManager()
+            .createQuery("SELECT e.workspaceId, COUNT(e) FROM EnvironmentEntity e WHERE e.deletedAt IS NULL AND e.workspaceId IN :ids GROUP BY e.workspaceId", Object[].class)
+            .setParameter("ids", workspaceIds)
+            .getResultStream()
+            .collect(Collectors.toMap(row -> (String) row[0], row -> (Long) row[1]));
+    }
+
+    /**
+     * Moves the soft-deleted environments of a workspace to the default workspace, before the workspace is deleted.
+     */
+    public void releaseDeleted(String workspaceId)
+    {
+        getEntityManager()
+            .createQuery("UPDATE EnvironmentEntity SET workspaceId = NULL WHERE workspaceId = :workspaceId AND deletedAt IS NOT NULL")
+            .setParameter("workspaceId", workspaceId)
+            .executeUpdate();
+    }
+
+    /**
+     * @param workspaceId {@code null} for the default workspace
+     */
+    public List<String> findVisibleIds(String workspaceId)
+    {
+        if (workspaceId == null)
+            return getEntityManager()
+                .createQuery("SELECT id FROM EnvironmentEntity WHERE deletedAt IS NULL AND workspaceId IS NULL", String.class)
+                .getResultList();
+        return getEntityManager()
+            .createQuery("SELECT id FROM EnvironmentEntity WHERE deletedAt IS NULL AND workspaceId = :workspaceId", String.class)
+            .setParameter("workspaceId", workspaceId)
+            .getResultList();
     }
 
     public Optional<EnvironmentEntity> findVisibleById(String id)

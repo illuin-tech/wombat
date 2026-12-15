@@ -60,6 +60,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `ui.simulations.read`  | ✓    | ✓   | ✓              |
 | `ui.simulations.manage` | ✓   |      |                 |
 | `ui.encyclopaedia.read` | ✓   | ✓   | ✓              |
+| `ui.workspaces.manage` | ✓    |      |                 |
 | `api.impact.read`      | ✓    | ✓   | ✓              |
 | `api.simulation.read`  | ✓    | ✓   | ✓              |
 | `api.simulation.write` | ✓    |      |                 |
@@ -71,6 +72,8 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `api.module.read`      | ✓    | ✓   | ✓              |
 | `api.module.manage`    | ✓    |      |                 |
 | `api.term.read`        | ✓    | ✓   | ✓              |
+| `api.workspace.read`   | ✓    | ✓   | ✓              |
+| `api.workspace.manage` | ✓    |      |                 |
 | `api.apikey.manage`    | ✓    | ✓   | ✓              |
 | `api.apikey.admin`     | ✓    |      | ✓              |
 | `api.user.manage`      | ✓    |      |                 |
@@ -85,6 +88,48 @@ When authentication is disabled (no `oidc` profile), every caller, including ano
 Wombat records every signed-in user from their requests (at most every 5 minutes, and whenever their roles change). Admins see them on the **Users** page (`/users`, in the **Settings** menu), and can grant them roles there, for example to promote someone to admin. A user holds the roles mapped above plus the ones granted in Wombat, from their next request. Roles from the provider or `AUTH_ROLES_*` show a lock and can only be removed at their source; granted ones can be removed from the page, except an admin's own admin role. The page lists users from `GET /api/users` (`api.user.read`): `q` keeps those whose name or email contains it, `offset` and `limit` return a page, and `status.metadata.total` counts the matches. It changes roles through `PUT` and `DELETE /api/users/{user-id}/roles/{role}` (`api.user.manage`).
 
 Granting needs someone to have signed in once, and the first admin must come from the provider or `AUTH_ROLES_ADMIN`.
+
+## Workspaces
+
+Workspaces organize the environments and simulations of an instance. Environment and simulation ids are global, in a
+single namespace: a workspace groups them and decides who reads and edits them. Those in no workspace are in the default
+workspace. The API acts in the workspace its `workspace` parameter names, the default one when absent, and the pages of
+a named workspace live under `/w/<workspace>/`.
+
+The roles above hold in the default workspace and on the instance's own pages. `admin` also holds in every workspace,
+while `user` and `api-key-manager` see none of them. Admins make other users members of a workspace, from its page or
+through `PUT` and `DELETE /api/workspaces/{id}/members/{user-id}` (`{"role": "user"}`, `api.workspace.manage`):
+
+| Workspace role | Permissions in the workspace |
+|----------------|------------------------------|
+| `user`         | reads its report, environments, assets and simulations |
+| `admin`        | also edits them, and the workspace's name, description and icon; reads its members |
+
+A member of any workspace also reads the modules, the terms and the encyclopaedia, and manages their own API keys, even
+with no role above: they sign in once to be recorded, then an admin makes them a member.
+
+Workspace admins edit asset definitions, which name the stored secrets they use and where those are sent: like `admin`,
+a workspace admin can use every stored secret.
+
+An API key acts where its owner holds its permissions: in the instance, and in each workspace they are a member of.
+
+Since ids are global, moving an environment or a simulation to another workspace does not change its id. Move them with
+`POST /api/workspaces/move` (`{"to": "team-b", "environments": [...], "simulations": [...]}`, from the request's
+`workspace`, all or none), or move everything a workspace holds with `POST /api/workspaces/{id}/move`
+(`{"to": "team-b"}`). Moving takes write access to what moves in both workspaces, so only admins move anything into the
+default workspace, which every role on the instance reads. Provisioned environments move only through their declaration.
+
+A simulation stays in the workspace of the environments it copies from: its source environment, and the environments of
+the assets it copied, since a copy reads its source's activity. It copies only from its own workspace, and a move that
+would split a simulation from such an environment is refused with a `409` saying why. When moving them together goes
+through as is, `status.metadata.joint` holds that move (`{"environments": [...], "simulations": [...]}`); otherwise, for
+a simulation also copying from environments that stay, remove those copies first, or move the whole workspace. A
+declaration moving a provisioned environment unlinks the simulations it leaves behind: they keep their copies, which can
+no longer be synced nor read its activity.
+
+`POST /api/workspaces/{id}/merge`
+(admins) also makes the workspace's members members of the target, keeping the higher role of those in both, then
+deletes it.
 
 ## Access rules
 
@@ -112,6 +157,9 @@ The UI is a single-page app, but its page paths are still checked on the server 
 | `/simulations`, `/simulations/*` | `ui.simulations.read` |
 | `/simulations/new` | `ui.simulations.manage` |
 | `/encyclopaedia`, `/encyclopaedia/*` | `ui.encyclopaedia.read` |
+| `/workspaces`, `/workspaces/*` | `ui.workspaces.manage` |
+| `/w/<workspace>/…` | the permission of the same page, in that workspace |
+| `/w/<workspace>/settings` | `api.workspace.manage` in that workspace |
 
 The app also hides the links and pages the user may not open, from the permissions returned by `GET /api/app`. Requests sent by the app carry `X-Requested-With: JavaScript`, so an expired session answers `499` instead of a redirect to the provider, and the app reloads the page to sign in again.
 

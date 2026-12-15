@@ -2,6 +2,10 @@ quarkus:
   oidc:
     tenant-enabled: true
     application-type: hybrid
+    # Without it, user-info-required (Google) calls the provider's UserInfo endpoint on every request
+    token-cache:
+      max-size: 1000
+      time-to-live: 30M
     authentication:
       scopes:
         - email

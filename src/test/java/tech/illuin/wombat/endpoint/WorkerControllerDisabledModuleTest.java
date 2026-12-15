@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -19,6 +18,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
@@ -68,7 +68,7 @@ class WorkerControllerDisabledModuleTest
     {
         assertFalse(this.modules.getModule(KubernetesAPIModule.TYPE).map(ModuleMetadata::enabled).orElseThrow());
 
-        this.declare(new MonitoredEnvironments(Map.of("east", new Environment("east", List.of(cluster("east", "east-disabled"))))));
+        this.declare(new MonitoredEnvironments(Map.of("east", new MonitoredEnvironment("east", null, List.of(cluster("east", "east-disabled"))))));
 
         assertEquals("east", this.assets.findById("east.east-disabled").owner);
     }

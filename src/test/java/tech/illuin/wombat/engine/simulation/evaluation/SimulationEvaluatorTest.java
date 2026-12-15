@@ -34,6 +34,7 @@ import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.engine.context.asset.AssetDefinitionReader;
 import tech.illuin.wombat.engine.context.asset.AssetValidator;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistries;
 import tech.illuin.wombat.engine.module.runtime.CoreDeployment;
@@ -102,7 +103,7 @@ class SimulationEvaluatorTest
             1, "id", List.of(new LLMStaticModule()), Set.of(), mock(AssetMonitor.class), mock(AssetEvaluator.class), this::newEvaluator, NOW
         ));
         SimulationAssetService assets = new SimulationAssetService(
-            mock(SimulationAssetRepository.class), mock(SimulationRepository.class), mock(AssetRepository.class), reader(), MAPPER
+            mock(SimulationAssetRepository.class), mock(SimulationRepository.class), mock(AssetRepository.class), mock(EnvironmentRepository.class), reader(), MAPPER
         );
         this.simulations = new SimulationEvaluator(this.runtime, assets, Clock.fixed(NOW, ZoneOffset.UTC));
     }

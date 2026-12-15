@@ -8,6 +8,7 @@ import { ApiError } from '@/services/api/client'
 import { createEnvironment, fetchEnvironment, fetchLiveEnvironments, updateEnvironment } from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
 import { checkSecretKey } from '@/services/api/secrets'
+import { moveItems } from '@/services/api/workspaces'
 import EnvironmentPage from './EnvironmentPage.vue'
 
 const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
@@ -16,12 +17,17 @@ vi.mock('@/services/auth/session', async () => {
   const { readonly, ref } = await import('vue')
   const appInfo = ref<unknown>(null)
   session.setPermissions = permissions => {
-    appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions }, ui: { maxDateRange: { millis: 0, label: '' } } }
+    appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions, everyWorkspace: permissions }, ui: { maxDateRange: { millis: 0, label: '' } } }
   }
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/environments', () => ({
   fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
+}))
+vi.mock('@/services/api/workspaces', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/api/workspaces')>()),
+  fetchWorkspacePage: vi.fn(async () => ({ rows: [{ id: 'kangaroo', name: 'Team Kangaroo', environmentCount: 0, simulationCount: 0 }], total: 1 })),
+  moveItems: vi.fn(),
 }))
 vi.mock('@/services/api/assets', () => ({ createAsset: vi.fn(), updateAsset: vi.fn(), deleteAsset: vi.fn() }))
 vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn(), fetchModuleSchema: vi.fn() }))
@@ -83,6 +89,7 @@ async function render(path: string, permissions: string[]): Promise<void> {
       { path: '/environments', name: 'environments', component: { template: '<div />' } },
       { path: '/environments/new', name: 'environment-create', component: EnvironmentPage },
       { path: '/environments/:id', name: 'environment', component: EnvironmentPage },
+      { path: '/w/:workspace/environments/:id', name: 'w-environment', component: { template: '<div />' } },
       { path: '/impact/:environment', name: 'impact', component: { template: '<div />' } },
     ],
   })
@@ -168,6 +175,53 @@ describe('EnvironmentPage', () => {
 
     expect(updateEnvironment).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('A name is required.')
+  })
+
+  it('moves the environment to another workspace, then follows it there', async () => {
+    vi.mocked(moveItems).mockResolvedValue({ environments: ['lab'], simulations: [] })
+    await render('/environments/lab', ADMIN)
+
+    await wrapper.find('.record-move').trigger('click')
+    await flushPromises()
+    const kangaroo = [...document.querySelectorAll('.pick-option')].find(option => option.textContent!.includes('Team Kangaroo'))!
+    kangaroo.querySelector('input')!.click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.move-dialog-submit')!.click()
+    await flushPromises()
+
+    expect(moveItems).toHaveBeenCalledExactlyOnceWith({ environments: ['lab'], simulations: [] }, 'kangaroo')
+    expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/environments/lab')
+  })
+
+  it('explains a refused move, and offers the joint move the server proposes', async () => {
+    const joint = { environments: ['lab'], simulations: ['what-if'] }
+    const reason = 'This move would split simulation what-if copies from environment lab across workspaces. Move them together instead.'
+    vi.mocked(moveItems).mockRejectedValueOnce(new ApiError(409, 'Refused', null, reason, { joint })).mockResolvedValueOnce(joint)
+    await render('/environments/lab', ADMIN)
+
+    await wrapper.find('.record-move').trigger('click')
+    await flushPromises()
+    const kangaroo = [...document.querySelectorAll('.pick-option')].find(option => option.textContent!.includes('Team Kangaroo'))!
+    kangaroo.querySelector('input')!.click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.move-dialog-submit')!.click()
+    await flushPromises()
+
+    expect(document.body.textContent).toContain(reason)
+    document.querySelector<HTMLButtonElement>('.move-dialog-alternative')!.click()
+    await flushPromises()
+
+    expect(moveItems).toHaveBeenLastCalledWith(joint, 'kangaroo')
+    expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/environments/lab')
+  })
+
+  it('moves neither provisioned environments, nor for readers', async () => {
+    await render('/environments/preprod', ADMIN)
+    expect(wrapper.find('.record-move').exists()).toBe(false)
+
+    wrapper.unmount()
+    await render('/environments/lab', READER)
+    expect(wrapper.find('.record-move').exists()).toBe(false)
   })
 
   it('only deletes environments without assets', async () => {
@@ -339,7 +393,7 @@ describe('EnvironmentPage', () => {
     await wrapper.find('.asset-card').trigger('click')
     await flushPromises()
     const dialogs = [...document.querySelectorAll('[role="dialog"]')]
-    expect(dialogs).toHaveLength(4)
+    expect(dialogs).toHaveLength(5)
 
     const labels = dialogs.map(dialog => dialog.getAttribute('aria-labelledby')!)
     expect(new Set(labels).size).toBe(labels.length)

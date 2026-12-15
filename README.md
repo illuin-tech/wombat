@@ -37,6 +37,7 @@ API hubs include:
 * `api/simulation` is for getting estimates over entirely manufactured asset descriptions and service activity summary, and `api/simulation/sandbox` for the simulations kept by Wombat: see [simulations](doc/simulations.md)
 * `api/modules` is for listing, ordering and managing registered `WombatModules` and their asset types: see [modules](doc/modules.md)
 * `api/environments` is for getting information about active environments
+* `api/workspaces` is for managing the workspaces that organize environments and simulations. `api/impact`, `api/environments`, `api/assets` and `api/simulation/sandbox` act in the workspace named by their `workspace` parameter, the default one when it is absent
 * `api/metrics` is for pushing sampled metrics from worker instances to an aggregator, see [distributed setup](doc/distributed.md)
 * `api/secrets` provides admin-only management of the optional encrypted database secret store; see [secret management](doc/secret-management.md)
 * `api/terms` is for browsing the terms the modules know, e.g. models and providers, and how other vocabularies name them: see [term reconciliation](doc/term-reconciliation.md)

@@ -23,8 +23,9 @@ import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,7 @@ class EnvironmentReconcilerTest
     private final EnvironmentRepository environments = mock(EnvironmentRepository.class);
     private final AssetRepository assets = mock(AssetRepository.class);
     private final AssetConfigHistoryRepository history = mock(AssetConfigHistoryRepository.class);
+    private final WorkspaceService workspaces = mock(WorkspaceService.class);
 
     @Test
     void createsMissingEnvironmentAndAsset_withCreateHistory()
@@ -262,7 +264,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findVisible()).thenReturn(List.of(gone, alsoGone));
         when(this.environments.findVisible()).thenReturn(List.of(pushedEnvironment, yamlEnvironment));
 
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")))
+        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces)
             .reconcile("east", Map.of());
 
         assertNotNull(pushedEnvironment.deletedAt);
@@ -361,7 +363,56 @@ class EnvironmentReconcilerTest
         assertNull(old.deletedAt);
     }
 
-    private AssetEntity reconcileAsWorker(String worker, Map<String, Environment> desired)
+    /* Workspaces: a declaration sets them, creating a missing one, and the declarations of an environment must agree. */
+
+    @Test
+    void setsTheDeclaredWorkspace_creatingAMissingOne()
+    {
+        this.reconcile(Map.of("e1", new MonitoredEnvironment("Env 1", "team-a", List.of())));
+
+        ArgumentCaptor<EnvironmentEntity> captor = ArgumentCaptor.forClass(EnvironmentEntity.class);
+        verify(this.environments).persist(captor.capture());
+        assertEquals("team-a", captor.getValue().workspaceId);
+        verify(this.workspaces).ensure("team-a");
+    }
+
+    @Test
+    void movesAnEnvironmentNothingElseDeclares()
+    {
+        EnvironmentEntity existing = provisioned("e1", "Env 1");
+        existing.workspaceId = "team-a";
+        when(this.environments.findByIdOptional("e1")).thenReturn(Optional.of(existing));
+
+        this.reconcile(Map.of("e1", new MonitoredEnvironment("Env 1", "team-b", List.of())));
+
+        assertEquals("team-b", existing.workspaceId);
+        verify(this.workspaces).unlink("e1");
+    }
+
+    @Test
+    void yaml_failsOnAWorkerDeclaringTheEnvironmentInAnotherWorkspace()
+    {
+        EnvironmentEntity existing = provisioned("e1", "Env 1");
+        existing.workspaceId = "team-a";
+        when(this.environments.findByIdOptional("e1")).thenReturn(Optional.of(existing));
+        when(this.assets.findVisibleByEnvironment("e1")).thenReturn(List.of(owned("east", AssetEntity.from("e1", k8s("east.a1", Lifetime.ofYears(5))))));
+
+        assertThrows(EnvironmentConflictException.class, () -> this.reconcile(desired("e1", "Env 1")));
+        assertEquals("team-a", existing.workspaceId);
+    }
+
+    @Test
+    void worker_failsOnTheFileDeclaringTheEnvironmentInAnotherWorkspace()
+    {
+        when(this.environments.findByIdOptional("e1")).thenReturn(Optional.of(provisioned("e1", "Env 1")));
+        EnvironmentReconciler reconciler = new EnvironmentReconciler(
+            this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces
+        );
+
+        assertThrows(EnvironmentConflictException.class, () -> reconciler.reconcile("east", Map.of("e1", new MonitoredEnvironment("Env 1", "team-b", List.of()))));
+    }
+
+    private AssetEntity reconcileAsWorker(String worker, Map<String, MonitoredEnvironment> desired)
     {
         this.reconciler().reconcile(worker, desired);
         ArgumentCaptor<AssetEntity> captor = ArgumentCaptor.forClass(AssetEntity.class);
@@ -372,7 +423,7 @@ class EnvironmentReconcilerTest
     /* A reconciler whose YAML declares nothing, so only the worker's declaration is at play. */
     private EnvironmentReconciler reconciler()
     {
-        return new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(Map.of()));
+        return new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(Map.of()), this.workspaces);
     }
 
     private static EnvironmentEntity provisioned(String id, String name)
@@ -404,9 +455,9 @@ class EnvironmentReconcilerTest
         return entity;
     }
 
-    private void reconcile(Map<String, Environment> desired)
+    private void reconcile(Map<String, MonitoredEnvironment> desired)
     {
-        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired))
+        new EnvironmentReconciler(this.environments, this.assets, new AssetHistoryRecorder(this.history), new MonitoredEnvironments(desired), this.workspaces)
             .onStart(null);
     }
 
@@ -417,9 +468,9 @@ class EnvironmentReconcilerTest
         return captor.getValue().action;
     }
 
-    private static Map<String, Environment> desired(String envId, String name, Asset... assetProps)
+    private static Map<String, MonitoredEnvironment> desired(String envId, String name, Asset... assetProps)
     {
-        return Map.of(envId, new Environment(name, List.of(assetProps)));
+        return Map.of(envId, new MonitoredEnvironment(name, null, List.of(assetProps)));
     }
 
     private static KubernetesAPIAsset k8s(String id, Lifetime lifespan)

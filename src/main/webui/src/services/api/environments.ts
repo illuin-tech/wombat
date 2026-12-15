@@ -27,9 +27,9 @@ export function fetchLiveEnvironments(): Promise<LiveEnvironment[]> {
   return request<LiveEnvironment[]>('/api/impact/environments')
 }
 
-/** Every environment record, enabled or not, with its undeleted assets. */
-export function fetchEnvironments(): Promise<EnvironmentInfo[]> {
-  return request<EnvironmentInfo[]>('/api/environments')
+/** Every environment record of `workspace`, the current one when absent, enabled or not, with its undeleted assets. */
+export function fetchEnvironments(workspace?: string | null): Promise<EnvironmentInfo[]> {
+  return request<EnvironmentInfo[]>('/api/environments', { workspace })
 }
 
 /** The environments whose id, name or description contains `q`, with one of `statuses`, by name. */

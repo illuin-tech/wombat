@@ -40,7 +40,7 @@ class RoleTest
                 Permission.UI_SIMULATIONS_READ, Permission.UI_ENCYCLOPAEDIA_READ,
                 Permission.API_APIKEY_MANAGE,
                 Permission.API_IMPACT_READ, Permission.API_SIMULATION_READ, Permission.API_ENVIRONMENT_READ,
-                Permission.API_ASSET_READ, Permission.API_MODULE_READ, Permission.API_TERM_READ
+                Permission.API_ASSET_READ, Permission.API_MODULE_READ, Permission.API_TERM_READ, Permission.API_WORKSPACE_READ
             ),
             Role.USER.permissions()
         );
@@ -59,5 +59,31 @@ class RoleTest
     {
         for (Role role : Role.values())
             assertTrue(role.permissions().containsAll(Role.USER.permissions()), role.value());
+    }
+
+    @Test
+    void onlyAdminsSpanWorkspaces()
+    {
+        assertTrue(Role.ADMIN.spansWorkspaces());
+        assertFalse(Role.USER.spansWorkspaces());
+        assertFalse(Role.API_KEY_MANAGER.spansWorkspaces());
+    }
+
+    @Test
+    void workspaceUsers_readTheirWorkspace_andItsAdminsAlsoEditIt()
+    {
+        Set<Permission> read = EnumSet.of(
+            Permission.UI_DASHBOARD_READ, Permission.UI_ENVIRONMENTS_READ, Permission.UI_SIMULATIONS_READ,
+            Permission.API_IMPACT_READ, Permission.API_SIMULATION_READ, Permission.API_ENVIRONMENT_READ, Permission.API_ASSET_READ,
+            Permission.API_WORKSPACE_READ
+        );
+        Set<Permission> edit = EnumSet.copyOf(read);
+        edit.addAll(EnumSet.of(
+            Permission.UI_ENVIRONMENTS_MANAGE, Permission.UI_SIMULATIONS_MANAGE,
+            Permission.API_ENVIRONMENT_WRITE, Permission.API_ASSET_WRITE, Permission.API_SIMULATION_WRITE, Permission.API_WORKSPACE_MANAGE
+        ));
+
+        assertEquals(read, WorkspaceRole.USER.permissions());
+        assertEquals(edit, WorkspaceRole.ADMIN.permissions());
     }
 }

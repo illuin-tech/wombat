@@ -4,7 +4,8 @@ import { useRouter } from 'vue-router'
 import { sourceEnvironmentRemoved, type SimulationInfo, type SimulationSummary } from '@/domain/simulation'
 import { errorText } from '@/services/api/client'
 import { fetchSimulationPage } from '@/services/api/simulations'
-import { can } from '@/services/auth/permissions'
+import { canHere } from '@/services/auth/permissions'
+import { workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { LIST_PAGE_SIZES, useFilter, usePagedListing } from '@/services/tools/usePage'
 import DataTable from '@/components/DataTable.vue'
@@ -19,11 +20,11 @@ const { appInfo } = useAppInfo()
 const { input: search, value: query } = useFilter('q')
 const { listing, offset, size } = usePagedListing(slice => fetchSimulationPage({ q: query.value, ...slice }), query)
 const duplicated = ref<SimulationSummary | null>(null)
-const canManage = computed(() => can(appInfo.value?.user, 'ui.simulations.manage') && can(appInfo.value?.user, 'api.simulation.write'))
+const canManage = computed(() => canHere(appInfo.value?.user, 'ui.simulations.manage') && canHere(appInfo.value?.user, 'api.simulation.write'))
 const skeletonRows = [0, 1, 2]
 
 function open(simulation: { id: string }): void {
-  void router.push({ name: 'simulation', params: { id: simulation.id } })
+  void router.push(workspaceLocation('simulation', { id: simulation.id }))
 }
 
 function onDuplicated(simulation: SimulationInfo): void {
@@ -36,7 +37,7 @@ function onDuplicated(simulation: SimulationInfo): void {
   <div class="main">
     <div class="list-head">
       <PageHead title="Simulations" description="A sandbox for estimating system impacts, you can work from copies of real assets or definitions written from scratch." />
-      <RouterLink v-if="canManage" class="btn-apply btn-link" :to="{ name: 'simulation-create' }" id="newSimulation">New simulation</RouterLink>
+      <RouterLink v-if="canManage" class="btn-apply btn-link" :to="workspaceLocation('simulation-create')" id="newSimulation">New simulation</RouterLink>
     </div>
 
     <div v-if="listing.error.value" class="form-error" role="alert">{{ errorText(listing.error.value) }}</div>

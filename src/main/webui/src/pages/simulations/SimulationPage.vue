@@ -27,7 +27,8 @@ import {
   updateSimulationAsset,
   type SimulationFields,
 } from '@/services/api/simulations'
-import { can } from '@/services/auth/permissions'
+import { can, canHere, canIn } from '@/services/auth/permissions'
+import { currentWorkspace, workspaceLocation } from '@/services/tools/workspace'
 import { useAppInfo } from '@/services/auth/session'
 import { useAutosave } from '@/services/tools/useAutosave'
 import { autosaveStatusText, useAutosaveGuard } from '@/services/tools/useAutosaveGuard'
@@ -39,6 +40,8 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CreationChoice, { type CreationSource } from '@/components/CreationChoice.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import Modal from '@/components/Modal.vue'
+import MoveDialog from '@/components/MoveDialog.vue'
+import { jointMove, moveItems, type Moved } from '@/services/api/workspaces'
 import NoticeCard from '@/components/NoticeCard.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import TimestampInfo from '@/components/TimestampInfo.vue'
@@ -61,6 +64,11 @@ const form = reactive({ name: '', description: '', notes: '', referenceWindow: '
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
+const confirmingMove = ref(false)
+const moving = ref(false)
+const moveError = ref<string | null>(null)
+/* What a refused move offers to move together instead */
+const joint = ref<Moved | null>(null)
 
 const choosingSource = ref(false)
 const picking = ref(false)
@@ -76,7 +84,9 @@ const impactShown = ref(true)
 const costShown = ref(true)
 
 const user = computed(() => appInfo.value?.user)
-const canEdit = computed(() => can(user.value, 'ui.simulations.manage') && can(user.value, 'api.simulation.write'))
+const canEdit = computed(() => canHere(user.value, 'ui.simulations.manage') && canHere(user.value, 'api.simulation.write'))
+/* The source may be in another workspace, which the user may not read */
+const canReadSource = computed(() => canIn(user.value, 'ui.environments.read', currentWorkspace.value))
 const typesByName = computed(() => assetTypesByName(modules.value))
 const nameProblem = computed(() => nameError(form.name))
 const descriptionProblem = computed(() => descriptionError(form.description))
@@ -149,11 +159,29 @@ async function remove(): Promise<void> {
     await deleteSimulation(simulation.value!.id)
     autosave.reset(fields())
     confirmingDelete.value = false
-    await router.push({ name: 'simulations' })
+    await router.push(workspaceLocation('simulations'))
   } catch (caught) {
     deleteError.value = errorText(caught)
   } finally {
     deleting.value = false
+  }
+}
+
+/* Saved first: the page then follows the simulation to its workspace */
+async function move(to: string | null, items: Moved = { environments: [], simulations: [simulation.value!.id] }): Promise<void> {
+  moving.value = true
+  moveError.value = null
+  joint.value = null
+  try {
+    await autosave.flush()
+    await moveItems(items, to)
+    confirmingMove.value = false
+    await router.push(workspaceLocation('simulation', { id: simulation.value!.id }, undefined, to))
+  } catch (caught) {
+    moveError.value = errorText(caught)
+    joint.value = jointMove(caught)
+  } finally {
+    moving.value = false
   }
 }
 
@@ -233,7 +261,7 @@ onMounted(() => void load())
 
 <template>
   <div class="main form-page">
-    <RouterLink class="back-link" :to="{ name: 'simulations' }">← Simulations</RouterLink>
+    <RouterLink class="back-link" :to="workspaceLocation('simulations')">← Simulations</RouterLink>
 
     <NoticeCard v-if="loadError" title="This simulation could not be loaded" tone="error">{{ loadError }}</NoticeCard>
 
@@ -256,10 +284,11 @@ onMounted(() => void load())
             <code class="record-id">{{ simulation.id }}</code>
             <span v-if="sourceEnvironmentRemoved(simulation)" class="sim-source removed">Source environment removed</span>
             <RouterLink
-              v-else-if="simulation.sourceEnvironmentId"
+              v-else-if="simulation.sourceEnvironmentId && canReadSource"
               class="sim-source"
-              :to="{ name: 'environment', params: { id: simulation.sourceEnvironmentId } }"
+              :to="workspaceLocation('environment', { id: simulation.sourceEnvironmentId })"
             >From {{ simulation.sourceEnvironmentName }}</RouterLink>
+            <span v-else-if="simulation.sourceEnvironmentId" class="sim-source">From {{ simulation.sourceEnvironmentName }}</span>
           </div>
 
           <div class="record-description">
@@ -277,6 +306,7 @@ onMounted(() => void load())
         </div>
 
         <div class="record-head-side">
+          <button v-if="canEdit" class="btn-reset record-move" type="button" @click="confirmingMove = true">Move to…</button>
           <button v-if="canEdit" class="btn-danger record-delete" type="button" @click="confirmingDelete = true">Delete</button>
         </div>
 
@@ -373,6 +403,22 @@ onMounted(() => void load())
     >
       The simulation and its assets are deleted for good. The assets they were copied from are left as they are.
     </ConfirmDeleteDialog>
+
+    <MoveDialog
+      v-if="simulation"
+      :open="confirmingMove"
+      :title="`Move ${simulation.name}`"
+      :from="currentWorkspace"
+      :permissions="['api.simulation.write']"
+      :busy="moving"
+      :error="moveError"
+      :alternative="joint && 'Move them together'"
+      @close="confirmingMove = false; joint = null"
+      @alternative="to => move(to, joint!)"
+      @confirm="move"
+    >
+      The simulation moves with its assets, and keeps its id. Its copies stay linked to their sources.
+    </MoveDialog>
 
     <ConfirmDialog v-if="guard.leaving.value" open title="Leave without saving?" confirm-label="Leave" @close="guard.stay()" @confirm="guard.leave()">
       Some changes could not be saved.

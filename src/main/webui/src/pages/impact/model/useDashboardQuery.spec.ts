@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
+import { currentWorkspace } from '@/services/tools/workspace'
 import {
   applyServices,
   datesQuery,
@@ -19,7 +20,10 @@ function location(environment: string, query: RouteLocationNormalized['query']):
 }
 
 describe('dashboard query', () => {
-  afterEach(resetServices)
+  afterEach(() => {
+    resetServices()
+    currentWorkspace.value = null
+  })
 
   it('redirects legacy bookmarks to the environment path, keeping the query for the impact route to import', () => {
     expect(legacyRedirect({ environment: 'prod', from: '2026-01-01T00:00', services: ['a=x'] }, ['test', 'prod'])).toEqual({
@@ -64,12 +68,25 @@ describe('dashboard query', () => {
     rememberDashboard('prod', '2026-04-04T00:00', '2026-04-05T00:00')
     expect(lastDashboardLocation.value).toEqual({ name: 'impact', params: { environment: 'prod' }, query: { from: '2026-04-04T00:00', to: '2026-04-05T00:00' } })
     await nextTick()
-    expect(loadLastDashboard()).toEqual({ environment: 'prod', from: '2026-04-04T00:00', to: '2026-04-05T00:00' })
+    expect(loadLastDashboard()).toEqual({ workspace: null, environment: 'prod', from: '2026-04-04T00:00', to: '2026-04-05T00:00' })
+  })
+
+  it('leads the header links to the last dashboard of the current workspace, else to its home', () => {
+    currentWorkspace.value = 'team-a'
+    rememberDashboard('prod', null, null)
+    expect(lastDashboardLocation.value).toEqual({ name: 'w-impact', params: { environment: 'prod', workspace: 'team-a' }, query: {} })
+
+    currentWorkspace.value = 'team-b'
+    expect(lastDashboardLocation.value).toEqual({ name: 'w-home', params: { workspace: 'team-b' } })
+    currentWorkspace.value = null
+    expect(lastDashboardLocation.value).toEqual({ name: 'home' })
   })
 
   it('falls back to the home redirect without a cached dashboard', () => {
-    expect(loadLastDashboard({ getItem: () => null })).toEqual({ environment: null, from: null, to: null })
-    expect(loadLastDashboard({ getItem: () => JSON.stringify({ environment: 'prod', from: 3, to: null }) })).toEqual({ environment: null, from: null, to: null })
+    expect(loadLastDashboard({ getItem: () => null })).toEqual({ workspace: null, environment: null, from: null, to: null })
+    expect(loadLastDashboard({ getItem: () => JSON.stringify({ environment: 'prod', from: 3, to: null }) })).toEqual({ workspace: null, environment: null, from: null, to: null })
+    /* Stored before workspaces: the default one */
+    expect(loadLastDashboard({ getItem: () => JSON.stringify({ environment: 'prod', from: null, to: null }) })).toEqual({ workspace: null, environment: 'prod', from: null, to: null })
   })
 
   it('moves services of old bookmarks out of the URL, keeping the dates', () => {

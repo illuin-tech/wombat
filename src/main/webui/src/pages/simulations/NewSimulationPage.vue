@@ -13,6 +13,7 @@ import CreationChoice, { type CreationSource } from '@/components/CreationChoice
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import NoticeCard from '@/components/NoticeCard.vue'
 import { copyCandidates } from '@/pages/simulations/model/copyCandidates'
+import { workspaceLocation } from '@/services/tools/workspace'
 
 const router = useRouter()
 
@@ -62,7 +63,7 @@ async function create(): Promise<void> {
   try {
     const copied = source.value === 'existing' ? { sourceEnvironmentId: environmentId.value, assetIds: picked.value } : {}
     const created = await createSimulation({ id: id.value, name: name.value.trim(), description: description.value.trim() || null, ...copied })
-    await router.replace({ name: 'simulation', params: { id: created.id } })
+    await router.replace(workspaceLocation('simulation', { id: created.id }))
   } catch (caught) {
     creationError.value = errorText(caught)
   } finally {
@@ -75,7 +76,7 @@ onMounted(load)
 
 <template>
   <div class="main form-page">
-    <RouterLink class="back-link" :to="{ name: 'simulations' }">← Simulations</RouterLink>
+    <RouterLink class="back-link" :to="workspaceLocation('simulations')">← Simulations</RouterLink>
     <h2 class="page-title">New simulation</h2>
 
     <CreationChoice

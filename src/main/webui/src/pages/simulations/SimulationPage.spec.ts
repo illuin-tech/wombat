@@ -17,6 +17,7 @@ import {
   syncSimulationAsset,
   updateSimulation,
 } from '@/services/api/simulations'
+import { moveItems } from '@/services/api/workspaces'
 import SimulationPage from './SimulationPage.vue'
 
 const session = vi.hoisted(() => ({ setPermissions: (_permissions: string[]): void => {} }))
@@ -25,7 +26,7 @@ vi.mock('@/services/auth/session', async () => {
   const { readonly, ref } = await import('vue')
   const appInfo = ref<unknown>(null)
   session.setPermissions = permissions => {
-    appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions }, ui: { maxDateRange: { millis: 0, label: '' } } }
+    appInfo.value = { auth: { enabled: true }, user: { authenticated: true, name: 'someone', roles: [], permissions, everyWorkspace: permissions }, ui: { maxDateRange: { millis: 0, label: '' } } }
   }
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
@@ -36,6 +37,11 @@ vi.mock('@/services/api/simulations', () => ({
   fetchSimulation: vi.fn(), updateSimulation: vi.fn(), deleteSimulation: vi.fn(), fetchSimulationAsset: vi.fn(),
   createSimulationAsset: vi.fn(), updateSimulationAsset: vi.fn(), deleteSimulationAsset: vi.fn(), syncSimulationAsset: vi.fn(),
   evaluateSimulation: vi.fn(),
+}))
+vi.mock('@/services/api/workspaces', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/api/workspaces')>()),
+  fetchWorkspacePage: vi.fn(async () => ({ rows: [{ id: 'kangaroo', name: 'Team Kangaroo', environmentCount: 0, simulationCount: 0 }], total: 1 })),
+  moveItems: vi.fn(),
 }))
 
 const MANAGER = ['ui.simulations.read', 'ui.simulations.manage', 'api.simulation.write']
@@ -103,6 +109,7 @@ async function render(permissions: string[], simulation: SimulationInfo = whatIf
     routes: [
       { path: '/simulations', name: 'simulations', component: { template: '<div />' } },
       { path: '/simulations/:id', name: 'simulation', component: SimulationPage },
+      { path: '/w/:workspace/simulations/:id', name: 'w-simulation', component: { template: '<div />' } },
       { path: '/environments/:id', name: 'environment', component: { template: '<div />' } },
     ],
   })
@@ -226,6 +233,22 @@ describe('SimulationPage', () => {
 
     expect(document.body.textContent).toContain('The source asset was deleted')
     expect(document.querySelector('.sim-sync')).toBeNull()
+  })
+
+  it('moves the simulation to another workspace, then follows it there', async () => {
+    vi.mocked(moveItems).mockResolvedValue({ environments: [], simulations: ['what-if'] })
+    await render(MANAGER)
+
+    await wrapper.find('.record-move').trigger('click')
+    await flushPromises()
+    const kangaroo = [...document.querySelectorAll('.pick-option')].find(option => option.textContent!.includes('Team Kangaroo'))!
+    kangaroo.querySelector('input')!.click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('.move-dialog-submit')!.click()
+    await flushPromises()
+
+    expect(moveItems).toHaveBeenCalledExactlyOnceWith({ environments: [], simulations: ['what-if'] }, 'kangaroo')
+    expect(router.currentRoute.value.fullPath).toBe('/w/kangaroo/simulations/what-if')
   })
 
   it('deletes the simulation once its id is typed', async () => {

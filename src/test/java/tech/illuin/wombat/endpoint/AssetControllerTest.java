@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
+import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
@@ -35,11 +37,14 @@ class AssetControllerTest
 {
     private static final String ENVIRONMENT = "asset-controller-env";
     private static final String ASSET = "asset-controller-llm";
+    private static final String WORKSPACE = "asset-controller-ws";
+    private static final String WORKSPACE_ENVIRONMENT = "asset-controller-ws-env";
 
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
     @Inject WombatContextProvider context;
+    @Inject WorkspaceRepository workspaces;
 
     @BeforeEach
     void setUp()
@@ -54,7 +59,8 @@ class AssetControllerTest
     @AfterEach
     void clean()
     {
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT), List.of(ASSET));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT, WORKSPACE_ENVIRONMENT), List.of(ASSET));
+        ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
 
     @Test
@@ -204,6 +210,30 @@ class AssetControllerTest
             .body(Map.of("name", "Nope", "properties", properties()))
             .when().put("/api/assets/does-not-exist")
             .then().statusCode(404);
+    }
+
+    @Test
+    void workspace_scopesEveryEndpoint_throughTheAssetsEnvironment()
+    {
+        Map<String, Object> properties = properties();
+        given().contentType(ContentType.JSON).body(Map.of("id", WORKSPACE, "name", "Asset controller")).when().post("/api/workspaces").then().statusCode(201);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(Map.of("id", WORKSPACE_ENVIRONMENT, "name", "In a workspace"))
+            .when().post("/api/environments")
+            .then()
+            .statusCode(201);
+
+        given().contentType(ContentType.JSON).body(createBody(ASSET, WORKSPACE_ENVIRONMENT, properties)).when().post("/api/assets").then().statusCode(404);
+        given().queryParam("workspace", WORKSPACE).contentType(ContentType.JSON).body(createBody(ASSET, WORKSPACE_ENVIRONMENT, properties))
+            .when().post("/api/assets")
+            .then()
+            .statusCode(201);
+
+        given().when().get("/api/assets/" + ASSET).then().statusCode(404);
+        given().when().delete("/api/assets/" + ASSET).then().statusCode(404);
+        given().when().get("/api/assets").then().statusCode(200).body("payload.id", hasItem("test-llm")).body("payload.id", not(hasItem(ASSET)));
+        given().queryParam("workspace", WORKSPACE).when().get("/api/assets").then().statusCode(200).body("payload.id", contains(ASSET));
+        given().queryParam("workspace", WORKSPACE).when().get("/api/assets/" + ASSET).then().statusCode(200);
+        given().queryParam("workspace", WORKSPACE).when().get("/api/assets/test-llm").then().statusCode(404);
     }
 
     private io.restassured.response.Response create(String id, String environmentId)

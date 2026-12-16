@@ -1,29 +1,50 @@
 package tech.illuin.wombat.engine.context.asset.model;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
+import tools.jackson.databind.node.StringNode;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
 
 import java.time.Instant;
+import java.util.List;
 
+/**
+ * The history of an asset: the profiles it declared and its configurations, each over a period, oldest first; a
+ * period's {@code validTo} is {@code null} while it is open.
+ */
 public record AssetHistoryInfo(
-    AssetConfigAction action,
-    @JsonAlias("changed_at") Instant changedAt,
-    JsonNode snapshot
+    List<Profile> profiles,
+    List<Configuration> configurations
 ) {
-    private static final ObjectMapper MAPPER = JsonMapper.builder().findAndAddModules().build();
+    public static AssetHistoryInfo from(List<AssetProfileHistory> profiles, List<AssetConfigurationHistory> configurations, JsonMapper mapper)
+    {
+        return new AssetHistoryInfo(
+            profiles.stream()
+                .map(period -> new Profile(period.id, period.assetType, json(period.profile, mapper), period.validFrom, period.validTo))
+                .toList(),
+            configurations.stream()
+                .map(period -> new Configuration(period.id, period.assetType, json(period.configuration, mapper), period.validFrom, period.validTo))
+                .toList()
+        );
+    }
 
-    public static AssetHistoryInfo from(AssetConfigHistory entity)
+    /* A value that is not JSON is shown as written */
+    private static JsonNode json(String value, JsonMapper mapper)
     {
         try {
-            return new AssetHistoryInfo(entity.action, entity.changedAt, MAPPER.readTree(entity.snapshot));
+            return mapper.readTree(value);
         }
         catch (JacksonException e) {
-            throw new IllegalStateException("Failed to parse asset config snapshot for " + entity.assetId, e);
+            return StringNode.valueOf(value);
         }
     }
+
+    public record Profile(long id, String assetType, JsonNode profile, Instant validFrom, Instant validTo) {}
+
+    /**
+     * @param configuration the fields of the asset's definition its configuration is derived from
+     */
+    public record Configuration(long id, String assetType, JsonNode configuration, Instant validFrom, Instant validTo) {}
 }

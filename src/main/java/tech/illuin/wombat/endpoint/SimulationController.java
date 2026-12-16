@@ -71,9 +71,9 @@ public class SimulationController
 
                 SimulatedAsset asset = assetPayload.toSimulatedAsset();
                 if (request.scopes().contains(IMPACT))
-                    this.evaluator.computeImpact(asset, asset.activity()).ifPresent(evaluations::add);
+                    this.evaluator.computeImpact(asset, asset.profile(), asset.activity()).ifPresent(evaluations::add);
                 if (request.scopes().contains(COST))
-                    this.evaluator.computeCost(asset, asset.activity()).ifPresent(evaluations::add);
+                    this.evaluator.computeCost(asset, asset.profile(), asset.activity()).ifPresent(evaluations::add);
             }
 
             return Response.success(evaluations);

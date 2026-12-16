@@ -8,6 +8,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -46,21 +47,21 @@ public class RuntimeAssetEvaluator extends AssetEvaluator
     }
 
     @Override
-    public Optional<AssetActivity> computeActivity(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> computeActivity(Asset asset, AssetProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        return this.runtime.current().evaluator().computeActivity(asset, range, filter);
+        return this.runtime.current().evaluator().computeActivity(asset, profile, range, filter);
     }
 
     @Override
-    public Optional<AssetEvaluation> computeImpact(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeImpact(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
     {
-        return this.runtime.current().evaluator().computeImpact(asset, activity);
+        return this.runtime.current().evaluator().computeImpact(asset, declared, activity);
     }
 
     @Override
-    public Optional<AssetEvaluation> computeCost(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeCost(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
     {
-        return this.runtime.current().evaluator().computeCost(asset, activity);
+        return this.runtime.current().evaluator().computeCost(asset, declared, activity);
     }
 
     /** Resolvers are registered by {@link CoreDeploymentFactory}, from the deployed modules. */

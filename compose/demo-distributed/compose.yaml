@@ -1,3 +1,5 @@
+name: wombat-distributed
+
 x-wombat: &wombat
   image: illuin/wombat:latest
   pull_policy: always

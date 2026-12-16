@@ -5,7 +5,8 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
@@ -19,6 +20,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -35,7 +37,8 @@ class EnvironmentControllerTest
 
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
-    @Inject AssetConfigHistoryRepository history;
+    @Inject AssetProfileHistoryRepository profileHistory;
+    @Inject AssetConfigurationHistoryRepository configurationHistory;
     @Inject WorkspaceRepository workspaces;
 
     @AfterEach
@@ -43,7 +46,7 @@ class EnvironmentControllerTest
     {
         List<String> created = new ArrayList<>(LISTED);
         created.add(CREATED);
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, created, List.of("env-controller-asset"));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.profileHistory, this.configurationHistory, created, List.of("env-controller-asset"));
         ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
 
@@ -241,15 +244,30 @@ class EnvironmentControllerTest
     }
 
     @Test
-    void history_returnsCreateEntryForReconciledAsset()
+    void history_returnsTheProfileAndConfigurationOfAReconciledAsset()
+    {
+        given()
+            .when().get("/api/environments/test/assets/test-cluster/history")
+            .then()
+            .statusCode(200)
+            .body("payload.profiles", hasSize(1))
+            .body("payload.profiles[0].profile.instanceType", is("wombat:c5.large"))
+            .body("payload.profiles[0].validFrom", notNullValue())
+            .body("payload.profiles[0].validTo", nullValue())
+            .body("payload.configurations", hasSize(1))
+            .body("payload.configurations[0].configuration.namespaces", hasItem("test-ns"))
+            .body("payload.configurations[0].validTo", nullValue());
+    }
+
+    @Test
+    void history_tellsNoConfigurationForAnAssetWhoseResolversReadNone()
     {
         given()
             .when().get("/api/environments/test/assets/test-llm/history")
             .then()
             .statusCode(200)
-            .body("payload.action", hasItem("CREATE"))
-            .body("payload.find { it.action == 'CREATE' }.snapshot.id", is("test-llm"))
-            .body("payload.find { it.action == 'CREATE' }.changedAt", notNullValue());
+            .body("payload.profiles", hasSize(1))
+            .body("payload.configurations", empty());
     }
 
     @Test

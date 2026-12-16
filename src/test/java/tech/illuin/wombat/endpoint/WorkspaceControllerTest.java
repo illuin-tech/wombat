@@ -8,7 +8,8 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
@@ -35,12 +36,13 @@ class WorkspaceControllerTest
     @Inject WorkspaceRepository workspaces;
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
-    @Inject AssetConfigHistoryRepository history;
+    @Inject AssetProfileHistoryRepository profileHistory;
+    @Inject AssetConfigurationHistoryRepository configurationHistory;
 
     @AfterEach
     void clean()
     {
-        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT), List.of());
+        ContextControllerCleanup.clean(this.environments, this.assets, this.profileHistory, this.configurationHistory, List.of(ENVIRONMENT), List.of());
         ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }
 

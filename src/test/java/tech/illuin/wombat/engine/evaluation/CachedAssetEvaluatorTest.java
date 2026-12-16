@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -19,6 +20,7 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.time.Duration;
@@ -43,6 +45,7 @@ class CachedAssetEvaluatorTest
     private AssetFilter filter;
     private AssetIdentity identity;
     private Asset asset;
+    private AssetProfile profile;
 
     @BeforeEach
     void setUp()
@@ -59,6 +62,7 @@ class CachedAssetEvaluatorTest
         this.identity = new AssetIdentity("asset1", "env1", "tech.illuin.wombat-module.kubernetes-api");
         this.asset = mock(Asset.class);
         when(this.asset.identity()).thenReturn(this.identity);
+        this.profile = mock(AssetProfile.class);
     }
 
     @Test
@@ -153,14 +157,14 @@ class CachedAssetEvaluatorTest
     void identicalComputeActivityRequestsHitCache() throws WombatActivityException
     {
         AssetActivity activity = mock(AssetActivity.class);
-        when(this.delegate.computeActivity(this.asset, this.timeRange, this.filter)).thenReturn(Optional.of(activity));
+        when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(activity));
 
-        Optional<AssetActivity> result1 = this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
-        Optional<AssetActivity> result2 = this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
+        Optional<AssetActivity> result1 = this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
+        Optional<AssetActivity> result2 = this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
 
         assertEquals(Optional.of(activity), result1);
         assertEquals(Optional.of(activity), result2);
-        verify(this.delegate, times(1)).computeActivity(this.asset, this.timeRange, this.filter);
+        verify(this.delegate, times(1)).computeActivity(this.asset, this.profile, this.timeRange, this.filter);
     }
 
     @Test
@@ -172,30 +176,30 @@ class CachedAssetEvaluatorTest
         Asset otherAsset = mock(Asset.class);
         when(otherAsset.identity()).thenReturn(new AssetIdentity("asset2", "env2", "tech.illuin.wombat-module.kubernetes-api"));
 
-        when(this.delegate.computeActivity(this.asset, this.timeRange, this.filter)).thenReturn(Optional.of(act1));
-        when(this.delegate.computeActivity(otherAsset, this.timeRange, this.filter)).thenReturn(Optional.of(act2));
+        when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(act1));
+        when(this.delegate.computeActivity(otherAsset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(act2));
 
-        Optional<AssetActivity> result1 = this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
-        Optional<AssetActivity> result2 = this.evaluator.computeActivity(otherAsset, this.timeRange, this.filter);
+        Optional<AssetActivity> result1 = this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
+        Optional<AssetActivity> result2 = this.evaluator.computeActivity(otherAsset, this.profile, this.timeRange, this.filter);
 
         assertEquals(Optional.of(act1), result1);
         assertEquals(Optional.of(act2), result2);
-        verify(this.delegate, times(1)).computeActivity(this.asset, this.timeRange, this.filter);
-        verify(this.delegate, times(1)).computeActivity(otherAsset, this.timeRange, this.filter);
+        verify(this.delegate, times(1)).computeActivity(this.asset, this.profile, this.timeRange, this.filter);
+        verify(this.delegate, times(1)).computeActivity(otherAsset, this.profile, this.timeRange, this.filter);
     }
 
     @Test
     void computeActivityExceptionPropagatesCleanly() throws WombatActivityException
     {
-        when(this.delegate.computeActivity(this.asset, this.timeRange, this.filter))
+        when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter))
             .thenThrow(new WombatActivityException("Activity failed"))
             .thenReturn(Optional.of(mock(AssetActivity.class)));
 
-        assertThrows(WombatActivityException.class, () -> this.evaluator.computeActivity(this.asset, this.timeRange, this.filter));
+        assertThrows(WombatActivityException.class, () -> this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter));
 
-        Optional<AssetActivity> secondResult = this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
+        Optional<AssetActivity> secondResult = this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
         assertTrue(secondResult.isPresent());
-        verify(this.delegate, times(2)).computeActivity(this.asset, this.timeRange, this.filter);
+        verify(this.delegate, times(2)).computeActivity(this.asset, this.profile, this.timeRange, this.filter);
     }
 
     @Test
@@ -203,14 +207,14 @@ class CachedAssetEvaluatorTest
     {
         ActivityData data = mock(ActivityData.class);
         AssetEvaluation eval = mock(AssetEvaluation.class);
-        when(this.delegate.computeImpact(this.asset, data)).thenReturn(Optional.of(eval));
+        when(this.delegate.computeImpact(this.asset, this.profile, data)).thenReturn(Optional.of(eval));
 
-        Optional<AssetEvaluation> result1 = this.evaluator.computeImpact(this.asset, data);
-        Optional<AssetEvaluation> result2 = this.evaluator.computeImpact(this.asset, data);
+        Optional<AssetEvaluation> result1 = this.evaluator.computeImpact(this.asset, this.profile, data);
+        Optional<AssetEvaluation> result2 = this.evaluator.computeImpact(this.asset, this.profile, data);
 
         assertEquals(Optional.of(eval), result1);
         assertEquals(Optional.of(eval), result2);
-        verify(this.delegate, times(1)).computeImpact(this.asset, data);
+        verify(this.delegate, times(1)).computeImpact(this.asset, this.profile, data);
     }
 
     @Test
@@ -221,31 +225,58 @@ class CachedAssetEvaluatorTest
         AssetEvaluation eval1 = mock(AssetEvaluation.class);
         AssetEvaluation eval2 = mock(AssetEvaluation.class);
 
-        when(this.delegate.computeImpact(this.asset, data1)).thenReturn(Optional.of(eval1));
-        when(this.delegate.computeImpact(this.asset, data2)).thenReturn(Optional.of(eval2));
+        when(this.delegate.computeImpact(this.asset, this.profile, data1)).thenReturn(Optional.of(eval1));
+        when(this.delegate.computeImpact(this.asset, this.profile, data2)).thenReturn(Optional.of(eval2));
 
-        Optional<AssetEvaluation> result1 = this.evaluator.computeImpact(this.asset, data1);
-        Optional<AssetEvaluation> result2 = this.evaluator.computeImpact(this.asset, data2);
+        Optional<AssetEvaluation> result1 = this.evaluator.computeImpact(this.asset, this.profile, data1);
+        Optional<AssetEvaluation> result2 = this.evaluator.computeImpact(this.asset, this.profile, data2);
 
         assertEquals(Optional.of(eval1), result1);
         assertEquals(Optional.of(eval2), result2);
-        verify(this.delegate, times(1)).computeImpact(this.asset, data1);
-        verify(this.delegate, times(1)).computeImpact(this.asset, data2);
+        verify(this.delegate, times(1)).computeImpact(this.asset, this.profile, data1);
+        verify(this.delegate, times(1)).computeImpact(this.asset, this.profile, data2);
+    }
+
+    @Test
+    void differingProfilesTriggerCacheMisses() throws WombatActivityException, WombatEvaluationException
+    {
+        AssetProfile previous = mock(AssetProfile.class);
+        ActivityData data = mock(ActivityData.class);
+        when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(mock(AssetActivity.class)));
+        when(this.delegate.computeActivity(this.asset, previous, this.timeRange, this.filter)).thenReturn(Optional.of(mock(AssetActivity.class)));
+        when(this.delegate.computeImpact(this.asset, this.profile, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+        when(this.delegate.computeImpact(this.asset, previous, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+        when(this.delegate.computeCost(this.asset, this.profile, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+        when(this.delegate.computeCost(this.asset, previous, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+
+        for (AssetProfile declared : List.of(this.profile, previous))
+        {
+            this.evaluator.computeActivity(this.asset, declared, this.timeRange, this.filter);
+            this.evaluator.computeImpact(this.asset, declared, data);
+            this.evaluator.computeCost(this.asset, declared, data);
+        }
+
+        for (AssetProfile declared : List.of(this.profile, previous))
+        {
+            verify(this.delegate).computeActivity(this.asset, declared, this.timeRange, this.filter);
+            verify(this.delegate).computeImpact(this.asset, declared, data);
+            verify(this.delegate).computeCost(this.asset, declared, data);
+        }
     }
 
     @Test
     void computeImpactExceptionPropagatesCleanly() throws WombatEvaluationException
     {
         ActivityData data = mock(ActivityData.class);
-        when(this.delegate.computeImpact(this.asset, data))
+        when(this.delegate.computeImpact(this.asset, this.profile, data))
             .thenThrow(new WombatEvaluationException("Impact failed"))
             .thenReturn(Optional.of(mock(AssetEvaluation.class)));
 
-        assertThrows(WombatEvaluationException.class, () -> this.evaluator.computeImpact(this.asset, data));
+        assertThrows(WombatEvaluationException.class, () -> this.evaluator.computeImpact(this.asset, this.profile, data));
 
-        Optional<AssetEvaluation> secondResult = this.evaluator.computeImpact(this.asset, data);
+        Optional<AssetEvaluation> secondResult = this.evaluator.computeImpact(this.asset, this.profile, data);
         assertTrue(secondResult.isPresent());
-        verify(this.delegate, times(2)).computeImpact(this.asset, data);
+        verify(this.delegate, times(2)).computeImpact(this.asset, this.profile, data);
     }
 
     @Test
@@ -253,14 +284,14 @@ class CachedAssetEvaluatorTest
     {
         ActivityData data = mock(ActivityData.class);
         AssetEvaluation eval = mock(AssetEvaluation.class);
-        when(this.delegate.computeCost(this.asset, data)).thenReturn(Optional.of(eval));
+        when(this.delegate.computeCost(this.asset, this.profile, data)).thenReturn(Optional.of(eval));
 
-        Optional<AssetEvaluation> result1 = this.evaluator.computeCost(this.asset, data);
-        Optional<AssetEvaluation> result2 = this.evaluator.computeCost(this.asset, data);
+        Optional<AssetEvaluation> result1 = this.evaluator.computeCost(this.asset, this.profile, data);
+        Optional<AssetEvaluation> result2 = this.evaluator.computeCost(this.asset, this.profile, data);
 
         assertEquals(Optional.of(eval), result1);
         assertEquals(Optional.of(eval), result2);
-        verify(this.delegate, times(1)).computeCost(this.asset, data);
+        verify(this.delegate, times(1)).computeCost(this.asset, this.profile, data);
     }
 
     @Test
@@ -271,48 +302,48 @@ class CachedAssetEvaluatorTest
         AssetEvaluation eval1 = mock(AssetEvaluation.class);
         AssetEvaluation eval2 = mock(AssetEvaluation.class);
 
-        when(this.delegate.computeCost(this.asset, data1)).thenReturn(Optional.of(eval1));
-        when(this.delegate.computeCost(this.asset, data2)).thenReturn(Optional.of(eval2));
+        when(this.delegate.computeCost(this.asset, this.profile, data1)).thenReturn(Optional.of(eval1));
+        when(this.delegate.computeCost(this.asset, this.profile, data2)).thenReturn(Optional.of(eval2));
 
-        Optional<AssetEvaluation> result1 = this.evaluator.computeCost(this.asset, data1);
-        Optional<AssetEvaluation> result2 = this.evaluator.computeCost(this.asset, data2);
+        Optional<AssetEvaluation> result1 = this.evaluator.computeCost(this.asset, this.profile, data1);
+        Optional<AssetEvaluation> result2 = this.evaluator.computeCost(this.asset, this.profile, data2);
 
         assertEquals(Optional.of(eval1), result1);
         assertEquals(Optional.of(eval2), result2);
-        verify(this.delegate, times(1)).computeCost(this.asset, data1);
-        verify(this.delegate, times(1)).computeCost(this.asset, data2);
+        verify(this.delegate, times(1)).computeCost(this.asset, this.profile, data1);
+        verify(this.delegate, times(1)).computeCost(this.asset, this.profile, data2);
     }
 
     @Test
     void computeCostExceptionPropagatesCleanly() throws WombatEvaluationException
     {
         ActivityData data = mock(ActivityData.class);
-        when(this.delegate.computeCost(this.asset, data))
+        when(this.delegate.computeCost(this.asset, this.profile, data))
             .thenThrow(new WombatEvaluationException("Cost failed"))
             .thenReturn(Optional.of(mock(AssetEvaluation.class)));
 
-        assertThrows(WombatEvaluationException.class, () -> this.evaluator.computeCost(this.asset, data));
+        assertThrows(WombatEvaluationException.class, () -> this.evaluator.computeCost(this.asset, this.profile, data));
 
-        Optional<AssetEvaluation> secondResult = this.evaluator.computeCost(this.asset, data);
+        Optional<AssetEvaluation> secondResult = this.evaluator.computeCost(this.asset, this.profile, data);
         assertTrue(secondResult.isPresent());
-        verify(this.delegate, times(2)).computeCost(this.asset, data);
+        verify(this.delegate, times(2)).computeCost(this.asset, this.profile, data);
     }
 
     @Test
     void refreshForwardsToTheDelegateAndDropsTheAssetsCachedResults() throws Exception
     {
         AssetActivity activity = mock(AssetActivity.class);
-        when(this.delegate.computeActivity(this.asset, this.timeRange, this.filter)).thenReturn(Optional.of(activity));
+        when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(activity));
         when(this.delegate.report(this.timeRange, this.filter)).thenReturn(new EvaluationReport(List.of(mock(AssetEvaluation.class)), List.of()));
 
-        this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
+        this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
         this.evaluator.report(this.timeRange, this.filter).evaluations();
         this.evaluator.refresh(this.identity);
-        this.evaluator.computeActivity(this.asset, this.timeRange, this.filter);
+        this.evaluator.computeActivity(this.asset, this.profile, this.timeRange, this.filter);
         this.evaluator.report(this.timeRange, this.filter).evaluations();
 
         verify(this.delegate).refresh(this.identity);
-        verify(this.delegate, times(2)).computeActivity(this.asset, this.timeRange, this.filter);
+        verify(this.delegate, times(2)).computeActivity(this.asset, this.profile, this.timeRange, this.filter);
         verify(this.delegate, times(2)).report(this.timeRange, this.filter);
     }
 
@@ -337,7 +368,7 @@ class CachedAssetEvaluatorTest
         @SuppressWarnings("unchecked")
         ArgumentCaptor<ProcessorFactory<WombatActivityResolver>> factoryCaptor = ArgumentCaptor.forClass(ProcessorFactory.class);
         verify(this.delegate, times(2)).registerActivityResolver(org.mockito.ArgumentMatchers.any(), factoryCaptor.capture());
-        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(null, this.asset));
+        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(mock(WombatServices.class), this.asset));
         assertSame(otherFactory, factoryCaptor.getAllValues().getLast());
     }
 

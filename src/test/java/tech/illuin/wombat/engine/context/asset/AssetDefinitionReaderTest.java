@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.context.asset;
 
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.core.module.Settings;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -96,7 +97,8 @@ class AssetDefinitionReaderTest
         return new AssetDefinitionReader(
             new AssetValidator(ModuleRegistries.enabled(List.of(module))),
             Validation.buildDefaultValidatorFactory().getValidator(),
-            MAPPER
+            MAPPER,
+            SettingsDefaults.NONE
         );
     }
 

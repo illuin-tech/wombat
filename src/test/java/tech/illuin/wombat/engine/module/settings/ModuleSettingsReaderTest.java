@@ -11,6 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -34,7 +37,8 @@ class ModuleSettingsReaderTest
 {
     private static final ModuleType PROBE = FamilyType.of("test", "dashed-probe", ServiceFamily.KUBERNETES_CONTAINER);
     private static final ModuleType BARE = FamilyType.of("test", "bare", ServiceFamily.KUBERNETES_CONTAINER);
-    private static final List<WombatModule> MODULES = List.of(new ProbeModule(), new BareModule());
+    private static final AssetType API = AssetType.of("test", "api", ActivityRegime.MEASURED, ServiceFamily.LLM);
+    private static final List<WombatModule> MODULES = List.of(new ProbeModule(), new BareModule(), new ApiModule());
 
     @Test
     void readsTheSettingsOfAModuleFromYaml()
@@ -181,6 +185,20 @@ class ModuleSettingsReaderTest
     }
 
     @Test
+    void readsThePartialSettingsOfAnAssetModule_whichItsAssetsComplete()
+    {
+        Config config = config("""
+            wombat:
+              module:
+                settings:
+                  test.api:
+                    api-url: "http://api:8080/"
+            """, Map.of());
+
+        assertEquals(List.of(new ApiSettings("http://api:8080/", null)), read(config));
+    }
+
+    @Test
     void failsOnABrokenConstraint()
     {
         Config config = config("""
@@ -276,6 +294,32 @@ class ModuleSettingsReaderTest
         public Optional<Class<? extends Settings>> settingsClass()
         {
             return Optional.of(ProbeSettings.class);
+        }
+    }
+
+    /* An asset module, whose required settings each asset may set instead */
+    private record ApiSettings(@NotBlank String apiUrl, @NotBlank String key) implements Settings {}
+
+    private record ApiProfile() implements AssetProfile {}
+
+    private record ApiModule() implements WombatModule
+    {
+        @Override
+        public ModuleType type()
+        {
+            return API;
+        }
+
+        @Override
+        public Optional<Class<? extends AssetProfile>> profileClass()
+        {
+            return Optional.of(ApiProfile.class);
+        }
+
+        @Override
+        public Optional<Class<? extends Settings>> settingsClass()
+        {
+            return Optional.of(ApiSettings.class);
         }
     }
 

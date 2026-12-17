@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.simulation.evaluation;
 
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.core.module.Settings;
 import tools.jackson.databind.json.JsonMapper;
 import jakarta.validation.Validation;
@@ -381,7 +382,8 @@ class SimulationEvaluatorTest
         return new AssetDefinitionReader(
             new AssetValidator(ModuleRegistries.enabled(List.of(new LLMStaticModule()))),
             Validation.buildDefaultValidatorFactory().getValidator(),
-            MAPPER
+            MAPPER,
+            SettingsDefaults.NONE
         );
     }
 

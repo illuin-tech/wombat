@@ -27,7 +27,8 @@ import static tools.jackson.databind.JsonNode.OverwriteMode.ALL;
 
 /**
  * Reads the settings of the modules from {@code wombat.module.settings}: the properties given to a module make a
- * document, bound to its settings class by the mapper, then validated.
+ * document, bound to its settings class by the mapper, then validated. Those of an asset module, which defines an
+ * asset-type, are defaults for its assets (see {@link SettingsDefaults}): they may leave out what each asset sets.
  * <p>
  * Every problem fails the startup, all of them at once: settings a module cannot use would otherwise leave it on its
  * defaults, e.g. the public APIs in place of a self-hosted one. Settings naming a module that is not detected are only
@@ -74,7 +75,7 @@ public final class ModuleSettingsReader
             else if (module.get().settingsClass().isEmpty())
                 problems.add(key + ": module " + name + " takes no settings");
             else
-                this.bind(key, module.get().settingsClass().get(), document(properties), problems).ifPresent(settings -> read.put(name, settings));
+                this.bind(key, module.get(), document(properties), problems).ifPresent(settings -> read.put(name, settings));
         });
 
         if (!problems.isEmpty())
@@ -82,10 +83,13 @@ public final class ModuleSettingsReader
         return read;
     }
 
-    private Optional<Settings> bind(String key, Class<? extends Settings> settingsClass, ObjectNode document, List<String> problems)
+    private Optional<Settings> bind(String key, WombatModule module, ObjectNode document, List<String> problems)
     {
         try {
-            Settings settings = this.mapper.readerFor(settingsClass).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(document);
+            Settings settings = this.mapper.readerFor(module.settingsClass().orElseThrow()).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(document);
+            /* Those of an asset module are defaults its assets complete, and are validated within them */
+            if (module.profileClass().isPresent())
+                return Optional.of(settings);
             List<String> violations = this.validator.validate(settings).stream()
                 .map(violation -> key + "." + KEBAB_CASE.translate(violation.getPropertyPath().toString()) + ": " + violation.getMessage())
                 .toList();

@@ -28,6 +28,7 @@ import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
 import tech.illuin.wombat.engine.module.registry.schema.AssetSchemaRegistry;
 import tech.illuin.wombat.engine.module.registry.schema.DefaultSchemaRegistry;
 import tech.illuin.wombat.engine.module.settings.ModuleSettingsReader;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 
 import java.io.IOException;
 import java.util.List;
@@ -82,9 +83,9 @@ public class WombatModuleConfig
     }
 
     @Produces @Singleton
-    public static AssetSchemaRegistry provideAssetSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper mapper)
+    public static AssetSchemaRegistry provideAssetSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper mapper, SettingsDefaults defaults)
     {
-        return new DefaultSchemaRegistry(moduleRegistry, mapper);
+        return new DefaultSchemaRegistry(moduleRegistry, mapper, defaults);
     }
 
     /**
@@ -94,6 +95,12 @@ public class WombatModuleConfig
     public static ModuleSettingsReader provideModuleSettingsReader(WombatProperties wombat, List<WombatModule> modules, YAMLMapper mapper, Validator validator)
     {
         return new ModuleSettingsReader(wombat.module().settings(), modules, mapper, validator);
+    }
+
+    @Produces @Singleton
+    public static SettingsDefaults provideSettingsDefaults(ModuleSettingsReader settings)
+    {
+        return new SettingsDefaults(settings.read());
     }
 
     @Produces @Singleton

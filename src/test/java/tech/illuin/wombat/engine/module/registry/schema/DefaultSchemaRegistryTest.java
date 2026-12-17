@@ -77,6 +77,15 @@ class DefaultSchemaRegistryTest
     }
 
     @Test
+    void getSchema_startsANewAssetFromItsModuleSettings()
+    {
+        JsonNode schema = schemaRegistry.getSchema(module("llm-openrouter").type()).orElseThrow();
+
+        assertEquals("http://localhost:0/openrouter", schema.at("/properties/settings/properties/apiUrl/default").asText());
+        assertTrue(schema.at("/properties/settings/properties/proxyUrl/default").isMissingNode());
+    }
+
+    @Test
     void getSchema_listsPropertiesInDeclarationOrder_withProfileLast()
     {
         JsonNode anthropic = schemaRegistry.getSchema(module("llm-anthropic").type()).orElseThrow();

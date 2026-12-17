@@ -8,6 +8,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -22,21 +23,23 @@ public class AssetDefinitionReader
     private final AssetValidator assetValidator;
     private final Validator validator;
     private final JsonMapper assetMapper;
+    private final SettingsDefaults defaults;
 
-    public AssetDefinitionReader(AssetValidator assetValidator, Validator validator, JsonMapper assetMapper)
+    public AssetDefinitionReader(AssetValidator assetValidator, Validator validator, JsonMapper assetMapper, SettingsDefaults defaults)
     {
         this.assetValidator = assetValidator;
         this.validator = validator;
         this.assetMapper = assetMapper;
+        this.defaults = defaults;
     }
 
     /**
      * Reads then validates the asset, for a definition received through the API: its type must have a module here,
-     * and the asset must meet its constraints.
+     * and the asset must meet its constraints, its settings left at their default taken from its module's.
      */
     public Asset readValid(AssetIdentity identity, ObjectNode properties) throws InvalidAssetException
     {
-        Asset asset = this.read(identity, properties);
+        Asset asset = this.defaults.apply(this.read(identity, properties));
         this.validate(identity, asset);
         return asset;
     }

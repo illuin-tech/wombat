@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.commons.NodeMode;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.asset.Asset;
@@ -105,7 +106,7 @@ class MonitoredEnvironmentsTemplateTest
     private static MonitoredEnvironments load()
     {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-        return new MonitorConfig().provideMonitoredEnvironments(wombatProperties(TEMPLATE), mapper(), validator);
+        return new MonitorConfig().provideMonitoredEnvironments(wombatProperties(TEMPLATE), mapper(), validator, SettingsDefaults.NONE);
     }
 
     /**

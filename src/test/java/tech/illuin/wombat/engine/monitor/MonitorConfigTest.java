@@ -6,6 +6,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 
 import java.io.IOException;
@@ -69,6 +70,6 @@ class MonitorConfigTest
     {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         YAMLMapper mapper = new WombatModuleConfig().provideYAMLMapper(List.of());
-        return MonitorConfig.load(location, mapper, validator);
+        return MonitorConfig.load(location, mapper, validator, SettingsDefaults.NONE);
     }
 }

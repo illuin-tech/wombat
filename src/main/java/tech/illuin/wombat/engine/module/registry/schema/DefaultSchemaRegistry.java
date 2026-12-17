@@ -18,6 +18,7 @@ import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.engine.term.TermFormat;
 
 import java.time.ZoneId;
@@ -50,12 +51,19 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     private final ModuleRegistry moduleRegistry;
     private final SchemaGenerator schemaGenerator;
     private final Map<ModuleType, JsonNode> cache;
+    private final ObjectMapper objectMapper;
+    private final SettingsDefaults defaults;
 
-    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper)
+    /**
+     * @param defaults the settings of the modules, which a new asset's settings start from
+     */
+    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper, SettingsDefaults defaults)
     {
         this.moduleRegistry = moduleRegistry;
         this.schemaGenerator = createGenerator(objectMapper);
         this.cache = new ConcurrentHashMap<>();
+        this.objectMapper = objectMapper;
+        this.defaults = defaults;
     }
 
     @Override
@@ -64,7 +72,7 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
         JsonNode node = this.cache.computeIfAbsent(type, k -> this.moduleRegistry.getModule(k)
             /* A module not detected here has no class to describe, and a family module defines no asset */
             .filter(mm -> mm.profileClass() != null)
-            .map(mm -> this.assetSchema(mm.profileClass(), mm.settingsClass()))
+            .map(mm -> this.assetSchema(mm.type().name(), mm.profileClass(), mm.settingsClass()))
             .orElse(null)
         );
         return Optional.ofNullable(node);
@@ -166,7 +174,7 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
      *
      * @param settingsClass null when the module has no settings
      */
-    private JsonNode assetSchema(Class<?> profileClass, Class<?> settingsClass)
+    private JsonNode assetSchema(String type, Class<?> profileClass, Class<?> settingsClass)
     {
         ObjectNode definitions = this.schemaGenerator.getConfig().createObjectNode();
         ObjectNode profile = this.part(profileClass, definitions);
@@ -179,6 +187,11 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
         {
             ObjectNode settings = this.part(settingsClass, definitions);
             settings.remove("$schema");
+            /* The module's settings are the defaults a new asset starts from */
+            this.defaults.of(type).forEach((name, value) -> {
+                if (settings.path("properties").get(name) instanceof ObjectNode property)
+                    property.set("default", this.objectMapper.valueToTree(value));
+            });
             properties.set(SETTINGS_PROPERTY, settings);
             /* Settings with required properties of their own cannot be left out */
             if (!settings.path("required").isEmpty())

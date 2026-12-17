@@ -12,11 +12,13 @@ import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.engine.module.runtime.CoreRuntime;
 import tech.illuin.wombat.engine.module.runtime.RuntimeAssetMonitor;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,15 +28,17 @@ public class MonitorConfig
     private static final Logger logger = LoggerFactory.getLogger(MonitorConfig.class);
 
     @Singleton
-    public MonitoredEnvironments provideMonitoredEnvironments(WombatProperties wombat, YAMLMapper mapper, Validator validator)
+    public MonitoredEnvironments provideMonitoredEnvironments(WombatProperties wombat, YAMLMapper mapper, Validator validator, SettingsDefaults defaults)
     {
-        return load(wombat.monitor().environmentsFile(), mapper, validator);
+        return load(wombat.monitor().environmentsFile(), mapper, validator, defaults);
     }
 
     /**
      * The file is optional: without it nothing is provisioned, and environments are managed through the API.
+     * <p>
+     * The file defines its assets: they take the settings of their modules as defaults each time it is read.
      */
-    static MonitoredEnvironments load(String location, YAMLMapper mapper, Validator validator)
+    static MonitoredEnvironments load(String location, YAMLMapper mapper, Validator validator, SettingsDefaults defaults)
     {
         try (InputStream in = open(location))
         {
@@ -43,7 +47,7 @@ public class MonitorConfig
                 logger.info("No monitored environments file at '{}', no environment is provisioned", location);
                 return new MonitoredEnvironments(Map.of());
             }
-            MonitoredEnvironments monitoredEnvironments = mapper.readValue(in, MonitoredEnvironments.class);
+            MonitoredEnvironments monitoredEnvironments = withDefaults(mapper.readValue(in, MonitoredEnvironments.class), defaults);
             Set<ConstraintViolation<MonitoredEnvironments>> violations = validator.validate(monitoredEnvironments);
             if (!violations.isEmpty())
                 throw new ConstraintViolationException(violations);
@@ -52,6 +56,16 @@ public class MonitorConfig
         catch (IOException e) {
             throw new IllegalStateException("Failed to load monitored environments from '" + location + "'", e);
         }
+    }
+
+    private static MonitoredEnvironments withDefaults(MonitoredEnvironments read, SettingsDefaults defaults)
+    {
+        Map<String, MonitoredEnvironment> environments = new LinkedHashMap<>();
+        read.environments().forEach((id, environment) -> environments.put(id, environment == null || environment.assets() == null
+            ? environment
+            : new MonitoredEnvironment(environment.id(), environment.workspace(), environment.assets().stream().map(defaults::apply).toList())
+        ));
+        return new MonitoredEnvironments(environments);
     }
 
     /**

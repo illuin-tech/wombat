@@ -6,7 +6,6 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.cfg.MapperBuilder;
-import tools.jackson.databind.jsontype.NamedType;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import io.quarkus.jackson.JsonMapperBuilderCustomizer;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -17,7 +16,7 @@ import jakarta.inject.Singleton;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAssetProblemHandler;
+import tech.illuin.wombat.engine.context.asset.AssetJson;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.engine.module.extension.AppExtensionLoader;
@@ -124,20 +123,14 @@ public class WombatModuleConfig
     }
 
     /**
-     * Every detected module is registered with its settings, disabled ones too, so their assets are still read as such
-     * rather than as unrecognized ones. Taken from the detected modules rather than the registry, which reads the
-     * database: the YAML mapper is needed at startup, before the migrations run.
+     * Every detected module reads its assets, disabled ones too, so they are still read as such rather than as
+     * unrecognized ones. Taken from the detected modules rather than the registry, which reads the database: the YAML
+     * mapper is needed at startup, before the migrations run.
      */
     private static <B extends MapperBuilder<?, B>> B registerSubTypes(List<WombatModule> modules, B builder)
     {
         builder.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         builder.disable(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS);
-        builder.addHandler(new UnrecognizedAssetProblemHandler());
-        for (WombatModule module : modules)
-        {
-            module.assetClass().ifPresent(assetClass -> builder.registerSubtypes(new NamedType(assetClass, module.type().name())));
-            module.settingsClass().ifPresent(settingsClass -> builder.registerSubtypes(new NamedType(settingsClass, module.type().name())));
-        }
-        return builder;
+        return builder.addModule(new AssetJson(modules));
     }
 }

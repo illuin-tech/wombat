@@ -25,7 +25,7 @@ const MANAGER = ['ui.modules.read', 'ui.modules.manage', 'api.module.manage']
 const anthropic: ModuleInfo = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'tech.illuin.LLMAnthropicAsset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
+  profileClass: 'tech.illuin.LLMAnthropicProfile', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
   ordering: 1, provides: ['source', 'activity'], vocabulary: null, assetCount: 3,
 }
 
@@ -74,7 +74,7 @@ describe('ModulePage', () => {
 
     expect(fetchModule).toHaveBeenCalledWith(anthropic.type.name)
     expect(wrapper.find('.page-title').text()).toBe('llm-anthropic')
-    expect(wrapper.find('.module-facts').text()).toContain('tech.illuin.LLMAnthropicAsset')
+    expect(wrapper.find('.module-facts').text()).toContain('tech.illuin.LLMAnthropicProfile')
     expect(wrapper.find('.module-core-line').text()).toBe('Running in core a3f9c21 on this instance')
   })
 
@@ -106,7 +106,7 @@ describe('ModulePage', () => {
     expect(wrapper.findAll('.module-provides .module-feature').map(feature => feature.text())).toEqual(['Source', 'Profile'])
 
     wrapper.unmount()
-    await render(READER, { ...anthropic, source: null, assetClass: null, provides: [] })
+    await render(READER, { ...anthropic, source: null, profileClass: null, provides: [] })
     expect(wrapper.find('.module-provides').exists()).toBe(false)
     expect(wrapper.find('.module-facts').text()).toMatch(/Provides\s*Unknown/)
   })
@@ -170,14 +170,14 @@ describe('ModulePage', () => {
   })
 
   it('does not ask for the schema of a module this instance does not detect', async () => {
-    await render(READER, { ...anthropic, assetClass: null, source: null, deployed: false })
+    await render(READER, { ...anthropic, profileClass: null, source: null, deployed: false })
 
     expect(fetchModuleSchema).not.toHaveBeenCalled()
     expect(wrapper.find('.module-schema').text()).toContain('This instance does not detect the module')
   })
 
   it('offers to delete a missing module instead of toggling it', async () => {
-    await render(MANAGER, { ...anthropic, missing: true, assetClass: null, source: null, deployed: false })
+    await render(MANAGER, { ...anthropic, missing: true, profileClass: null, source: null, deployed: false })
 
     expect(wrapper.find('.toggle-switch').exists()).toBe(false)
     expect(wrapper.find('.module-state-block .btn-danger').exists()).toBe(true)

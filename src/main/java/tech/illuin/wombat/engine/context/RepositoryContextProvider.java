@@ -52,13 +52,13 @@ public class RepositoryContextProvider implements WombatContextProvider
 
     public boolean validateAsset(Asset asset)
     {
-        if (asset instanceof UnrecognizedAsset unrecognized)
+        if (UnrecognizedAsset.is(asset))
         {
             logger.debug(
                 "Discarding unrecognized asset {} (type: {}) from active context for environment {}",
-                unrecognized.identity().id(),
-                unrecognized.rawType(),
-                unrecognized.identity().environmentId()
+                asset.identity().id(),
+                asset.identity().assetType(),
+                asset.identity().environmentId()
             );
             return false;
         }

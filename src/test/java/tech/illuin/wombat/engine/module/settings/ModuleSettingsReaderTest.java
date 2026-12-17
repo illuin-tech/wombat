@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
@@ -208,14 +208,14 @@ class ModuleSettingsReaderTest
         );
     }
 
-    private static List<ModuleSettings> read(Config config)
+    private static List<Settings> read(Config config)
     {
         return new ModuleSettingsReader(
             config.unwrap(SmallRyeConfig.class).getConfigMapping(WombatModuleProperties.class, "wombat.module").settings(),
             MODULES,
             new WombatModuleConfig().provideYAMLMapper(MODULES),
             Validation.buildDefaultValidatorFactory().getValidator()
-        ).read();
+        ).read().values().stream().toList();
     }
 
     /**
@@ -252,17 +252,11 @@ class ModuleSettingsReaderTest
         List<String> tags,
         List<@Valid Endpoint> mirrors,
         SecretKey token
-    ) implements ModuleSettings
+    ) implements Settings
     {
         ProbeSettings
         {
             Objects.requireNonNull(uri, "uri cannot be null");
-        }
-
-        @Override
-        public ModuleType type()
-        {
-            return PROBE;
         }
     }
 
@@ -279,7 +273,7 @@ class ModuleSettingsReaderTest
         }
 
         @Override
-        public Optional<Class<? extends ModuleSettings>> settingsClass()
+        public Optional<Class<? extends Settings>> settingsClass()
         {
             return Optional.of(ProbeSettings.class);
         }

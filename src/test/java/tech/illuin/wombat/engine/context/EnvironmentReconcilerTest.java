@@ -1,5 +1,10 @@
 package tech.illuin.wombat.engine.context;
 
+import tech.illuin.wombat.engine.module.WombatModuleConfig;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetSettingsHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
@@ -7,6 +12,8 @@ import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetHistoryRecorder;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigAction;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
@@ -19,7 +26,7 @@ import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
@@ -47,7 +54,7 @@ class EnvironmentReconcilerTest
 {
     private final EnvironmentRepository environments = mock(EnvironmentRepository.class);
     private final AssetRepository assets = mock(AssetRepository.class);
-    private final AssetHistoryRecorder history = mock(AssetHistoryRecorder.class);
+    private final AssetConfigHistoryRepository history = mock(AssetConfigHistoryRepository.class);
     private final WorkspaceService workspaces = mock(WorkspaceService.class);
 
     @Test
@@ -70,7 +77,7 @@ class EnvironmentReconcilerTest
         this.reconcile(desired("e1", "Env 1", k8s("a1", Lifetime.ofYears(3)))); // lifespan changed
 
         assertEquals(AssetConfigAction.UPDATE, this.capturedAction());
-        assertEquals("3y", ((KubernetesAPIAsset) existing.properties).profile().lifespan().asText());
+        assertEquals("3y", ((KubernetesAPICloudProfile) existing.properties.profile()).lifespan().asText());
     }
 
     @Test
@@ -81,7 +88,7 @@ class EnvironmentReconcilerTest
 
         this.reconcile(desired("e1", "Env 1", k8s("a1", Lifetime.ofYears(5)))); // identical config
 
-        verify(this.history, never()).record(any(), any());
+        verify(this.history, never()).persist(any(AssetConfigHistory.class));
     }
 
     @Test
@@ -113,8 +120,7 @@ class EnvironmentReconcilerTest
     void softDeletesUnrecognizedAssetAbsentFromYaml_withDeleteHistory()
     {
         String rawJson = "{\"id\":\"unrec-gone\",\"environment-id\":\"e1\",\"name\":\"Gone Asset\",\"type\":\"tech.illuin.unknown\"}";
-        UnrecognizedAsset unrecognized = new UnrecognizedAsset(AssetIdentity.of("unrec-gone", "e1", "tech.illuin.unknown"), rawJson
-        );
+        Asset unrecognized = UnrecognizedAsset.of(AssetIdentity.of("unrec-gone", "e1", "tech.illuin.unknown"), new ObjectMapper().readTree(rawJson));
         AssetEntity orphan = new AssetEntity();
         orphan.id = "unrec-gone";
         orphan.environmentId = "e1";
@@ -135,8 +141,7 @@ class EnvironmentReconcilerTest
     void updatesUnrecognizedAsset_withValidAssetFromYaml()
     {
         String rawJson = "{\"id\":\"a1\",\"environment-id\":\"e1\",\"name\":\"Old Unrecognized\",\"type\":\"tech.illuin.unknown\"}";
-        UnrecognizedAsset unrecognized = new UnrecognizedAsset(AssetIdentity.of("a1", "e1", "tech.illuin.unknown"), rawJson
-        );
+        Asset unrecognized = UnrecognizedAsset.of(AssetIdentity.of("a1", "e1", "tech.illuin.unknown"), new ObjectMapper().readTree(rawJson));
         AssetEntity existing = new AssetEntity();
         existing.id = "a1";
         existing.environmentId = "e1";
@@ -262,7 +267,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findVisible()).thenReturn(List.of(gone, alsoGone));
         when(this.environments.findVisible()).thenReturn(List.of(pushedEnvironment, yamlEnvironment));
 
-        new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces)
+        new EnvironmentReconciler(this.environments, this.assets, recorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces)
             .reconcile("east", Map.of());
 
         assertNotNull(pushedEnvironment.deletedAt);
@@ -294,7 +299,7 @@ class EnvironmentReconcilerTest
         when(this.assets.findByIdOptional("a1")).thenReturn(Optional.of(user));
 
         assertThrows(AssetConflictException.class, () -> this.reconcile(desired("e1", "Env 1", k8s("a1", Lifetime.ofYears(5)))));
-        verify(this.history, never()).record(any(), any());
+        verify(this.history, never()).persist(any(AssetConfigHistory.class));
     }
 
     @Test
@@ -334,7 +339,7 @@ class EnvironmentReconcilerTest
         this.reconcile(desired("e1", "Env 1"));
 
         assertNull(user.deletedAt);
-        verify(this.history, never()).record(any(), any());
+        verify(this.history, never()).persist(any(AssetConfigHistory.class));
     }
 
     @Test
@@ -404,7 +409,7 @@ class EnvironmentReconcilerTest
     {
         when(this.environments.findByIdOptional("e1")).thenReturn(Optional.of(provisioned("e1", "Env 1")));
         EnvironmentReconciler reconciler = new EnvironmentReconciler(
-            this.environments, this.assets, this.history, new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces
+            this.environments, this.assets, recorder(this.history), new MonitoredEnvironments(desired("e1", "Env 1")), this.workspaces
         );
 
         assertThrows(EnvironmentConflictException.class, () -> reconciler.reconcile("east", Map.of("e1", new MonitoredEnvironment("Env 1", "team-b", List.of()))));
@@ -421,7 +426,7 @@ class EnvironmentReconcilerTest
     /* A reconciler whose YAML declares nothing, so only the worker's declaration is at play. */
     private EnvironmentReconciler reconciler()
     {
-        return new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(Map.of()), this.workspaces);
+        return new EnvironmentReconciler(this.environments, this.assets, recorder(this.history), new MonitoredEnvironments(Map.of()), this.workspaces);
     }
 
     private static EnvironmentEntity provisioned(String id, String name)
@@ -455,15 +460,15 @@ class EnvironmentReconcilerTest
 
     private void reconcile(Map<String, MonitoredEnvironment> desired)
     {
-        new EnvironmentReconciler(this.environments, this.assets, this.history, new MonitoredEnvironments(desired), this.workspaces)
+        new EnvironmentReconciler(this.environments, this.assets, recorder(this.history), new MonitoredEnvironments(desired), this.workspaces)
             .onStart(null);
     }
 
     private AssetConfigAction capturedAction()
     {
-        ArgumentCaptor<AssetConfigAction> captor = ArgumentCaptor.forClass(AssetConfigAction.class);
-        verify(this.history).record(captor.capture(), any());
-        return captor.getValue();
+        ArgumentCaptor<AssetConfigHistory> captor = ArgumentCaptor.forClass(AssetConfigHistory.class);
+        verify(this.history).persist(captor.capture());
+        return captor.getValue().action;
     }
 
     private static Map<String, MonitoredEnvironment> desired(String envId, String name, Asset... assetProps)
@@ -471,12 +476,20 @@ class EnvironmentReconcilerTest
         return Map.of(envId, new MonitoredEnvironment(name, null, List.of(assetProps)));
     }
 
-    private static KubernetesAPIAsset k8s(String id, Lifetime lifespan)
+    private static Asset k8s(String id, Lifetime lifespan)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of(id, "e1", KubernetesAPIModule.TYPE),
-            new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, lifespan)
+        return Asset.of(AssetIdentity.of(id, "e1", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, lifespan), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO));
+    }
+
+    /* The history of each part plays no part here: its repositories tell nothing recorded */
+    private static AssetHistoryRecorder recorder(AssetConfigHistoryRepository audit)
+    {
+        return new AssetHistoryRecorder(
+            audit,
+            mock(AssetProfileHistoryRepository.class),
+            mock(AssetSettingsHistoryRepository.class),
+            mock(AssetInferredProfileHistoryRepository.class),
+            new WombatModuleConfig().provideJsonMapper(List.of())
         );
     }
 }

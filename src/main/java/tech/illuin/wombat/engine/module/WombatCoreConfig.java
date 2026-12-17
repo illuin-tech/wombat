@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.module;
 
+import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Instance;
@@ -67,7 +68,8 @@ public class WombatCoreConfig
         WombatMetricPersister persister,
         RecordedVersionHistory versionHistory,
         List<WombatModule> modules,
-        WombatProperties wombat
+        WombatProperties wombat,
+        AssetRepository assets
     ) {
         return new CoreDeploymentFactory(
             contextProvider,
@@ -75,7 +77,8 @@ public class WombatCoreConfig
             persister,
             versionHistory,
             modules,
-            wombat.evaluator().cache()
+            wombat.evaluator().cache(),
+            assets::findOwner
         );
     }
 

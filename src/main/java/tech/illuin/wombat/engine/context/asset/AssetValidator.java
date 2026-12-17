@@ -27,8 +27,8 @@ public class AssetValidator
 
     public void validate(Asset asset) throws InvalidAssetException
     {
-        if (asset instanceof UnrecognizedAsset unrecognized)
-            throw new InvalidAssetException("Unknown asset type " + unrecognized.rawType() + " for asset " + asset.identity().id());
+        if (UnrecognizedAsset.is(asset))
+            throw new InvalidAssetException("Unknown asset type " + asset.identity().assetType() + " for asset " + asset.identity().id());
 
         ModuleMetadata module = this.modules.getModule(asset.type())
             .filter(ModuleMetadata::detectedHere)

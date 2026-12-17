@@ -9,7 +9,7 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.RecordedProfile;
+import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -66,7 +66,7 @@ public class RuntimeAssetEvaluator extends AssetEvaluator
     }
 
     @Override
-    public Optional<RecordedProfile> recordProfile(Asset asset) throws WombatEvaluationException
+    public Optional<RecordedServerProfile> recordProfile(Asset asset) throws WombatEvaluationException
     {
         return this.runtime.current().evaluator().recordProfile(asset);
     }

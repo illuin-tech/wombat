@@ -1,5 +1,7 @@
 package tech.illuin.wombat.engine.context.asset.persistence;
 
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -10,7 +12,7 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -100,10 +102,7 @@ class AssetRepositoryTest
 
     private static AssetEntity asset(String id, Instant disabledAt, Instant deletedAt)
     {
-        AssetEntity entity = AssetEntity.from(ENVIRONMENT, new LLMStaticAsset(
-            AssetIdentity.of(id, ENVIRONMENT, LLMStaticModule.TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
-        ));
+        AssetEntity entity = AssetEntity.from(ENVIRONMENT, Asset.of(AssetIdentity.of(id, ENVIRONMENT, LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario())), Settings.NONE));
         entity.disabledAt = disabledAt;
         entity.deletedAt = deletedAt;
         return entity;

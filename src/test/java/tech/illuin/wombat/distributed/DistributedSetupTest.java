@@ -1,5 +1,6 @@
 package tech.illuin.wombat.distributed;
 
+import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import feign.FeignException;
@@ -14,13 +15,6 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.asset.profile.RecordedProfile;
-import tech.illuin.wombat.endpoint.response.Response;
-import tech.illuin.wombat.engine.context.asset.InferredProfileSample;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
-import tech.illuin.wombat.engine.context.asset.persistence.ProfileKind;
-import tech.illuin.wombat.persistence.backend.push.WombatProfileClient;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
@@ -41,7 +35,6 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
@@ -52,11 +45,11 @@ import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.engine.impact.llm.LLMModelMetricRepository;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.persistence.backend.push.AggregatorProperties;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
@@ -81,7 +74,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
@@ -131,9 +123,6 @@ class DistributedSetupTest
 
     @Inject
     LLMModelMetricRepository llmMetrics;
-
-    @Inject
-    AssetProfileHistoryRepository profileHistory;
 
     private Worker east;
     private Worker west;
@@ -201,38 +190,6 @@ class DistributedSetupTest
         assertNull(this.asset("declared"));
         assertNull(this.environments.findById("east").deletedAt);
         assertNull(this.environments.findById("west").deletedAt);
-    }
-
-    /* The aggregator does not reach the workers' clusters: what they infer is recorded under their assets */
-    @Test
-    void workers_sendTheProfilesTheyInfer_whichTheAggregatorRecordsUnderTheirAssets_whenTheyChange()
-    {
-        this.east.declare(environment("east", cluster("east", "inferring")));
-        AssetIdentity inferring = AssetIdentity.of("inferring", "east", KUBERNETES_TYPE);
-        RecordedProfile cloud = new RecordedProfile("wombat.server.v1", "{\"shape\":\"cloud\",\"instanceType\":\"m5.xlarge\"}");
-        RecordedProfile bare = new RecordedProfile("wombat.server.v1", "{\"shape\":\"bare\"}");
-        Instant observed = Instant.now();
-
-        assertEquals(1, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed, cloud))).payload());
-        assertEquals(0, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed.plusSeconds(600), cloud))).payload());
-        AssetProfileHistory recorded = this.profileHistory.findOpen("east.inferring", "east", ProfileKind.INFERRED).orElseThrow();
-        assertEquals(cloud, recorded.recorded());
-        assertEquals(this.profileHistory.findOpen("east.inferring", "east", ProfileKind.DECLARED).orElseThrow().id, recorded.declaredId);
-
-        assertEquals(1, this.east.sendProfiles(List.of(new InferredProfileSample(inferring, observed.plusSeconds(1200), bare))).payload());
-        assertEquals(bare, this.profileHistory.findOpen("east.inferring", "east", ProfileKind.INFERRED).orElseThrow().recorded());
-    }
-
-    @Test
-    void worker_sendsTheProfileOfAnAssetItHasNotDeclared_whichIsSkipped()
-    {
-        RecordedProfile cloud = new RecordedProfile("wombat.server.v1", "{\"shape\":\"cloud\"}");
-
-        Response<Integer> response = this.west.sendProfiles(List.of(new InferredProfileSample(AssetIdentity.of("undeclared", "west", KUBERNETES_TYPE), Instant.now(), cloud)));
-
-        assertEquals(0, response.payload());
-        assertTrue(response.status().metadata().get("errors").toString().contains("undeclared"));
-        assertTrue(this.profileHistory.findOpen("west.undeclared", "west", ProfileKind.INFERRED).isEmpty());
     }
 
     @Test
@@ -330,31 +287,19 @@ class DistributedSetupTest
         return new MonitoredEnvironments(Map.of(id, new MonitoredEnvironment(id, null, List.of(assets))));
     }
 
-    private static KubernetesAPIAsset cluster(String environment, String id)
+    private static Asset cluster(String environment, String id)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE),
-            new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
-        );
+        return Asset.of(AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5)), new KubernetesAPISettings(new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 
-    private static LLMAnthropicAsset anthropic(String environment, String id, String adminKey)
+    private static Asset anthropic(String environment, String id, String adminKey)
     {
-        return new LLMAnthropicAsset(
-            AssetIdentity.of(id, environment, LLMAnthropicModule.TYPE),
-            null, null, SecretKey.of(adminKey),
-            new LLMAnthropicProfile(FRANCE, 500, List.of(), List.of(), List.of())
-        );
+        return Asset.of(AssetIdentity.of(id, environment, LLMAnthropicModule.TYPE), LLMAnthropicModule.TYPE, new LLMAnthropicProfile(FRANCE, 500, List.of(), List.of(), List.of()), new LLMAnthropicSettings(null, null, SecretKey.of(adminKey)));
     }
 
-    private static LLMPrometheusAsset prometheus(String environment, String id, String passwordKey)
+    private static Asset prometheus(String environment, String id, String passwordKey)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of(id, environment, LLMPrometheusModule.TYPE),
-            "http://prometheus", null, "user", SecretKey.of(passwordKey), Period.ZERO,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of(id, environment, LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, "user", SecretKey.of(passwordKey), Period.ZERO));
     }
 
     private void assertSaved(AssetIdentity asset, String type, long instantMs, double cpu, double ram)
@@ -441,13 +386,11 @@ class DistributedSetupTest
         private final WombatStepMeterRegistry registry;
         private final WombatMetricPersister persister;
         private final WombatEnvironmentClient declarations;
-        private final WombatProfileClient profiles;
 
         Worker(String id, AggregatorProperties aggregator)
         {
             this.id = id;
             this.declarations = PushBackendConfig.createClient(WombatEnvironmentClient.class, aggregator, DistributedSetupTest.this.assetMapper);
-            this.profiles = PushBackendConfig.createClient(WombatProfileClient.class, aggregator, (JsonMapper) DistributedSetupTest.this.mapper);
             this.registry = new WombatStepMeterRegistry(manualConfig(), this.clock, PushBackendConfig.stores(aggregator, id, (JsonMapper) DistributedSetupTest.this.mapper));
             this.persister = new MicrometerMetricPersister(this.registry);
         }
@@ -459,12 +402,7 @@ class DistributedSetupTest
 
         void declare(MonitoredEnvironments environments)
         {
-            this.declarations.declare(this.id, environments);
-        }
-
-        Response<Integer> sendProfiles(List<InferredProfileSample> samples)
-        {
-            return this.profiles.push(this.id, samples);
+            this.declarations.declare(this.id, new WorkerDeclaration(environments.environments(), List.of()));
         }
 
         /** @return the start of the window closed, on this worker's clock */

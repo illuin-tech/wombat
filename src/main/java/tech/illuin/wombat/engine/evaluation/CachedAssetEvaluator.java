@@ -10,9 +10,9 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.configuration.AssetConfiguration;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.RecordedProfile;
+import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -68,7 +68,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetActivity> computeActivity(Asset asset, AssetProfile profile, TimeRange timeRange, AssetFilter filter) throws WombatActivityException
     {
         return this.activityCache.get(
-            new ActivityCacheKey(asset.identity(), profile, asset.configuration(), timeRange, filter),
+            new ActivityCacheKey(asset.identity(), profile, asset.settings(), timeRange, filter),
             uncheck(k -> this.delegate.computeActivity(asset, profile, timeRange, filter))
         );
     }
@@ -77,7 +77,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetEvaluation> computeImpact(Asset asset, AssetProfile declared, ActivityData data) throws WombatEvaluationException
     {
         return this.impactCache.get(
-            new ImpactCacheKey(asset.identity(), declared, asset.configuration(), data),
+            new ImpactCacheKey(asset.identity(), declared, asset.settings(), data),
             uncheck(k -> this.delegate.computeImpact(asset, declared, data))
         );
     }
@@ -86,14 +86,14 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetEvaluation> computeCost(Asset asset, AssetProfile declared, ActivityData data) throws WombatEvaluationException
     {
         return this.costCache.get(
-            new CostCacheKey(asset.identity(), declared, asset.configuration(), data),
+            new CostCacheKey(asset.identity(), declared, asset.settings(), data),
             uncheck(k -> this.delegate.computeCost(asset, declared, data))
         );
     }
 
     /** Not cached: the profile-resolvers keep what they infer for as long as they see fit. */
     @Override
-    public Optional<RecordedProfile> recordProfile(Asset asset) throws WombatEvaluationException
+    public Optional<RecordedServerProfile> recordProfile(Asset asset) throws WombatEvaluationException
     {
         return this.delegate.recordProfile(asset);
     }
@@ -102,7 +102,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public AssetEvaluator registerActivityResolver(ModuleType type, ProcessorFactory<WombatActivityResolver> factory)
     {
         this.hasModuleCache(type).ifPresentOrElse(
-            cache -> this.delegate.registerActivityResolver(type, (services, asset) -> new CachedActivityResolver(factory.create(services, asset), services.versions(), cache)),
+            cache -> this.delegate.registerActivityResolver(type, (services, asset) -> new CachedActivityResolver(factory.create(services, asset), cache)),
             () -> this.delegate.registerActivityResolver(type, factory)
         );
         return this;
@@ -160,11 +160,11 @@ public class CachedAssetEvaluator extends AssetEvaluator
 
     public record EvaluateCacheKey(TimeRange timeRange, AssetFilter filter) {}
 
-    /* Keyed by the profile and configuration too: the same asset is evaluated with each version its history tells for a range */
+    /* Keyed by the profile and the settings too: an asset evaluated outside of its context is handed as it is */
 
-    public record ActivityCacheKey(AssetIdentity identity, AssetProfile profile, AssetConfiguration configuration, TimeRange timeRange, AssetFilter filter) {}
+    public record ActivityCacheKey(AssetIdentity identity, AssetProfile profile, Settings settings, TimeRange timeRange, AssetFilter filter) {}
 
-    public record ImpactCacheKey(AssetIdentity identity, AssetProfile profile, AssetConfiguration configuration, ActivityData data) {}
+    public record ImpactCacheKey(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData data) {}
 
-    public record CostCacheKey(AssetIdentity identity, AssetProfile profile, AssetConfiguration configuration, ActivityData data) {}
+    public record CostCacheKey(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData data) {}
 }

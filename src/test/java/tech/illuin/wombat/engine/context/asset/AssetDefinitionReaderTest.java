@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.context.asset;
 
+import tech.illuin.wombat.core.module.Settings;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import jakarta.validation.Validation;
@@ -13,7 +14,7 @@ import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistries;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -37,7 +38,7 @@ class AssetDefinitionReaderTest
     {
         Asset asset = reader(new LLMStaticModule()).read(IDENTITY, definition());
 
-        assertInstanceOf(LLMStaticAsset.class, asset);
+        assertInstanceOf(Asset.class, asset);
         assertEquals(IDENTITY, asset.identity());
     }
 
@@ -46,9 +47,10 @@ class AssetDefinitionReaderTest
     {
         Asset asset = reader(new LLMStaticModule()).read(AssetIdentity.of("s1", "simulation:sim", "acme.gone"), definition());
 
-        UnrecognizedAsset unrecognized = assertInstanceOf(UnrecognizedAsset.class, asset);
-        assertEquals("acme.gone", unrecognized.rawType());
-        assertTrue(unrecognized.rawJson().contains("\"profile\""), unrecognized.rawJson());
+        assertTrue(UnrecognizedAsset.is(asset));
+        Asset unrecognized = asset;
+        assertEquals("acme.gone", unrecognized.identity().assetType());
+        assertTrue(UnrecognizedAsset.definition(unrecognized).orElseThrow().toString().contains("\"profile\""), UnrecognizedAsset.definition(unrecognized).orElseThrow().toString());
     }
 
     @Test
@@ -72,10 +74,10 @@ class AssetDefinitionReaderTest
     void readValid_rejectsConstraintViolations_namingTheRequestedId()
     {
         ObjectNode definition = definition();
-        definition.remove("profile");
+        ((ObjectNode) definition.get("profile")).putArray("models");
 
         InvalidAssetException e = assertThrows(InvalidAssetException.class, () -> reader(new LLMStaticModule()).readValid(IDENTITY, definition));
-        assertTrue(e.getMessage().startsWith("Invalid properties for asset s1: profile "));
+        assertTrue(e.getMessage().startsWith("Invalid properties for asset s1: profile.models "), e.getMessage());
     }
 
     @Test
@@ -101,9 +103,6 @@ class AssetDefinitionReaderTest
     /* Stored under another identity, as a copy of a real asset is */
     private static ObjectNode definition()
     {
-        return MAPPER.valueToTree(new LLMStaticAsset(
-            AssetIdentity.of("a1", "e1", LLMStaticModule.TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
-        ));
+        return MAPPER.valueToTree(Asset.of(AssetIdentity.of("a1", "e1", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario())), Settings.NONE));
     }
 }

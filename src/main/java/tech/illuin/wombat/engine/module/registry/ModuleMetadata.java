@@ -1,12 +1,13 @@
 package tech.illuin.wombat.engine.module.registry;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.SimulatedAsset;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.engine.module.library.SimulatedProfile;
 
 import java.util.Collections;
 import java.util.Comparator;
@@ -17,7 +18,8 @@ import java.util.Set;
  * A registered module, as the registry knows it.
  *
  * @param type        for a module not detected here, as it advertised it when last detected
- * @param assetClass  null when this instance does not detect the module, and for a family module which defines no asset
+ * @param profileClass  null when this instance does not detect the module, and for a family module which defines no asset
+ * @param settingsClass null when this instance does not detect the module, or the module has no settings
  * @param enabled     the registry state, shared by every instance
  * @param missing     whether no live instance detects the module any more, e.g. its extension jar was removed
  * @param source      whether it comes from the extension folder; null when this instance does not detect the module
@@ -28,7 +30,8 @@ import java.util.Set;
  */
 public record ModuleMetadata(
     ModuleType type,
-    Class<? extends Asset> assetClass,
+    Class<? extends AssetProfile> profileClass,
+    Class<? extends Settings> settingsClass,
     boolean enabled,
     boolean missing,
     Source source,
@@ -47,7 +50,10 @@ public record ModuleMetadata(
      */
     public static ModuleMetadata core(WombatModule module, boolean enabled, Integer ordering)
     {
-        return new ModuleMetadata(module.type(), module.assetClass().orElse(null), enabled, false, Source.core, ordering, Feature.of(module), module.description().orElse(null));
+        return new ModuleMetadata(
+            module.type(), module.profileClass().orElse(null), module.settingsClass().orElse(null), enabled, false, Source.core, ordering,
+            Feature.of(module), module.description().orElse(null)
+        );
     }
 
     /**
@@ -74,7 +80,7 @@ public record ModuleMetadata(
     @JsonProperty("creatable")
     public boolean creatable()
     {
-        return this.detectedHere() && this.assetClass != null && !SimulatedAsset.class.isAssignableFrom(this.assetClass);
+        return this.detectedHere() && this.profileClass != null && !SimulatedProfile.class.isAssignableFrom(this.profileClass);
     }
 
     @JsonProperty("kind")

@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.module.runtime;
 
+import tech.illuin.wombat.core.module.Settings;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.module.MetricResolvers;
@@ -30,6 +31,7 @@ import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -73,7 +75,7 @@ class CoreDeploymentFactoryTest
         FamilyModule first = new FamilyModule("first");
         FamilyModule second = new FamilyModule("second");
         List<WombatModule> detected = List.of(new BareModule(), first, second);
-        BareAsset asset = new BareAsset(AssetIdentity.of("a1", "e1", BareModule.TYPE), null);
+        Asset asset = Asset.of(AssetIdentity.of("a1", "e1", BareModule.TYPE), BareModule.TYPE, PROFILE, Settings.NONE);
         TimeRange range = TimeRange.between(Instant.EPOCH, Instant.EPOCH.plus(Duration.ofHours(1)));
 
         CoreDeployment deployment = factory(false, detected).create(1, "id", List.of(BareModule.TYPE.name(), second.type().name(), first.type().name()));
@@ -121,7 +123,7 @@ class CoreDeploymentFactoryTest
     {
         CountingModule module = new CountingModule();
         CoreDeployment deployment = factory(true, List.of(module)).create(1, "id", List.of(CountingModule.TYPE.name()));
-        CountedAsset asset = new CountedAsset(AssetIdentity.of("a1", "e1", CountingModule.TYPE), null);
+        Asset asset = Asset.of(AssetIdentity.of("a1", "e1", CountingModule.TYPE), CountingModule.TYPE, PROFILE, Settings.NONE);
         TimeRange range = TimeRange.between(Instant.EPOCH, Instant.EPOCH.plus(Duration.ofHours(1)));
 
         deployment.evaluator().computeActivity(asset, asset.profile(), range, null);
@@ -157,11 +159,12 @@ class CoreDeploymentFactoryTest
     {
         return new CoreDeploymentFactory(
             () -> new ResolvedContext(List.of()),
-            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
+            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
             (identity, type, metrics) -> {},
             VersionHistory.CURRENT,
             modules,
-            new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of())
+            new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of()),
+            id -> Optional.empty()
         );
     }
 
@@ -187,9 +190,9 @@ class CoreDeploymentFactoryTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(CountedAsset.class);
+            return Optional.of(TestProfile.class);
         }
 
         @Override
@@ -197,7 +200,7 @@ class CoreDeploymentFactoryTest
         {
             return Optional.of((services, asset) -> {
                 this.builds.incrementAndGet();
-                return (a, profile, range, filter) -> Optional.empty();
+                return (a, profile, settings, range, filter) -> Optional.empty();
             });
         }
 
@@ -220,9 +223,9 @@ class CoreDeploymentFactoryTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(BareAsset.class);
+            return Optional.of(TestProfile.class);
         }
     }
 
@@ -248,26 +251,12 @@ class CoreDeploymentFactoryTest
         {
             return Optional.of((services, asset) -> {
                 this.builds.incrementAndGet();
-                return (a, profile, range, filter) -> Optional.empty();
+                return (a, profile, settings, range, filter) -> Optional.empty();
             });
         }
     }
 
-    private record CountedAsset(AssetIdentity identity, AssetProfile profile) implements Asset
-    {
-        @Override
-        public AssetType type()
-        {
-            return CountingModule.TYPE;
-        }
-    }
+    private record TestProfile() implements AssetProfile {}
 
-    private record BareAsset(AssetIdentity identity, AssetProfile profile) implements Asset
-    {
-        @Override
-        public AssetType type()
-        {
-            return BareModule.TYPE;
-        }
-    }
+    private static final AssetProfile PROFILE = new TestProfile();
 }

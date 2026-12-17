@@ -1,16 +1,14 @@
 package tech.illuin.wombat.engine.context.asset.model;
 
-import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import tech.illuin.wombat.core.module.Settings;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.jsontype.NamedType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
+import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -24,12 +22,12 @@ import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -54,34 +52,22 @@ class AssetInfoTest
     @BeforeEach
     void setUp()
     {
-        mapper = JsonMapper.builder()
-            .findAndAddModules()
-            .disable(SerializationFeature.FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS)
-            .registerSubtypes(
-                new NamedType(KubernetesAPIAsset.class, "KUBERNETES_API"),
-                new NamedType(LLMPrometheusAsset.class, "LLM_PROMETHEUS"),
-                new NamedType(LLMStaticAsset.class, "LLM_STATIC")
-            )
-            .build();
+        mapper = new WombatModuleConfig().provideJsonMapper(List.of(new KubernetesAPIModule(), new LLMPrometheusModule(), new LLMStaticModule()));
     }
 
     @Test
     void exposesKubernetesConnectionProfileAndTimestamps() throws Exception
     {
         KubernetesAPICloudProfile profile = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5));
-        AssetEntity entity = stamp(AssetEntity.from("env", new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO, profile
-        )));
+        AssetEntity entity = stamp(AssetEntity.from("env", Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, profile, new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO))));
 
         entity.name = "K";
         AssetInfo info = AssetInfo.from(entity);
 
         assertEquals(entity.properties, info.properties());
-        assertInstanceOf(KubernetesAPIAsset.class, info.properties());
-        KubernetesAPIAsset k8s = (KubernetesAPIAsset) info.properties();
+        Asset k8s = info.properties();
         assertEquals("k", k8s.identity().id());
-        assertEquals(Set.of("ns"), k8s.namespaces());
+        assertEquals(Set.of("ns"), assertInstanceOf(KubernetesAPISettings.class, k8s.settings()).namespaces());
         assertEquals(profile, k8s.profile());
         assertEquals("uuid", info.uuid());
         assertEquals(Instant.ofEpochMilli(1), info.createdAt());
@@ -93,8 +79,8 @@ class AssetInfoTest
         assertEquals("env", json.get("environmentId").asText());
         assertEquals("K", json.get("name").asText());
         assertEquals(KubernetesAPIModule.TYPE.name(), json.get("type").asText());
-        assertEquals("kubeconfig", json.at("/auth/key").asText());
-        assertEquals("ns", json.get("namespaces").get(0).asText());
+        assertEquals("kubeconfig", json.at("/settings/auth/key").asText());
+        assertEquals("ns", json.at("/settings/namespaces/0").asText());
         assertEquals("wombat:c5.large", json.get("profile").get("instanceType").asText());
         assertFalse(json.has("environment-id"));
         assertFalse(json.get("profile").has("instance-type"));
@@ -109,24 +95,20 @@ class AssetInfoTest
     {
         LLMPrometheusProfile profile = new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE,
             new LLMPrometheusProfile.DynamicProfile("q"));
-        AssetEntity entity = stamp(AssetEntity.from("env", new LLMPrometheusAsset(
-            AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE),
-            "http://prometheus", null, "user", SecretKey.of("PROM_PASSWORD"), Period.ofSeconds(5), profile
-        )));
+        AssetEntity entity = stamp(AssetEntity.from("env", Asset.of(AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, profile, new LLMPrometheusSettings("http://prometheus", null, "user", SecretKey.of("PROM_PASSWORD"), Period.ofSeconds(5)))));
 
         AssetInfo info = AssetInfo.from(entity);
 
-        assertInstanceOf(LLMPrometheusAsset.class, info.properties());
-        LLMPrometheusAsset prom = (LLMPrometheusAsset) info.properties();
-        assertEquals("http://prometheus", prom.prometheusUrl());
-        assertEquals("user", prom.username());
-        assertEquals(profile, prom.profile());
+        LLMPrometheusSettings settings = assertInstanceOf(LLMPrometheusSettings.class, info.properties().settings());
+        assertEquals("http://prometheus", settings.prometheusUrl());
+        assertEquals("user", settings.username());
+        assertEquals(profile, info.properties().profile());
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(info));
-        assertEquals("http://prometheus", json.get("prometheusUrl").asText());
-        assertEquals("user", json.get("username").asText());
-        assertEquals("PROM_PASSWORD", json.get("passwordKey").asText());
-        assertFalse(json.has("password"));
+        assertEquals("http://prometheus", json.at("/settings/prometheusUrl").asText());
+        assertEquals("user", json.at("/settings/username").asText());
+        assertEquals("PROM_PASSWORD", json.at("/settings/passwordKey").asText());
+        assertFalse(json.get("settings").has("password"));
         // The asset itself only carries `PROM_PASSWORD`, the variable name — the password lives in the environment
         // and is read at scrape time, so there is nothing for the API to leak.
     }
@@ -138,40 +120,34 @@ class AssetInfoTest
             ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500,
             List.of(new ConstantScenario())
         );
-        AssetEntity entity = stamp(AssetEntity.from("env", new LLMStaticAsset(
-            AssetIdentity.of("s", "env", LLMStaticModule.TYPE),
-            profile
-        )));
+        AssetEntity entity = stamp(AssetEntity.from("env", Asset.of(AssetIdentity.of("s", "env", LLMStaticModule.TYPE), LLMStaticModule.TYPE, profile, Settings.NONE)));
 
         entity.name = "S";
         AssetInfo info = AssetInfo.from(entity);
 
-        assertInstanceOf(LLMStaticAsset.class, info.properties());
+        assertInstanceOf(Asset.class, info.properties());
         assertEquals(profile, info.properties().profile());
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(info));
         assertEquals("s", json.get("id").asText());
         assertEquals("S", json.get("name").asText());
         assertEquals(LLMStaticModule.TYPE.name(), json.get("type").asText());
-        assertFalse(json.has("prometheusUrl"));
-        assertFalse(json.has("namespace"));
-        assertFalse(json.has("auth"));
+        assertFalse(json.has("settings"));
     }
 
     @Test
     void serializesDynamicModuleAssetTransparently() throws Exception
     {
-        mapper = mapper.rebuild().registerSubtypes(new NamedType(DynamicAsset.class, "tech.illuin.custom")).build();
-
-        AssetEntity entity = stamp(AssetEntity.from("env", new DynamicAsset(AssetIdentity.of("dyn1", "env", "tech.illuin.custom"), new DynamicProfile("prof-1", "test-val"), "custom-value")));
+        AssetType type = AssetType.of("tech.illuin", "custom", ActivityRegime.MEASURED, ServiceFamily.LLM);
+        AssetEntity entity = stamp(AssetEntity.from("env", Asset.of(AssetIdentity.of("dyn1", "env", type), type, new DynamicProfile("prof-1", "test-val"), new DynamicSettings("custom-value"))));
         entity.name = "Dynamic";
         AssetInfo info = AssetInfo.from(entity);
 
         JsonNode json = mapper.readTree(mapper.writeValueAsString(info));
         assertEquals("dyn1", json.get("id").asText());
         assertEquals("Dynamic", json.get("name").asText());
-        assertEquals("tech.illuin.custom", json.get("type").asText());
-        assertEquals("custom-value", json.get("customField").asText());
+        assertEquals(type.name(), json.get("type").asText());
+        assertEquals("custom-value", json.at("/settings/customField").asText());
         assertEquals("prof-1", json.get("profile").get("id").asText());
         assertEquals("test-val", json.get("profile").get("param").asText());
         assertEquals("uuid", json.get("uuid").asText());
@@ -179,25 +155,13 @@ class AssetInfoTest
 
     private record DynamicProfile(String id, String param) implements AssetProfile {}
 
-    @JsonTypeName("tech.illuin.custom")
-    private record DynamicAsset(
-        @JsonUnwrapped AssetIdentity identity,
-        DynamicProfile profile,
-        String customField
-    ) implements Asset
-    {
-        @Override
-        public AssetType type()
-        {
-            return AssetType.of("tech.illuin", "custom", ActivityRegime.MEASURED, ServiceFamily.LLM);
-        }
-    }
+    private record DynamicSettings(String customField) implements Settings {}
 
     @Test
     void serializesUnrecognizedAssetSafely() throws Exception
     {
         String rawJson = "{\"id\":\"unrec-1\",\"environment-id\":\"env\",\"name\":\"Unknown Asset\",\"type\":\"tech.illuin.unknown\",\"custom\":\"value\"}";
-        UnrecognizedAsset unrecognized = new UnrecognizedAsset(AssetIdentity.of("unrec-1", "env", "tech.illuin.unknown"), rawJson);
+        Asset unrecognized = UnrecognizedAsset.of(AssetIdentity.of("unrec-1", "env", "tech.illuin.unknown"), new ObjectMapper().readTree(rawJson));
         AssetEntity entity = new AssetEntity();
         entity.id = "unrec-1";
         entity.environmentId = "env";
@@ -209,7 +173,7 @@ class AssetInfoTest
         AssetInfo info = AssetInfo.from(entity);
         assertEquals(unrecognized, info.properties());
         assertEquals("tech.illuin.unknown", info.type());
-        assertEquals("tech.illuin.wombat-core.unknown", info.properties().type().name());
+        assertEquals("tech.illuin.unknown", info.properties().type().name());
         assertEquals(ActivityRegime.UNKNOWN, info.properties().type().regime());
         assertEquals(ServiceFamily.UNKNOWN, info.properties().type().family());
         assertNotNull(info.properties().profile());
@@ -224,10 +188,7 @@ class AssetInfoTest
     @Test
     void exposesTheWorkerOwningTheAsset_onlyForAWorkerAsset() throws Exception
     {
-        LLMStaticAsset asset = new LLMStaticAsset(
-            AssetIdentity.of("east.s", "env", LLMStaticModule.TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
-        );
+        Asset asset = Asset.of(AssetIdentity.of("east.s", "env", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario())), Settings.NONE);
         AssetEntity declared = stamp(AssetEntity.from("env", asset));
         declared.owner = "east";
         AssetEntity local = stamp(AssetEntity.from("env", asset));

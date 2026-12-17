@@ -27,13 +27,12 @@ import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
+import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.security.Permission;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -66,7 +65,8 @@ public class WorkerController
 
     /**
      * Replaces the environments declared by a worker: its assets missing from the request are deleted. The environments are
-     * shared with the other workers and the aggregator, the assets are not.
+     * shared with the other workers and the aggregator, the assets are not. The profiles the worker inferred for them are
+     * then recorded, those that changed, from when the worker inferred them (see {@link InferredProfileRecorder#store}).
      */
     @PUT
     @Path("/{worker}/environments")
@@ -88,60 +88,21 @@ public class WorkerController
     @APIResponse(responseCode = "409", description = "An asset is already declared by the aggregator, under the same workerId.assetId")
     public Response<EnvironmentReconciler.Result> declare(
         @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
-        @NotNull @Valid MonitoredEnvironments environments
+        @NotNull @Valid WorkerDeclaration declaration
     ) {
+        MonitoredEnvironments environments = declaration.monitored();
         for (Asset asset : environments.allAssets())
             this.validate(asset);
 
         try {
-            return Response.success(this.reconciler.reconcile(worker, this.qualify(worker, environments)));
+            EnvironmentReconciler.Result result = this.reconciler.reconcile(worker, this.qualify(worker, environments));
+            for (InferredProfileSample sample : declaration.profiles())
+                this.profiles.store(worker + "." + sample.asset().id(), sample.asset().environmentId(), sample.profile(), sample.observedAt());
+            return Response.success(result);
         }
         catch (EnvironmentConflictException | AssetConflictException e) {
             throw new ClientErrorException(e.getMessage(), jakarta.ws.rs.core.Response.Status.CONFLICT);
         }
-    }
-
-    /**
-     * Records the profiles a worker inferred for its assets, those that changed since the last ones, from when the worker
-     * inferred them (see {@link InferredProfileRecorder#store}). The profile of an asset the worker has not declared (yet)
-     * is skipped and reported in the response status, under {@code errors}, with the asset id the worker knows.
-     */
-    @POST
-    @Path("/{worker}/profiles")
-    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
-    @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    @APIResponse(
-        responseCode = "200",
-        content = @Content(
-            mediaType = MediaType.APPLICATION_JSON,
-            schema = @Schema(
-                properties = {
-                    @SchemaProperty(name = "status", implementation = Status.class, description = "Lists the skipped profiles under metadata.errors, if any"),
-                    @SchemaProperty(name = "payload", implementation = Integer.class, description = "Number of profiles recorded, those that changed")
-                }
-            )
-        )
-    )
-    public Response<Integer> profiles(
-        @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
-        @NotNull @Valid List<@NotNull @Valid InferredProfileSample> samples
-    ) {
-        int recorded = 0;
-        List<SkippedProfile> skipped = new ArrayList<>();
-        for (InferredProfileSample sample : samples)
-        {
-            String owned = worker + "." + sample.asset().id();
-            InferredProfileRecorder.Outcome outcome = this.profiles.store(owned, sample.asset().environmentId(), sample.profile(), sample.observedAt());
-            if (outcome == InferredProfileRecorder.Outcome.RECORDED)
-                recorded++;
-            else if (outcome == InferredProfileRecorder.Outcome.NO_DECLARED_PROFILE)
-                skipped.add(new SkippedProfile(sample.asset().id(), "Asset not declared by worker " + worker));
-        }
-
-        if (skipped.isEmpty())
-            return Response.success(recorded);
-        return Response.success("Recorded " + recorded + " profile(s), skipped " + skipped.size(), recorded).set(SkippedProfile.STATUS_KEY, skipped);
     }
 
     private Map<String, MonitoredEnvironment> qualify(String worker, MonitoredEnvironments environments)
@@ -180,15 +141,7 @@ public class WorkerController
             throw new BadRequestException(e.getMessage());
         }
 
-        if (!(asset instanceof Monitorable))
+        if (!(asset.settings() instanceof Monitorable))
             throw new BadRequestException("Asset " + asset.identity().id() + " of type " + asset.type().name() + " is not monitorable, declare it in the aggregator's environments file");
-    }
-
-    /**
-     * @param assetId the id the worker knows
-     */
-    public record SkippedProfile(String assetId, String reason)
-    {
-        public static final String STATUS_KEY = "errors";
     }
 }

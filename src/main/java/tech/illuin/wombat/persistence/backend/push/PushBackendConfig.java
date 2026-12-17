@@ -1,5 +1,8 @@
 package tech.illuin.wombat.persistence.backend.push;
 
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
+import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
+import tech.illuin.wombat.engine.context.asset.InferredProfileRecorder;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import feign.Client;
@@ -34,7 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-
 /**
  * Backend of the {@link NodeMode#WORKER} mode: sampled metrics are pushed to an aggregator instead of the local
  * database, and the environments they belong to are declared to it.
@@ -54,7 +56,8 @@ public class PushBackendConfig
         Instance<ObjectMapper> mapper,
         Instance<JsonMapper> assetMapper,
         Instance<WombatContextProvider> context,
-        Instance<EnvironmentService> environmentService
+        Instance<EnvironmentService> environmentService,
+        Instance<InferredProfileRecorder> profiles
     ) {
         if (wombat.mode() != NodeMode.worker)
             return PersistenceBackend.disabled(BACKEND_PUSH);
@@ -66,7 +69,9 @@ public class PushBackendConfig
             throw new IllegalArgumentException("wombat.worker.id must match " + WORKER_ID_PATTERN + ", got: " + worker);
 
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
-            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, declaration(context.get(), environmentService.get())
+            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()),
+            worker,
+            new WorkerDeclaration(declaration(context.get(), environmentService.get()).environments(), profiles.get().infer(asset -> true, EnvironmentEntity.now()))
         );
         return PersistenceBackend.of(
             BACKEND_PUSH,

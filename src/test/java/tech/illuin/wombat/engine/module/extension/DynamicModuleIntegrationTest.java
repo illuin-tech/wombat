@@ -1,11 +1,11 @@
 package tech.illuin.wombat.engine.module.extension;
 
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -40,6 +40,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.jar.JarEntry;
@@ -54,7 +55,7 @@ class DynamicModuleIntegrationTest
     void dynamicModule_e2e_discovery_jackson_persistence_core(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-extension.jar");
-        createExtensionJar(jarFile, CustomDynamicModule.class, CustomDynamicAsset.class);
+        createExtensionJar(jarFile, CustomDynamicModule.class, CustomDynamicProfile.class, CustomDynamicSettings.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir))
         {
@@ -76,9 +77,10 @@ class DynamicModuleIntegrationTest
                       - type: tech.custom.extension.custom-source
                         id: dyn-asset-1
                         environment-id: dynamic-env
-                        name: Dynamic Asset One
-                        endpoint: http://custom-source:8080
-                        period: 1s
+                        profile: {}
+                        settings:
+                          endpoint: http://custom-source:8080
+                          period: 1s
                 """;
 
             MonitoredEnvironments envs = yamlMapper.readValue(yaml, MonitoredEnvironments.class);
@@ -87,11 +89,10 @@ class DynamicModuleIntegrationTest
             assertNotNull(env);
             assertEquals(1, env.assets().size());
 
-            Asset parsedAsset = env.assets().getFirst();
-            assertInstanceOf(CustomDynamicAsset.class, parsedAsset);
-            CustomDynamicAsset customAsset = (CustomDynamicAsset) parsedAsset;
+            Asset customAsset = env.assets().getFirst();
+            CustomDynamicSettings settings = assertInstanceOf(CustomDynamicSettings.class, customAsset.settings());
             assertEquals("dyn-asset-1", customAsset.identity().id());
-            assertEquals("http://custom-source:8080", customAsset.endpoint());
+            assertEquals("http://custom-source:8080", settings.endpoint());
             assertEquals("tech.custom.extension.custom-source", customAsset.type().name());
 
             // 2. Entity Persistence & Converter Round-trip
@@ -110,7 +111,7 @@ class DynamicModuleIntegrationTest
             // 3. WombatCore Registration & Execution
             try (WombatCore core = new WombatCore(
                 () -> new ResolvedContext(List.of(new Environment(env.id(), env.assets()))),
-                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
+                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
                 (asset, type, metrics) -> {},
                 List.of(dynamicModule)
             ); AssetMonitor monitor = core.createMonitor()) {
@@ -127,7 +128,7 @@ class DynamicModuleIntegrationTest
     void dynamicModule_whenDropped_databaseRowGracefullyIgnored(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-extension.jar");
-        createExtensionJar(jarFile, CustomDynamicModule.class, CustomDynamicAsset.class);
+        createExtensionJar(jarFile, CustomDynamicModule.class, CustomDynamicProfile.class, CustomDynamicSettings.class);
 
         String dbJson;
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir))
@@ -137,9 +138,11 @@ class DynamicModuleIntegrationTest
             JsonMapper jsonMapper = moduleConfig.provideJsonMapper(modules);
             AssetConverter converter = new AssetConverter(jsonMapper);
 
-            CustomDynamicAsset customAsset = new CustomDynamicAsset(
+            Asset customAsset = Asset.of(
                 AssetIdentity.of("dyn-asset-1", "dynamic-env", CustomDynamicModule.TYPE),
-                "http://custom-source:8080", Period.ONE_SECOND
+                CustomDynamicModule.TYPE,
+                new CustomDynamicProfile(),
+                new CustomDynamicSettings("http://custom-source:8080", Period.ONE_SECOND)
             );
             dbJson = converter.convertToDatabaseColumn(customAsset);
         }
@@ -150,11 +153,11 @@ class DynamicModuleIntegrationTest
         AssetConverter standardConverter = new AssetConverter(standardJsonMapper);
 
         Asset parsedAsset = standardConverter.convertToEntityAttribute(dbJson);
-        assertInstanceOf(UnrecognizedAsset.class, parsedAsset);
+        assertTrue(UnrecognizedAsset.is(parsedAsset));
 
-        UnrecognizedAsset unrecognized = (UnrecognizedAsset) parsedAsset;
+        Asset unrecognized = parsedAsset;
         assertEquals("dyn-asset-1", unrecognized.identity().id());
-        assertEquals("tech.custom.extension.custom-source", unrecognized.rawType());
+        assertEquals("tech.custom.extension.custom-source", unrecognized.identity().assetType());
         assertEquals(dbJson, standardConverter.convertToDatabaseColumn(unrecognized));
 
         // YAML recovery verification for dropped module
@@ -173,14 +176,14 @@ class DynamicModuleIntegrationTest
         assertNotNull(monitoredEnvironments);
         assertEquals(1, monitoredEnvironments.allAssets().size());
         Asset yamlAsset = monitoredEnvironments.allAssets().getFirst();
-        assertInstanceOf(UnrecognizedAsset.class, yamlAsset);
-        UnrecognizedAsset unrecognizedYaml = (UnrecognizedAsset) yamlAsset;
+        assertTrue(UnrecognizedAsset.is(yamlAsset));
+        Asset unrecognizedYaml = yamlAsset;
         assertEquals("dyn-asset-1", unrecognizedYaml.identity().id());
         assertEquals("dynamic-env", unrecognizedYaml.identity().environmentId());
-        assertEquals("tech.custom.extension.custom-source", unrecognizedYaml.rawType());
+        assertEquals("tech.custom.extension.custom-source", unrecognizedYaml.identity().assetType());
     }
 
-    private static void createExtensionJar(Path jarPath, Class<? extends WombatModule> moduleClass, Class<? extends Asset> assetClass) throws Exception
+    private static void createExtensionJar(Path jarPath, Class<? extends WombatModule> moduleClass, Class<?>... classes) throws Exception
     {
         try (JarOutputStream jos = new JarOutputStream(new FileOutputStream(jarPath.toFile())))
         {
@@ -190,8 +193,8 @@ class DynamicModuleIntegrationTest
             jos.closeEntry();
 
             addClass(jos, moduleClass);
-            if (assetClass != null)
-                addClass(jos, assetClass);
+            for (Class<?> clazz : classes)
+                addClass(jos, clazz);
             addClass(jos, CustomDynamicSource.class);
         }
     }
@@ -221,9 +224,15 @@ class DynamicModuleIntegrationTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(CustomDynamicAsset.class);
+            return Optional.of(CustomDynamicProfile.class);
+        }
+
+        @Override
+        public Optional<Class<? extends Settings>> settingsClass()
+        {
+            return Optional.of(CustomDynamicSettings.class);
         }
 
         @Override
@@ -250,22 +259,7 @@ class DynamicModuleIntegrationTest
         }
     }
 
-    public record CustomDynamicAsset(
-        @JsonUnwrapped AssetIdentity identity,
-        String endpoint,
-        Period period
-    ) implements Asset, Monitorable
-    {
-        @Override
-        public AssetType type()
-        {
-            return CustomDynamicModule.TYPE;
-        }
+    public record CustomDynamicProfile() implements AssetProfile {}
 
-        @Override
-        public AssetProfile profile()
-        {
-            return null;
-        }
-    }
+    public record CustomDynamicSettings(String endpoint, Period period) implements Settings, Monitorable {}
 }

@@ -3,8 +3,6 @@ package tech.illuin.wombat.engine.module.extension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
@@ -60,7 +58,7 @@ class DynamicExtensionLoaderTest
     void loadExtensions_loadsModuleFromJar(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-module.jar");
-        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestProfile.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir))
         {
@@ -78,9 +76,9 @@ class DynamicExtensionLoaderTest
     void loadExtensions_rejectsDuplicateModuleNames(@TempDir Path tempDir) throws Exception
     {
         Path jar1 = tempDir.resolve("custom-module1.jar");
-        createTestModuleJar(jar1, CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jar1, CustomTestModule.class, CustomTestProfile.class);
         Path jar2 = tempDir.resolve("custom-module2.jar");
-        createTestModuleJar(jar2, DuplicateTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jar2, DuplicateTestModule.class, CustomTestProfile.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir))
         {
@@ -95,8 +93,8 @@ class DynamicExtensionLoaderTest
     void loadExtensions_loadsJarsByFileName(@TempDir Path tempDir) throws Exception
     {
         /* Created in reverse, so that the creation order is not the one expected */
-        createTestModuleJar(tempDir.resolve("b-module.jar"), CustomLLMTestModule.class, CustomLLMTestAsset.class, CustomLLMTestProfile.class);
-        createTestModuleJar(tempDir.resolve("a-module.jar"), CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(tempDir.resolve("b-module.jar"), CustomLLMTestModule.class, CustomLLMTestProfile.class);
+        createTestModuleJar(tempDir.resolve("a-module.jar"), CustomTestModule.class, CustomTestProfile.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir))
         {
@@ -123,7 +121,7 @@ class DynamicExtensionLoaderTest
     void loadExtensions_coreNotVisibleFromParent_failsFast(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-module.jar");
-        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestProfile.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir, ClassLoader.getPlatformClassLoader()))
         {
@@ -136,7 +134,7 @@ class DynamicExtensionLoaderTest
     void loadExtensions_coreResolvedToForeignCopy_failsFast(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-module.jar");
-        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestAsset.class, WombatModule.class);
+        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestProfile.class, WombatModule.class);
 
         try (DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir, ClassLoader.getPlatformClassLoader()))
         {
@@ -153,7 +151,6 @@ class DynamicExtensionLoaderTest
             createTestModuleJar(
                 jarFile,
                 CustomLLMTestModule.class,
-                CustomLLMTestAsset.class,
                 CustomLLMTestProfile.class,
                 LLMProfile.class
             );
@@ -163,7 +160,6 @@ class DynamicExtensionLoaderTest
             createTestModuleJar(
                 jarFile,
                 CustomLLMTestModule.class,
-                CustomLLMTestAsset.class,
                 CustomLLMTestProfile.class
             );
         }
@@ -175,12 +171,10 @@ class DynamicExtensionLoaderTest
             WombatModule module = modules.getFirst();
             assertEquals("tech.custom.llm-module.custom-llm-asset", module.type().name());
 
-            Class<? extends Asset> assetClass = module.assetClass().orElseThrow();
-            Constructor<? extends Asset> constructor = assetClass.getConstructor(String.class);
-            Asset asset = constructor.newInstance("asset-1");
+            Class<? extends AssetProfile> profileClass = module.profileClass().orElseThrow();
+            Constructor<? extends AssetProfile> constructor = profileClass.getConstructor(ModelProviderId.class, String.class, String.class);
+            AssetProfile profile = constructor.newInstance(ModelProviderId.of("mistralai"), "mistral-large", "FRA");
 
-            AssetProfile profile = asset.profile();
-            assertNotNull(profile);
             assertInstanceOf(LLMProfile.class, profile);
 
             CustomLLMTestProfile llmProfile = (CustomLLMTestProfile) profile;
@@ -194,7 +188,7 @@ class DynamicExtensionLoaderTest
     void loadExtensions_unaffectedByContextClassLoader(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-module.jar");
-        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestProfile.class);
 
         ClassLoader originalContextClassLoader = Thread.currentThread().getContextClassLoader();
         try (URLClassLoader unrelatedClassLoader = new URLClassLoader(new URL[0], null))
@@ -218,7 +212,7 @@ class DynamicExtensionLoaderTest
     void close_releasesResourcesWithoutError(@TempDir Path tempDir) throws Exception
     {
         Path jarFile = tempDir.resolve("custom-module.jar");
-        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestAsset.class);
+        createTestModuleJar(jarFile, CustomTestModule.class, CustomTestProfile.class);
 
         DynamicExtensionLoader loader = new DynamicExtensionLoader(tempDir);
         List<WombatModule> modules = loader.load();
@@ -277,9 +271,9 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(CustomTestAsset.class);
+            return Optional.of(CustomTestProfile.class);
         }
     }
 
@@ -292,32 +286,13 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(CustomTestAsset.class);
+            return Optional.of(CustomTestProfile.class);
         }
     }
 
-    public record CustomTestAsset(String assetId) implements Asset
-    {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type());
-        }
-
-        @Override
-        public AssetType type()
-        {
-            return CustomTestModule.TYPE;
-        }
-
-        @Override
-        public AssetProfile profile()
-        {
-            return null;
-        }
-    }
+    public record CustomTestProfile() implements AssetProfile {}
 
     public static final class CustomLLMTestModule implements WombatModule
     {
@@ -330,34 +305,13 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends AssetProfile>> profileClass()
         {
-            return Optional.of(CustomLLMTestAsset.class);
+            return Optional.of(CustomLLMTestProfile.class);
         }
     }
 
     public record CustomLLMTestProfile(ModelProviderId provider, String model, String location) implements LLMProfile
     {
-    }
-
-    public record CustomLLMTestAsset(String assetId) implements Asset
-    {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type());
-        }
-
-        @Override
-        public AssetType type()
-        {
-            return CustomLLMTestModule.TYPE;
-        }
-
-        @Override
-        public AssetProfile profile()
-        {
-            return new CustomLLMTestProfile(ModelProviderId.of("mistralai"), "mistral-large", "FRA");
-        }
     }
 }

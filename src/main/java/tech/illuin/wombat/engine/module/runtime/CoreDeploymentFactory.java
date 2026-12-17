@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -33,14 +34,20 @@ public class CoreDeploymentFactory
     private final VersionHistory versionHistory;
     private final Map<String, WombatModule> modules;
     private final CachedAssetEvaluatorProperties cacheProperties;
+    private final Function<String, Optional<String>> owners;
 
+    /**
+     * @param owners the worker owning an asset, by its id, whose profile the core never infers; empty for the instance's
+     *               own assets
+     */
     public CoreDeploymentFactory(
         WombatContextProvider contextProvider,
         WombatServices services,
         WombatMetricPersister persister,
         VersionHistory versionHistory,
         List<WombatModule> modules,
-        CachedAssetEvaluatorProperties cacheProperties
+        CachedAssetEvaluatorProperties cacheProperties,
+        Function<String, Optional<String>> owners
     ) {
         this.contextProvider = contextProvider;
         this.services = services;
@@ -51,6 +58,7 @@ public class CoreDeploymentFactory
             Function.identity()
         ));
         this.cacheProperties = cacheProperties;
+        this.owners = owners;
     }
 
     /**
@@ -83,6 +91,9 @@ public class CoreDeploymentFactory
 
     private WombatCore createCore(List<WombatModule> deployed)
     {
-        return new WombatCore(this.contextProvider, this.services, this.persister, deployed);
+        List<WombatModule> modules = deployed.stream()
+            .map(module -> module.profileResolver().isPresent() ? new WorkerReportedProfiles(module, this.owners) : module)
+            .toList();
+        return new WombatCore(this.contextProvider, this.services, this.persister, modules);
     }
 }

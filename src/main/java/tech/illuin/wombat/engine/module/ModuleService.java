@@ -300,7 +300,7 @@ public class ModuleService
         return new ModuleInfo(
             module.type(),
             module.kind(),
-            module.assetClass(),
+            module.profileClass(),
             module.enabled(),
             module.creatable(),
             deployedTypes.contains(module.type()),

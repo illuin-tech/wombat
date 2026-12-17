@@ -36,7 +36,7 @@ The mode also sets which functionalities an instance serves:
 |-------------|--------------------------------------------------------------------------------|--------------|--------------|----------|
 | `ui`        | the web UI and its dashboards, `GET /api/app`                                  | ✓            | ✓            |          |
 | `api-read`  | `/api/impact`, `/api/simulation`, `/api/environments`, `/api/assets`, `/api/modules` | ✓            | ✓            |          |
-| `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments`, `POST /api/workers/{worker}/profiles` |              | ✓            |          |
+| `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments` |              | ✓            |          |
 | `admin`     | `/api/users`, `/api/keys`, `/api/secrets`                                      | ✓            | ✓            |          |
 
 A worker whose environments are also [managed through its API](#environments-managed-through-the-api) serves
@@ -56,8 +56,8 @@ WOMBAT_MODE=aggregator
 ```
 
 An aggregator stores and serves what its workers send: the environments they declare, on
-`PUT /api/workers/{worker}/environments`, the metrics they sample, on `POST /api/workers/{worker}/metrics`, and the profiles they
-infer, on `POST /api/workers/{worker}/profiles` (see [inferred profiles](#inferred-profiles)). It samples nothing
+`PUT /api/workers/{worker}/environments` with the profiles they infer (see [inferred profiles](#inferred-profiles)), and
+the metrics they sample, on `POST /api/workers/{worker}/metrics`. It samples nothing
 itself, not even the assets of its own environments file: to also sample environments next to the aggregator, run a
 worker there.
 
@@ -104,22 +104,17 @@ declares in the same environment.
 ### Inferred profiles
 
 A cluster whose profile is left to infer has it inferred from its nodes, which only the worker sampling it reaches. So
-the worker infers it, every `wombat.evaluator.inferred-profiles.recording-interval` (10 minutes by default), and sends
-it to the aggregator, which records it under the worker's asset when it changed, from when the worker inferred it (see
-[provisioning](provisioning.md)). The aggregator never infers the profiles of its workers' assets, only reads back what
-they sent; it infers those of its own file's assets itself.
+the worker infers it and sends it with each declaration, and the aggregator records it under the worker's asset when it
+changed (see [provisioning](provisioning.md)). The aggregator infers the profiles of its own file's assets itself, every
+`wombat.evaluator.inferred-profiles.recording-interval` (an hour by default).
 
-* A worker sends every profile it infers at each run, changed or not: one that failed to be sent (aggregator unreachable)
-  is sent again with the next run, but a change that came and went in between is not recorded.
-* A profile is recorded under the asset's declared profile: one of an asset the aggregator holds no declaration of yet
-  (e.g. sent before the first declaration) is skipped and reported in the response status, then sent again with the
-  next run.
-* The endpoint requires `api.environment.write`, like the declarations.
-* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it would infer the profile itself,
-  without access to the cluster.
-* The aggregator reads the profiles back with its own module: those of the shipped server modules are recorded in a
-  neutral form both read whatever their versions, while a custom module recording its own format needs a version on the
-  aggregator that reads what its workers' version writes.
+* A worker declares its environments every minute, with the profiles it infers then. The modules keep what they infer
+  for up to an hour, so a change in the cluster can take that long to reach the aggregator.
+* A profile sent for an asset the declaration does not hold is skipped.
+* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it never infers the profile
+  itself, without access to the cluster, and reports the asset as waiting for its worker.
+* The aggregator reads the profiles in a neutral form that the shipped server modules both write and read whatever their
+  versions.
 
 ## Workers
 

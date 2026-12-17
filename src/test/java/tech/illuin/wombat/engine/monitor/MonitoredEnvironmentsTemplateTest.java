@@ -15,11 +15,11 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.engine.module.extension.WombatModuleProperties;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.persistence.backend.push.WorkerProperties;
 
@@ -61,18 +61,17 @@ class MonitoredEnvironmentsTemplateTest
     {
         List<Asset> assets = load().allAssets();
 
-        assertInstanceOf(KubernetesAPIAsset.class, byType(assets, KubernetesAPIModule.TYPE));
-        assertInstanceOf(LLMStaticAsset.class, byType(assets, LLMStaticModule.TYPE));
-        assertInstanceOf(LLMPrometheusAsset.class, byType(assets, LLMPrometheusModule.TYPE));
+        assertInstanceOf(KubernetesAPISettings.class, byType(assets, KubernetesAPIModule.TYPE).settings());
+        assertInstanceOf(LLMStaticProfile.class, byType(assets, LLMStaticModule.TYPE).profile());
+        assertInstanceOf(LLMPrometheusSettings.class, byType(assets, LLMPrometheusModule.TYPE).settings());
     }
 
     @Test
     void theTemplateReferencesItsPrometheusPasswordByVariableName()
     {
-        LLMPrometheusAsset asset = (LLMPrometheusAsset) byType(load().allAssets(), LLMPrometheusModule.TYPE);
+        SecretAware settings = assertInstanceOf(SecretAware.class, byType(load().allAssets(), LLMPrometheusModule.TYPE).settings());
 
-        assertInstanceOf(SecretAware.class, asset);
-        assertEquals(Set.of("WOMBAT_PROMETHEUS_PASSWORD"), asset.requiredSecretKeys());
+        assertEquals(Set.of("WOMBAT_PROMETHEUS_PASSWORD"), settings.requiredSecretKeys());
     }
 
     @Test
@@ -86,10 +85,12 @@ class MonitoredEnvironmentsTemplateTest
                   - type: tech.illuin.wombat-module.kubernetes-api
                     id: "valid-cluster"
                     environment-id: "valid-env"
-                    name: "Valid Cluster"
-                    auth:
-                      type: kubeconfig
-                      key: "kubeconfig"
+                    profile:
+                      type: inferred
+                    settings:
+                      auth:
+                        type: kubeconfig
+                        key: "kubeconfig"
             """;
         YAMLMapper yamlMapper = mapper();
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
@@ -110,7 +111,7 @@ class MonitoredEnvironmentsTemplateTest
     /**
      * Built through the real producer: a bare {@code new YAMLMapper()} carries no asset subtypes, so every asset in
      * the template would fail on an unresolvable {@code type} discriminator rather than on anything the template says.
-     * Only {@code type()} and {@code assetClass()} are read, so the modules' collaborators go unused.
+     * Only {@code type()}, {@code profileClass()} and {@code settingsClass()} are read, so the modules' collaborators go unused.
      */
     private static YAMLMapper mapper()
     {

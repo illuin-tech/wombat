@@ -19,7 +19,7 @@ import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 
 import java.time.Instant;
@@ -42,7 +42,7 @@ class AssetMonitorServiceTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        List.of()
+        Map.of()
     );
 
     @Test
@@ -163,7 +163,7 @@ class AssetMonitorServiceTest
         assertEquals(0, source.calls.size());
     }
 
-    private static AssetMonitor monitorFor(RecordingSource source, LLMPrometheusAsset... assets)
+    private static AssetMonitor monitorFor(RecordingSource source, Asset... assets)
     {
         AssetMonitor monitor = new AssetMonitor(contextOf(assets), SERVICES, (asset, type, metrics) -> {});
         monitor.register(assets[0].type(), (services, asset) -> source);
@@ -190,13 +190,9 @@ class AssetMonitorServiceTest
         }
     }
 
-    private static LLMPrometheusAsset prometheus(String id, Period period)
+    private static Asset prometheus(String id, Period period)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE),
-            "http://prometheus", null, null, null, period,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, null, null, period));
     }
 
     private static final class RecordingSource implements WombatSource

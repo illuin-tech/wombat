@@ -10,7 +10,7 @@ export interface FamilyType {
 
 interface ModuleState {
   /** Null when the serving instance does not detect the module, and for a family module. */
-  assetClass: string | null
+  profileClass: string | null
   /** Disabled modules accept assets, but their metrics are skipped. */
   enabled: boolean
   /** Simulated types only exist within simulation requests. A simulation holds the same types, and relies on it. */

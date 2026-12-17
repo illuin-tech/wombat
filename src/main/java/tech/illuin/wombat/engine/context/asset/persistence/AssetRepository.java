@@ -1,13 +1,14 @@
 package tech.illuin.wombat.engine.context.asset.persistence;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -74,16 +75,6 @@ public class AssetRepository extends Repository<AssetEntity, String>
             .getResultList();
     }
 
-    /**
-     * @return the ids of the assets workers declared, which they sample and infer the profiles of
-     */
-    public Set<String> findWorkerOwnedIds()
-    {
-        return Set.copyOf(getEntityManager()
-            .createQuery("SELECT id FROM AssetEntity WHERE deletedAt IS NULL AND owner IS NOT NULL", String.class)
-            .getResultList());
-    }
-
     public Optional<AssetEntity> findVisibleById(String id)
     {
         return getEntityManager()
@@ -110,5 +101,25 @@ public class AssetRepository extends Repository<AssetEntity, String>
             .setParameter("uuid", uuid)
             .getResultStream()
             .findFirst();
+    }
+
+    /**
+     * @return the worker declaring the asset, empty for one of this instance or an unknown one
+     */
+    @Transactional
+    public Optional<String> findOwner(String id)
+    {
+        return this.findByIdOptional(id).map(asset -> asset.owner);
+    }
+
+    /**
+     * @return the ids of the assets the workers declare, which the aggregator does not sample
+     */
+    @Transactional
+    public Set<String> findWorkerOwnedIds()
+    {
+        return Set.copyOf(getEntityManager()
+            .createQuery("SELECT id FROM AssetEntity WHERE deletedAt IS NULL AND owner IS NOT NULL", String.class)
+            .getResultList());
     }
 }

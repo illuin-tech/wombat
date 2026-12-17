@@ -36,8 +36,6 @@ environments:
       - type: tech.illuin.wombat-module.llm-static
         id: my-llm
         environment-id: preprod
-        resolvers:
-          cost: csv-my-llm-a-con
         profile:
           zone-id: Europe/Paris
           models:
@@ -69,17 +67,15 @@ environments:
 #      - type: tech.illuin.wombat-module.kubernetes-api
 #        id: my-cluster-live
 #        environment-id: preprod
-#        name: My cluster live (preprod)
-#        namespaces:
-#          - my-namespace
-#        auth:
-#          type: kubeconfig
-#          key: my-kubeconfig
-#        period: 2s
-#        resolvers:
-#          cost: random
-#        # Omit the profile to infer the hardware from the cluster's nodes, quotas or containers, or keep only its
-#        # location and lifespan with `type: inferred`
+#        settings:
+#          namespaces:
+#            - my-namespace
+#          auth:
+#            type: kubeconfig
+#            key: my-kubeconfig
+#          period: 2s
+#        # `type: inferred` infers the hardware from the cluster's nodes, quotas or containers, keeping only its location
+#        # and lifespan if given
 #        profile:
 #          provider: aws
 #          instance-type: c5a.4xlarge
@@ -88,15 +84,15 @@ environments:
 #      - type: tech.illuin.wombat-module.llm-prometheus
 #        id: my-served-llm
 #        environment-id: preprod
-#        name: My served LLM (preprod)
-#        prometheus-url: http://prometheus.my-namespace:9090/
-#        period: 30s
-#        # Basic auth is optional. `password-key` names the secret holding the password, e.g. the environment variable
-#        # WOMBAT_ASSET_SECRET_PROMETHEUS_PASSWORD — never the password itself, which would end up in the assets table
-#        # and in the config-history snapshots. The app refuses to start when a declared secret is unset or empty
-#        # (see RequiredSecretsCheck).
-#        username: prometheus
-#        password-key: PROMETHEUS_PASSWORD
+#        settings:
+#          prometheus-url: http://prometheus.my-namespace:9090/
+#          period: 30s
+#          # Basic auth is optional. `password-key` names the secret holding the password, e.g. the environment variable
+#          # WOMBAT_ASSET_SECRET_PROMETHEUS_PASSWORD — never the password itself, which would end up in the assets table
+#          # and in the config-history snapshots. The app refuses to start when a declared secret is unset or empty
+#          # (see RequiredSecretsCheck).
+#          username: prometheus
+#          password-key: PROMETHEUS_PASSWORD
 #        profile:
 #          provider: mistralai
 #          model: mistral-large-latest

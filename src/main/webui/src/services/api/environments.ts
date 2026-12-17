@@ -45,46 +45,32 @@ export function fetchEnvironment(id: string): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>(environmentPath(id), { messages: ENVIRONMENT_MESSAGES })
 }
 
-/** A period of an asset's history; `validTo` is null while it is open. */
-interface HistoryPeriod {
-  id: number
-  validFrom: string
-  validTo: string | null
+/** A field of an asset that a change set otherwise than the one before it. */
+export interface AssetFieldChange {
+  /** Its path in the asset, e.g. `settings.namespaces`. */
+  path: string
+  /** `null` for a field the asset did not have. */
+  before: unknown
+  /** `null` for a field the change removed. */
+  after: unknown
 }
 
-/** A profile inferred from a declared one (e.g. from a cluster's nodes), as its module recorded it. */
-export interface InferredProfilePeriod extends HistoryPeriod {
-  /** The format its module recorded it in, e.g. `wombat.server.v1`. */
-  format: string
-  profile: unknown
-}
-
-/** A profile an asset declared, with the profiles inferred from it. */
-export interface ProfilePeriod extends HistoryPeriod {
-  assetType: string
-  profile: unknown
-  inferred: InferredProfilePeriod[]
-}
-
-/** A configuration an asset had: the fields of its definition its resolvers read when resolving. */
-export interface ConfigurationPeriod extends HistoryPeriod {
-  assetType: string
-  configuration: Record<string, unknown>
-}
-
-/** The history of an asset, oldest first: impacts and costs are evaluated with the profile and configuration of the time. */
-export interface AssetHistory {
-  profiles: ProfilePeriod[]
-  configurations: ConfigurationPeriod[]
+/** A change to the definition of an asset, with the asset it left. */
+export interface AssetHistoryEntry {
+  action: 'CREATE' | 'UPDATE' | 'DELETE'
+  changedAt: string
+  snapshot: { id: string; name: string | null; type: string; data: unknown }
+  /** What differs from the change before: none for the first one, and for a deletion. */
+  changes: AssetFieldChange[]
 }
 
 function assetHistoryPath(environmentId: string, assetId: string): string {
   return `${environmentPath(environmentId)}/assets/${encodeURIComponent(assetId)}`
 }
 
-/** The profiles and the configurations an asset had over time. */
-export function fetchAssetHistory(environmentId: string, assetId: string): Promise<AssetHistory> {
-  return request<AssetHistory>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
+/** The changes to the definition of an asset, oldest first. */
+export function fetchAssetHistory(environmentId: string, assetId: string): Promise<AssetHistoryEntry[]> {
+  return request<AssetHistoryEntry[]>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
 }
 
 export function createEnvironment(body: EnvironmentCreation): Promise<EnvironmentInfo> {

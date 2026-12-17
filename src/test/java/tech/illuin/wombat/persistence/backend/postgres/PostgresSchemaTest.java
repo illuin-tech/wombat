@@ -31,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PostgresSchemaTest
 {
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        "server_metrics", "model_metrics", "environments", "assets", "asset_profile_history", "asset_configuration_history",
+        "server_metrics", "model_metrics", "environments", "assets", "asset_config_history",
+        "asset_profile_history", "asset_settings_history", "asset_inferred_profile_history",
         "users", "api_keys", "role_grants", "secrets", "modules", "core_deployments", "core_instances",
         "simulations", "simulation_assets", "workspaces", "workspace_grants",
         "terms", "term_links", "term_vocabularies", "term_reconciliations", "term_reconciliation_lock",
@@ -91,7 +92,18 @@ class PostgresSchemaTest
         assertEquals("timestamp with time zone", postgresColumnTypes("environments").get("created_at"));
         assertEquals("timestamp with time zone", postgresColumnTypes("environments").get("disabled_at"));
         assertEquals("timestamp with time zone", postgresColumnTypes("assets").get("deleted_at"));
-        assertEquals("timestamp with time zone", postgresColumnTypes("asset_profile_history").get("valid_from"));
+        assertEquals("timestamp with time zone", postgresColumnTypes("asset_config_history").get("changed_at"));
+    }
+
+    @Test
+    void assetHistories_useBigintIdsAndRealTimestamps() throws SQLException
+    {
+        for (String table : List.of("asset_profile_history", "asset_settings_history", "asset_inferred_profile_history"))
+        {
+            Map<String, String> types = postgresColumnTypes(table);
+            assertEquals("bigint", types.get("id"), table);
+            assertEquals("timestamp with time zone", types.get("valid_from"), table);
+        }
     }
 
     @Test

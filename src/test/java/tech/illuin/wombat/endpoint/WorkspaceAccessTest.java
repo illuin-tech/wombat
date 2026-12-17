@@ -12,8 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.AssetService;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigurationHistoryRepository;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
@@ -72,8 +71,7 @@ class WorkspaceAccessTest
     @Inject WorkspaceRepository workspaces;
     @Inject EnvironmentRepository environments;
     @Inject AssetRepository assets;
-    @Inject AssetProfileHistoryRepository profileHistory;
-    @Inject AssetConfigurationHistoryRepository configurationHistory;
+    @Inject AssetConfigHistoryRepository history;
     @Inject SimulationRepository simulations;
     @Inject SimulationAssetRepository simulationAssets;
     @Inject WorkspaceGrantRepository grants;
@@ -110,7 +108,7 @@ class WorkspaceAccessTest
     void clean()
     {
         SimulationSandboxControllerTest.clean(this.simulations, this.simulationAssets, List.of(SIMULATION));
-        ContextControllerCleanup.clean(this.environments, this.assets, this.profileHistory, this.configurationHistory, List.of(ENVIRONMENT, CREATED, DELETED_ENVIRONMENT), List.of(DELETED_ASSET));
+        ContextControllerCleanup.clean(this.environments, this.assets, this.history, List.of(ENVIRONMENT, CREATED, DELETED_ENVIRONMENT), List.of(DELETED_ASSET));
         QuarkusTransaction.requiringNew().run(() -> this.grants.deleteByWorkspace(WORKSPACE));
         ContextControllerCleanup.cleanWorkspaces(this.workspaces, List.of(WORKSPACE));
     }

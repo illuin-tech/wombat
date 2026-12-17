@@ -59,8 +59,8 @@ public class RequiredSecretsCheck
         Set<String> required = new LinkedHashSet<>();
         for (Asset asset : this.monitoredEnvironments.allAssets())
         {
-            if (asset instanceof SecretAware secretAware)
-                required.addAll(secretAware.requiredSecretKeys());
+            if (asset.settings() instanceof SecretAware secretAware)
+                required.addAll(requiredSecretKeys(asset, secretAware));
         }
 
         Set<String> missing = new LinkedHashSet<>();
@@ -79,5 +79,16 @@ public class RequiredSecretsCheck
         }
 
         logger.info("Resolved {} required secret(s) from configured secret sources", required.size());
+    }
+
+    /* The settings do not know the asset they belong to: their failure is told with its id */
+    private static Set<String> requiredSecretKeys(Asset asset, SecretAware settings)
+    {
+        try {
+            return settings.requiredSecretKeys();
+        }
+        catch (IllegalStateException e) {
+            throw new IllegalStateException("Asset " + asset.identity().id() + ": " + e.getMessage(), e);
+        }
     }
 }

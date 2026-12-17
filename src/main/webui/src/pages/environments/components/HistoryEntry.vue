@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue'
-import type { FieldChange } from '@/pages/environments/model/assetHistory'
+import type { AssetFieldChange } from '@/services/api/environments'
+import { fieldText } from '@/pages/environments/model/assetHistory'
 
 /**
- * A period of an asset's history, folded to its summary: opened, it shows its whole value, and next to it what changed
- * from the period before it.
+ * A change of an asset's history, folded to its summary: opened, it shows the asset it left, and next to it what changed
+ * from the change before it.
  *
- * @param changes what changed from the period before, `null` for the first one recorded
+ * @param changes what changed from the change before, `null` for the first one recorded
  */
-defineProps<{ summary: string; value: unknown; changes: FieldChange[] | null }>()
+defineProps<{ summary: string; value: unknown; changes: AssetFieldChange[] | null }>()
 
 const open = ref(false)
 const regionId = useId()
@@ -25,16 +26,16 @@ const regionId = useId()
         <div class="history-entry-content">
           <pre class="asset-history-json history-entry-value">{{ JSON.stringify(value, null, 2) }}</pre>
           <div class="history-entry-transition">
-            <span class="filter-label">From the period before</span>
+            <span class="filter-label">From the change before</span>
             <p v-if="changes === null" class="form-hint">The first one recorded.</p>
             <p v-else-if="changes.length === 0" class="form-hint">Nothing changed.</p>
-            <ul v-else class="history-entry-changes" aria-label="Changed from the period before">
+            <ul v-else class="history-entry-changes" aria-label="Changed from the change before">
               <li v-for="change in changes" :key="change.path">
                 <code class="history-entry-path">{{ change.path }}</code>
-                <span class="history-entry-before">{{ change.before ?? '—' }}</span>
+                <span class="history-entry-before">{{ fieldText(change.before) }}</span>
                 <span aria-hidden="true">→</span>
                 <span class="visually-hidden">became</span>
-                <span class="history-entry-after">{{ change.after ?? '—' }}</span>
+                <span class="history-entry-after">{{ fieldText(change.after) }}</span>
               </li>
             </ul>
           </div>

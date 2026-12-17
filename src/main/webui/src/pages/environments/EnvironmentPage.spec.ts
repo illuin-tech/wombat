@@ -60,17 +60,17 @@ const READER = ['ui.environments.read']
 const anthropic: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMAnthropicAsset', enabled: true, creatable: true, description: null,
+  profileClass: 'LLMAnthropicProfile', enabled: true, creatable: true, description: null,
 }
 const disabled: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-vertexai', name: 'tech.illuin.wombat-module.llm-vertexai', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMVertexAIAsset', enabled: false, creatable: true, description: null,
+  profileClass: 'LLMVertexAIProfile', enabled: false, creatable: true, description: null,
 }
 const simulated: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-simulated', name: 'tech.illuin.wombat-module.llm-simulated', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMSimulatedAsset', enabled: true, creatable: false, description: null,
+  profileClass: 'LLMSimulatedProfile', enabled: true, creatable: false, description: null,
 }
 const anthropicAsset = {
   id: 'claude', name: 'Claude usage', type: anthropic.type.name, environmentId: 'lab', provisioned: false,
@@ -110,7 +110,7 @@ beforeEach(() => {
   vi.mocked(fetchLiveEnvironments).mockResolvedValue([{ id: 'lab', assets: [] }])
   vi.mocked(checkSecretKey).mockImplementation(async key => ({ key, exists: true }))
   vi.mocked(fetchEnvironment).mockImplementation(async id => [lab, empty, provisioned].find(env => env.id === id)!)
-  vi.mocked(fetchAssetHistory).mockResolvedValue({ profiles: [], configurations: [] })
+  vi.mocked(fetchAssetHistory).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -135,15 +135,11 @@ describe('EnvironmentPage', () => {
   })
 
   it('opens the history of an asset from its card, without opening the asset', async () => {
-    vi.mocked(fetchAssetHistory).mockResolvedValue({
-      profiles: [
-        { id: 1, assetType: anthropic.type.name, profile: { location: 'FRA' }, validFrom: '2026-11-01T00:00:00Z', validTo: '2026-11-02T00:00:00Z', inferred: [] },
-        { id: 2, assetType: anthropic.type.name, profile: { location: 'USA' }, validFrom: '2026-11-02T00:00:00Z', validTo: null, inferred: [] },
-      ],
-      configurations: [
-        { id: 3, assetType: anthropic.type.name, configuration: { scope: 'projects/lab' }, validFrom: '2026-11-01T00:00:00Z', validTo: null },
-      ],
-    })
+    const snapshot = (location: string) => ({ id: 'claude', name: null, type: anthropic.type.name, data: { profile: { location } } })
+    vi.mocked(fetchAssetHistory).mockResolvedValue([
+      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: snapshot('FRA'), changes: [] },
+      { action: 'UPDATE', changedAt: '2026-11-02T00:00:00Z', snapshot: snapshot('USA'), changes: [{ path: 'profile.location', before: 'FRA', after: 'USA' }] },
+    ])
     await render('/environments/lab', READER)
 
     await wrapper.find('.asset-card-history').trigger('click')
@@ -153,12 +149,12 @@ describe('EnvironmentPage', () => {
     expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
     const modal = document.querySelector('.asset-history')!
     expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual([
-      'location: USA', 'location: FRA', 'scope: projects/lab',
+      'Updated: profile.location', 'Created',
     ])
-    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Current', 'Current'])
+    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Current'])
     expect(modal.querySelector('.history-entry-region')).toBeNull()
 
-    // Opened, the current profile tells what changed from the one before it; the first one recorded has nothing before it
+    // Opened, the latest change tells what it changed from the one before it; the first one recorded has nothing before it
     const toggles = [...modal.querySelectorAll<HTMLButtonElement>('.history-entry-toggle')]
     toggles[0].click()
     toggles[1].click()
@@ -166,7 +162,7 @@ describe('EnvironmentPage', () => {
     expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
     const change = modal.querySelector('.history-entry-changes li')!
     expect([change.querySelector('.history-entry-path'), change.querySelector('.history-entry-before'), change.querySelector('.history-entry-after')].map(part => part!.textContent))
-      .toEqual(['location', 'FRA', 'USA'])
+      .toEqual(['profile.location', 'FRA', 'USA'])
     expect(modal.querySelectorAll('.history-entry-region')[1].textContent).toContain('The first one recorded.')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

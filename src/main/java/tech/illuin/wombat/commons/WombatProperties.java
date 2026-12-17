@@ -34,7 +34,7 @@ public interface WombatProperties
          * How often the profiles inferred for the assets are recorded, read by the scheduler of
          * {@link tech.illuin.wombat.engine.context.asset.InferredProfileRecorder}: a duration, or {@code off}.
          */
-        @WithDefault("10m")
+        @WithDefault("1h")
         String recordingInterval();
     }
 }

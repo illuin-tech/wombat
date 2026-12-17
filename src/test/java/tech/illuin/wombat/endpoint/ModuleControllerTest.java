@@ -475,7 +475,7 @@ class ModuleControllerTest
             .statusCode(200)
             .body("status.message", is("Success"))
             .body("payload.$schema", notNullValue())
-            .body("payload.properties.activity", notNullValue());
+            .body("payload.properties.profile", notNullValue());
     }
 
     @Test

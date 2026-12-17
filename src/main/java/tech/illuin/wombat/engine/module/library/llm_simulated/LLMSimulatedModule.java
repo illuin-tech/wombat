@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.module.library.llm_simulated;
 
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -19,8 +19,8 @@ public class LLMSimulatedModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends AssetProfile>> profileClass()
     {
-        return Optional.of(LLMSimulatedAsset.class);
+        return Optional.of(LLMSimulatedProfile.class);
     }
 }

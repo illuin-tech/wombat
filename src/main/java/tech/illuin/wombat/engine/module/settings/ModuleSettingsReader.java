@@ -5,7 +5,6 @@ import tools.jackson.core.JsonPointer;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.util.NamingStrategyImpls;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.exc.ValueInstantiationException;
@@ -14,10 +13,11 @@ import tools.jackson.databind.node.ObjectNode;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatModule;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,7 +37,7 @@ public final class ModuleSettingsReader
 {
     private final Map<String, Map<String, String>> settings;
     private final List<WombatModule> modules;
-    private final ObjectReader reader;
+    private final ObjectMapper mapper;
     private final Validator validator;
 
     public static final String PREFIX = "wombat.module.settings";
@@ -48,13 +48,13 @@ public final class ModuleSettingsReader
     /**
      * @param settings the properties given to each module, by module name then property path ({@code nested.name},
      *                 {@code list[0]})
-     * @param mapper   a mapper naming properties in kebab-case, on which the settings classes are registered by module name
+     * @param mapper   a mapper naming properties in kebab-case
      */
     public ModuleSettingsReader(Map<String, Map<String, String>> settings, List<WombatModule> modules, ObjectMapper mapper, Validator validator)
     {
         this.settings = settings;
         this.modules = modules;
-        this.reader = mapper.readerFor(ModuleSettings.class).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.mapper = mapper;
         this.validator = validator;
     }
 
@@ -62,10 +62,10 @@ public final class ModuleSettingsReader
      * @return the settings of each module given some; a module given none applies its defaults
      * @throws ModuleSettingsException naming the key of each property a module cannot use
      */
-    public List<ModuleSettings> read()
+    public Map<String, Settings> read()
     {
         List<String> problems = new ArrayList<>();
-        List<ModuleSettings> read = new ArrayList<>();
+        Map<String, Settings> read = new HashMap<>();
         this.settings.forEach((name, properties) -> {
             String key = PREFIX + ".\"" + name + "\"";
             Optional<WombatModule> module = this.modules.stream().filter(candidate -> candidate.type().name().equals(name)).findFirst();
@@ -74,7 +74,7 @@ public final class ModuleSettingsReader
             else if (module.get().settingsClass().isEmpty())
                 problems.add(key + ": module " + name + " takes no settings");
             else
-                this.bind(key, document(name, properties), problems).ifPresent(read::add);
+                this.bind(key, module.get().settingsClass().get(), document(properties), problems).ifPresent(settings -> read.put(name, settings));
         });
 
         if (!problems.isEmpty())
@@ -82,10 +82,10 @@ public final class ModuleSettingsReader
         return read;
     }
 
-    private Optional<ModuleSettings> bind(String key, ObjectNode document, List<String> problems)
+    private Optional<Settings> bind(String key, Class<? extends Settings> settingsClass, ObjectNode document, List<String> problems)
     {
         try {
-            ModuleSettings settings = this.reader.readValue(document);
+            Settings settings = this.mapper.readerFor(settingsClass).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(document);
             List<String> violations = this.validator.validate(settings).stream()
                 .map(violation -> key + "." + KEBAB_CASE.translate(violation.getPropertyPath().toString()) + ": " + violation.getMessage())
                 .toList();
@@ -104,9 +104,9 @@ public final class ModuleSettingsReader
     /**
      * Turns the property paths into a tree, values left as text for the mapper to convert.
      */
-    private static ObjectNode document(String name, Map<String, String> properties)
+    private static ObjectNode document(Map<String, String> properties)
     {
-        ObjectNode document = instance.objectNode().put("type", name);
+        ObjectNode document = instance.objectNode();
         properties.forEach((path, value) -> {
             /* A YAML list also comes whole, comma-separated: its indexes keep the values holding commas */
             if (properties.keySet().stream().anyMatch(other -> other.startsWith(path + "[")))

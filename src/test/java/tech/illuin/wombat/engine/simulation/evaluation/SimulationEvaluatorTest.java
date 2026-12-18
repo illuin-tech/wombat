@@ -14,8 +14,9 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.NoCPUUsageException;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.context.InMemoryVersionHistory;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -104,7 +105,7 @@ class SimulationEvaluatorTest
             1, "id", List.of(new LLMStaticModule()), Set.of(), mock(AssetMonitor.class), mock(AssetEvaluator.class), this::newEvaluator, NOW
         ));
         SimulationAssetService assets = new SimulationAssetService(
-            mock(SimulationAssetRepository.class), mock(SimulationRepository.class), mock(AssetRepository.class), mock(EnvironmentRepository.class), reader(), MAPPER
+            mock(SimulationAssetRepository.class), mock(SimulationRepository.class), mock(AssetRepository.class), mock(EnvironmentRepository.class), reader(), MAPPER, new InMemoryVersionHistory()
         );
         this.simulations = new SimulationEvaluator(this.runtime, assets, Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -396,7 +397,7 @@ class SimulationEvaluatorTest
         }
 
         @Override
-        public AssetProfile profile()
+        public Profile profile()
         {
             return null;
         }

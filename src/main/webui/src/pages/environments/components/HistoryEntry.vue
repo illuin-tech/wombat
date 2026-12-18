@@ -7,11 +7,25 @@ import { fieldText } from '@/pages/environments/model/assetHistory'
  * A change of an asset's history, folded to its summary: opened, it shows the asset it left, and next to it what changed
  * from the change before it.
  *
- * @param changes what changed from the change before, `null` for the first one recorded
+ * @param changes   what changed from the change before, `null` for the first one recorded
+ * @param noun      what an entry is, e.g. `change` or `profile`
+ * @param firstText what to say when there is nothing to compare it with
+ * @param expanded  whether it starts opened
  */
-defineProps<{ summary: string; value: unknown; changes: AssetFieldChange[] | null }>()
+const props = withDefaults(defineProps<{
+  summary: string
+  value: unknown
+  changes: AssetFieldChange[] | null
+  noun?: string
+  firstText?: string
+  expanded?: boolean
+}>(), {
+  noun: 'change',
+  firstText: 'The first one recorded.',
+  expanded: false,
+})
 
-const open = ref(false)
+const open = ref(props.expanded)
 const regionId = useId()
 </script>
 
@@ -26,10 +40,10 @@ const regionId = useId()
         <div class="history-entry-content">
           <pre class="asset-history-json history-entry-value">{{ JSON.stringify(value, null, 2) }}</pre>
           <div class="history-entry-transition">
-            <span class="filter-label">From the change before</span>
-            <p v-if="changes === null" class="form-hint">The first one recorded.</p>
+            <span class="filter-label">From the {{ noun }} before</span>
+            <p v-if="changes === null" class="form-hint">{{ firstText }}</p>
             <p v-else-if="changes.length === 0" class="form-hint">Nothing changed.</p>
-            <ul v-else class="history-entry-changes" aria-label="Changed from the change before">
+            <ul v-else class="history-entry-changes" :aria-label="`Changed from the ${noun} before`">
               <li v-for="change in changes" :key="change.path">
                 <code class="history-entry-path">{{ change.path }}</code>
                 <span class="history-entry-before">{{ fieldText(change.before) }}</span>

@@ -1,7 +1,10 @@
 package tech.illuin.wombat.engine.context.asset.persistence;
 
 import jakarta.transaction.Transactional;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Repository;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
+import tech.illuin.wombat.persistence.backend.api.repository.Where;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -83,6 +86,18 @@ public abstract class AssetHistoryRowRepository<R extends AssetHistoryRow> exten
             .setParameter("assetId", assetId)
             .setParameter("environmentId", environmentId)
             .getResultList();
+    }
+
+    /**
+     * @return the rows of an asset, newest first
+     */
+    @Transactional
+    public Page<R> findPageByAsset(String assetId, String environmentId, Slice slice)
+    {
+        Where where = new Where()
+            .and("e.assetId = :assetId", "assetId", assetId)
+            .and("e.environmentId = :environmentId", "environmentId", environmentId);
+        return this.findPage(where, "e.validFrom DESC, e.id DESC", slice);
     }
 
     @Transactional

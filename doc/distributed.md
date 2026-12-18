@@ -104,17 +104,16 @@ declares in the same environment.
 ### Inferred profiles
 
 A cluster whose profile is left to infer has it inferred from its nodes, which only the worker sampling it reaches. So
-the worker infers it and sends it with each declaration, and the aggregator records it under the worker's asset when it
-changed (see [provisioning](provisioning.md)). The aggregator infers the profiles of its own file's assets itself, every
-`wombat.evaluator.inferred-profiles.recording-interval` (an hour by default).
+the worker infers it each time it samples the cluster, and sends the last one it inferred with each declaration; the
+aggregator records it under the worker's asset when it changed (see [provisioning](provisioning.md)).
 
-* A worker declares its environments every minute, with the profiles it infers then. The modules keep what they infer
-  for up to an hour, so a change in the cluster can take that long to reach the aggregator.
+* A worker declares its environments every minute, with the last profiles it inferred, so a change in the cluster
+  reaches the aggregator within the cluster's `period` and a minute.
 * A profile sent for an asset the declaration does not hold is skipped.
-* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it never infers the profile
-  itself, without access to the cluster, and reports the asset as waiting for its worker.
-* The aggregator reads the profiles in a neutral form that the shipped server modules both write and read whatever their
-  versions.
+* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it never infers a profile itself,
+  and reports the asset's periods as not inferred. The first one recorded covers them.
+* A profile travels as its module writes it, along with its origin and warnings: the aggregator reads it with the same
+  module, and skips one its module cannot read.
 
 ## Workers
 

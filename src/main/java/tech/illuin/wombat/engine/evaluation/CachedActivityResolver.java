@@ -10,7 +10,7 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Versioned;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
@@ -43,26 +43,27 @@ public class CachedActivityResolver implements WombatActivityResolver
     @Override @SuppressWarnings("RedundantThrows")
     public Optional<AssetActivity> resolve(
         AssetIdentity identity,
-        Versioned<AssetProfile> profile,
-        Versioned<Settings> settings,
+        Versioned<Profile> profile,
+        Settings settings,
         TimeRange range,
         AssetFilter filter
     ) throws WombatActivityException {
         Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
         return this.cache.get(
-            new ActivityCacheKey(identity, profile.over(range).toList(), settings.over(range).toList(), range, serviceIds),
+            new ActivityCacheKey(identity, profile.over(range).toList(), settings, range, serviceIds),
             uncheck(_ -> this.delegate.resolve(identity, profile, settings, range, filter))
         );
     }
 
     /**
-     * @param profiles the profiles the asset declared over {@code range}, and {@code settings} its settings: its activity
-     *                 over a range is resolved anew once its history tells another version for it
+     * @param profiles the profiles the asset had over {@code range}, and {@code settings} its current settings: its
+     *                 activity over a range is resolved anew once its history tells another version for it, or once its
+     *                 settings change
      */
     public record ActivityCacheKey(
         AssetIdentity identity,
-        List<Versioned.Version<AssetProfile>> profiles,
-        List<Versioned.Version<Settings>> settings,
+        List<Versioned.Version<Profile>> profiles,
+        Settings settings,
         TimeRange range,
         Set<String> serviceIds
     ) {}

@@ -11,12 +11,11 @@ import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -159,12 +158,10 @@ class CoreDeploymentFactoryTest
     {
         return new CoreDeploymentFactory(
             () -> new ResolvedContext(List.of()),
-            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
+            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of(), null),
             (identity, type, metrics) -> {},
-            VersionHistory.CURRENT,
             modules,
-            new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of()),
-            id -> Optional.empty()
+            new CacheProperties(cache, 1000L, Duration.ofMinutes(10), List.of())
         );
     }
 
@@ -190,7 +187,7 @@ class CoreDeploymentFactoryTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(TestProfile.class);
         }
@@ -223,7 +220,7 @@ class CoreDeploymentFactoryTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(TestProfile.class);
         }
@@ -256,7 +253,7 @@ class CoreDeploymentFactoryTest
         }
     }
 
-    private record TestProfile() implements AssetProfile {}
+    private record TestProfile() implements Profile {}
 
-    private static final AssetProfile PROFILE = new TestProfile();
+    private static final Profile PROFILE = new TestProfile();
 }

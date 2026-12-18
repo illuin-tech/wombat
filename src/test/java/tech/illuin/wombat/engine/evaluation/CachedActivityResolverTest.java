@@ -10,7 +10,7 @@ import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.time.Duration;
@@ -35,9 +35,9 @@ class CachedActivityResolverTest
 
     private TimeRange timeRange;
     private AssetIdentity asset;
-    private Versioned<AssetProfile> profile;
+    private Versioned<Profile> profile;
     /* The settings the asset had over any range */
-    private Versioned<Settings> settings = Versioned.of(Settings.NONE);
+    private Settings settings = Settings.NONE;
     private Optional<AssetActivity> activity;
 
     @BeforeEach
@@ -51,7 +51,7 @@ class CachedActivityResolverTest
 
         AssetIdentity identity = new AssetIdentity("anthropic.org", "env1", "tech.illuin.wombat-module.llm-anthropic");
         this.asset = identity;
-        this.profile = Versioned.of(mock(AssetProfile.class));
+        this.profile = Versioned.of(mock(Profile.class));
 
         this.activity = Optional.of(new AssetActivity(identity, List.of()));
     }
@@ -97,7 +97,7 @@ class CachedActivityResolverTest
     @Test
     void differingProfilesMissTheCache() throws WombatActivityException
     {
-        Versioned<AssetProfile> previous = Versioned.of(mock(AssetProfile.class));
+        Versioned<Profile> previous = Versioned.of(mock(Profile.class));
         when(this.delegate.resolve(any(), any(), any(), any(), any())).thenReturn(this.activity);
 
         this.resolver.resolve(this.asset, this.profile, this.settings, this.timeRange, AssetFilter.none());
@@ -112,9 +112,9 @@ class CachedActivityResolverTest
     {
         when(this.delegate.resolve(any(), any(), any(), any(), any())).thenReturn(this.activity);
 
-        this.settings = Versioned.of(new TestSettings("workspace-a"));
+        this.settings = new TestSettings("workspace-a");
         this.resolver.resolve(this.asset, this.profile, this.settings, this.timeRange, AssetFilter.none());
-        this.settings = Versioned.of(new TestSettings("workspace-b"));
+        this.settings = new TestSettings("workspace-b");
         this.resolver.resolve(this.asset, this.profile, this.settings, this.timeRange, AssetFilter.none());
         this.resolver.resolve(this.asset, this.profile, this.settings, this.timeRange, AssetFilter.none());
 

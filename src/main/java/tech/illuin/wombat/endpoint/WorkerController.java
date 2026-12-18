@@ -14,16 +14,20 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.context.EnvironmentReconciler;
 import tech.illuin.wombat.engine.context.asset.AssetConflictException;
 import tech.illuin.wombat.engine.context.asset.AssetValidator;
-import tech.illuin.wombat.engine.context.asset.InferredProfileRecorder;
 import tech.illuin.wombat.engine.context.asset.InferredProfileSample;
 import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
+import tech.illuin.wombat.engine.context.asset.RecordedVersionHistory;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
@@ -34,6 +38,7 @@ import tech.illuin.wombat.security.Permission;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Receives the environments declared by workers, so an aggregator evaluates their assets without declaring them itself,
@@ -49,24 +54,26 @@ public class WorkerController
     private final EnvironmentReconciler reconciler;
     private final AssetValidator validator;
     private final JsonMapper assetMapper;
-    private final InferredProfileRecorder profiles;
+    private final RecordedVersionHistory history;
+
+    private static final Logger logger = LoggerFactory.getLogger(WorkerController.class);
 
     public WorkerController(
         EnvironmentReconciler reconciler,
         AssetValidator validator,
         JsonMapper assetMapper,
-        InferredProfileRecorder profiles
+        RecordedVersionHistory history
     ) {
         this.reconciler = reconciler;
         this.validator = validator;
         this.assetMapper = assetMapper;
-        this.profiles = profiles;
+        this.history = history;
     }
 
     /**
      * Replaces the environments declared by a worker: its assets missing from the request are deleted. The environments are
-     * shared with the other workers and the aggregator, the assets are not. The profiles the worker inferred for them are
-     * then recorded, those that changed, from when the worker inferred them (see {@link InferredProfileRecorder#store}).
+     * shared with the other workers and the aggregator, the assets are not. The last profiles the worker resolved for them
+     * are then submitted to the history, which records those that changed (see {@link RecordedVersionHistory#submit}).
      */
     @PUT
     @Path("/{worker}/environments")
@@ -97,7 +104,7 @@ public class WorkerController
         try {
             EnvironmentReconciler.Result result = this.reconciler.reconcile(worker, this.qualify(worker, environments));
             for (InferredProfileSample sample : declaration.profiles())
-                this.profiles.store(worker + "." + sample.asset().id(), sample.asset().environmentId(), sample.profile(), sample.observedAt());
+                this.submit(worker, environments, sample);
             return Response.success(result);
         }
         catch (EnvironmentConflictException | AssetConflictException e) {
@@ -112,6 +119,37 @@ public class WorkerController
             id, new MonitoredEnvironment(environment.id(), environment.workspace(), environment.assets().stream().map(asset -> this.qualify(worker, asset)).toList())
         ));
         return qualified;
+    }
+
+    /**
+     * Read with the module of the asset it was resolved for, as the declaration holds it; skipped when the declaration
+     * holds no such asset, or its module cannot read the profile.
+     */
+    private void submit(String worker, MonitoredEnvironments environments, InferredProfileSample sample)
+    {
+        Optional<Asset> declared = environments.allAssets().stream()
+            .filter(asset -> asset.identity().equals(sample.asset()))
+            .findFirst();
+        if (declared.isEmpty())
+        {
+            logger.debug("Skipping the profile worker {} resolved for asset {}, which it does not declare", worker, sample.asset().id());
+            return;
+        }
+        Asset asset = this.qualify(worker, declared.get());
+        this.read(asset, sample).ifPresent(profile -> this.history.submit(asset, new ResolvedProfile(profile, sample.origin(), sample.warnings()), sample.observedAt()));
+    }
+
+    private Optional<Profile> read(Asset asset, InferredProfileSample sample)
+    {
+        ObjectNode node = this.assetMapper.valueToTree(asset);
+        node.set("profile", sample.profile());
+        try {
+            return Optional.of(this.assetMapper.treeToValue(node, Asset.class).profile());
+        }
+        catch (JacksonException e) {
+            logger.warn("Skipping the profile resolved for asset {}, which its module cannot read: {}", asset.identity().id(), e.getOriginalMessage());
+            return Optional.empty();
+        }
     }
 
     /** Through JSON, since an asset only takes its identity when created. */

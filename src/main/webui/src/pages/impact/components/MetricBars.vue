@@ -15,7 +15,7 @@ const metrics = [
   {key: 'adp' as const, label: 'Abiotic Resource Depletion (kgSbeq)', color: '--accent-yellow', fallback: '#ca8a04', unit: 'kgSbeq', className: 'yellow'},
 ]
 const maxLabelLines = computed(() => Math.max(1, ...(props.model?.serviceImpacts ?? []).map(service => wrapLabel(service.service).length)))
-const fullHeight = computed(() => Math.max(130, (props.model?.serviceImpacts.length ?? 0) * (6 + maxLabelLines.value * 12) + 48))
+const fullHeight = computed(() => Math.max(130, (props.model?.serviceImpacts.length ?? 0) * (6 + maxLabelLines.value * 12) + 100))
 const height = computed(() => Math.min(fullHeight.value, 320))
 
 function wrapLabel(label: string): string[] {
@@ -64,8 +64,9 @@ const options = (key: 'gwp' | 'pe' | 'adp', unit: string, variable: string, fall
     }}},
   },
   scales: {
-    x: {stacked: true, grid: {color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim()}, title: {display: true, text: unit, color}},
+    x: {stacked: true, grid: {color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim()}, title: {display: true, text: unit, color}, ticks: {maxRotation: 0}},
     y: {stacked: true, grid: {color: getComputedStyle(document.documentElement).getPropertyValue('--border').trim()}, ticks: {
+      autoSkip: false,
       font: {size: 11, lineHeight: 1.05},
       callback: (value: string | number) => wrapLabel(services[Number(value)]?.service ?? String(value)),
     }},

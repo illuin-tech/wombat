@@ -343,13 +343,17 @@ public class SimulationAssetService
         return candidate.environmentId.equals(entity.sourceEnvironmentId);
     }
 
+    /**
+     * In sync when a sync would change nothing: the copy is compared with its source as a sync copies it now, with the
+     * profile last resolved for it when it leaves its profile to infer.
+     */
     private SourceStatus sourceStatus(SimulationAssetEntity entity, AssetEntity source)
     {
         if (entity.sourceAssetId == null)
             return null;
         if (source == null || !this.isSource(entity, source))
             return SourceStatus.SOURCE_REMOVED;
-        return this.definition(entity.properties).equals(this.definition(source.properties))
+        return this.definition(entity.properties).equals(this.definition(settled(source.properties, this.history, EnvironmentEntity.now())))
             ? SourceStatus.IN_SYNC
             : SourceStatus.DIVERGED;
     }

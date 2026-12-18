@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public enum SourceStatus
 {
     @JsonProperty("in-sync") IN_SYNC,
-    /** Either side changed since the copy, or the last sync. */
+    /** Either side changed since the copy, or the last sync: for a source leaving its profile to infer, a new profile resolved for it. */
     @JsonProperty("diverged") DIVERGED,
     /** The source was deleted. */
     @JsonProperty("source-removed") SOURCE_REMOVED,

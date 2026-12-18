@@ -161,7 +161,7 @@ public class SimulationAssetService
             throw new SimulationAssetConflictException("Asset " + id + " already exists in simulation " + simulationId);
 
         String copyId = id != null ? id : this.uniqueId(simulationId, source.id);
-        SimulationAssetEntity entity = this.copy(simulation, source, copyId, properties != null ? properties : this.definition(settled(source.properties, this.history, EnvironmentEntity.now())));
+        SimulationAssetEntity entity = properties != null ? this.copy(simulation, source, copyId, properties) : this.copy(simulation, source, copyId);
         if (name != null)
             entity.name = name;
         if (description != null)
@@ -228,11 +228,12 @@ public class SimulationAssetService
     }
 
     /**
-     * A copy of {@code source} into {@code simulation}, not persisted yet.
+     * A copy of {@code source} into {@code simulation}, not persisted yet, with the profile last resolved for it when it
+     * leaves its profile to infer.
      */
     SimulationAssetEntity copy(SimulationEntity simulation, AssetEntity source, String id)
     {
-        return this.copy(simulation, source, id, this.definition(source.properties));
+        return this.copy(simulation, source, id, this.definition(settled(source.properties, this.history, EnvironmentEntity.now())));
     }
 
     /**

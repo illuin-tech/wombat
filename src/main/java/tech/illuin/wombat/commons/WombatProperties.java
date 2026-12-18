@@ -24,17 +24,5 @@ public interface WombatProperties
     interface EvaluatorProperties
     {
         CachedAssetEvaluatorProperties cache();
-
-        InferredProfilesProperties inferredProfiles();
-    }
-
-    interface InferredProfilesProperties
-    {
-        /**
-         * How often the profiles inferred for the assets are recorded, read by the scheduler of
-         * {@link tech.illuin.wombat.engine.context.asset.InferredProfileRecorder}: a duration, or {@code off}.
-         */
-        @WithDefault("1h")
-        String recordingInterval();
     }
 }

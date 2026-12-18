@@ -17,9 +17,12 @@ import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileH
 import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetSettingsHistory;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetSettingsHistoryRepository;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
+import tech.illuin.wombat.core.asset.profile.Lifetime;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
@@ -50,9 +53,8 @@ class AssetHistoryRecorderTest
 
     private final AssetConfigHistoryRepository audit = mock(AssetConfigHistoryRepository.class);
     private final AssetProfileHistoryRepository profiles = mock(AssetProfileHistoryRepository.class);
-    private final AssetSettingsHistoryRepository settings = mock(AssetSettingsHistoryRepository.class);
     private final AssetInferredProfileHistoryRepository inferred = mock(AssetInferredProfileHistoryRepository.class);
-    private final AssetHistoryRecorder recorder = new AssetHistoryRecorder(this.audit, this.profiles, this.settings, this.inferred, MAPPER);
+    private final AssetHistoryRecorder recorder = new AssetHistoryRecorder(this.audit, this.profiles, this.inferred, MAPPER);
 
     @Test
     void persistsASnapshotOfTheAsset()
@@ -69,63 +71,77 @@ class AssetHistoryRecorderTest
     }
 
     @Test
-    void recordsTheProfileAndTheSettingsOfANewAsset()
+    void recordsTheProfileOfANewAsset()
     {
-        this.recorder.recordDeclared(cluster(Set.of("app")), T0);
+        this.recorder.recordDeclared(cluster(KubernetesAPIInferredProfile.DEFAULT, Set.of("app")), T0);
 
         ArgumentCaptor<AssetProfileHistory> profile = ArgumentCaptor.forClass(AssetProfileHistory.class);
-        ArgumentCaptor<AssetSettingsHistory> settings = ArgumentCaptor.forClass(AssetSettingsHistory.class);
         verify(this.profiles).append(profile.capture());
-        verify(this.settings).append(settings.capture());
         assertEquals(T0, profile.getValue().validFrom);
         assertEquals(KubernetesAPIModule.TYPE.name(), profile.getValue().assetType);
-        assertTrue(settings.getValue().settings.contains("\"app\""), settings.getValue().settings);
+        verify(this.inferred, never()).append(any());
+    }
+
+    /* Settings tell how an asset is reached: the next profile resolved from new ones replaces the last from then */
+    @Test
+    void recordsNothing_whenOnlyTheSettingsChanged()
+    {
+        this.recorded(cluster(KubernetesAPIInferredProfile.DEFAULT, Set.of("app")));
+        when(this.inferred.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetInferredProfileHistory.of("k8s", "e1", T0, "{}", null, null)));
+
+        this.recorder.recordDeclared(cluster(KubernetesAPIInferredProfile.DEFAULT, Set.of("app", "jobs")), T0.plusSeconds(60));
+
+        verify(this.profiles, never()).append(any());
         verify(this.inferred, never()).append(any());
     }
 
     @Test
-    void recordsNothing_whenNeitherTheProfileNorTheSettingsChanged()
+    void recordsTheProfileThatChanged_andAGapInTheProfilesResolved()
     {
-        Asset cluster = cluster(Set.of("app"));
-        this.recorded(cluster);
+        this.recorded(cluster(KubernetesAPIInferredProfile.DEFAULT, Set.of("app")));
+        when(this.inferred.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetInferredProfileHistory.of("k8s", "e1", T0, "{}", null, null)));
 
-        this.recorder.recordDeclared(cluster, T0.plusSeconds(60));
+        this.recorder.recordDeclared(cluster(declared(), Set.of("app")), T0.plusSeconds(60));
 
-        verify(this.profiles, never()).append(any());
-        verify(this.settings, never()).append(any());
-        verify(this.inferred, never()).append(any());
-    }
-
-    @Test
-    void recordsTheSettingsThatChanged_andLeavesNoInferenceStandingAfterThem()
-    {
-        this.recorded(cluster(Set.of("app")));
-        when(this.inferred.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetInferredProfileHistory.of("k8s", "e1", T0, "{\"shape\":\"cloud\"}")));
-
-        this.recorder.recordDeclared(cluster(Set.of("app", "jobs")), T0.plusSeconds(60));
-
-        verify(this.profiles, never()).append(any());
-        verify(this.settings).append(any());
+        verify(this.profiles).append(any());
         ArgumentCaptor<AssetInferredProfileHistory> inferred = ArgumentCaptor.forClass(AssetInferredProfileHistory.class);
         verify(this.inferred).append(inferred.capture());
         assertNull(inferred.getValue().profile);
         assertEquals(T0.plusSeconds(60), inferred.getValue().validFrom);
     }
 
-    /* The last rows, as recorded for {@code asset} */
+    /* Back to inferring after a declared profile: the next one resolved fills this gap, not the one after the former */
+    @Test
+    void recordsAnotherGap_whenTheLastRowIsAGapAlready()
+    {
+        this.recorded(cluster(declared(), Set.of("app")));
+        when(this.inferred.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetInferredProfileHistory.gap("k8s", "e1", T0)));
+
+        this.recorder.recordDeclared(cluster(KubernetesAPIInferredProfile.DEFAULT, Set.of("app")), T0.plusSeconds(60));
+
+        ArgumentCaptor<AssetInferredProfileHistory> inferred = ArgumentCaptor.forClass(AssetInferredProfileHistory.class);
+        verify(this.inferred).append(inferred.capture());
+        assertEquals(T0.plusSeconds(60), inferred.getValue().validFrom);
+    }
+
+    /* The last row, as recorded for {@code asset} */
     private void recorded(Asset asset)
     {
         var definition = MAPPER.valueToTree(asset);
         when(this.profiles.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetProfileHistory.of("k8s", "e1", KubernetesAPIModule.TYPE.name(), T0, definition.get("profile").toString())));
-        when(this.settings.findLatest("k8s", "e1")).thenReturn(Optional.of(AssetSettingsHistory.of("k8s", "e1", KubernetesAPIModule.TYPE.name(), T0, definition.get("settings").toString())));
     }
 
-    private static Asset cluster(Set<String> namespaces)
+    private static Profile declared()
+    {
+        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), FRANCE, Lifetime.ofYears(5), 1);
+    }
+
+    private static Asset cluster(Profile profile, Set<String> namespaces)
     {
         return Asset.of(
             AssetIdentity.of("k8s", "e1", KubernetesAPIModule.TYPE),
             KubernetesAPIModule.TYPE,
-            KubernetesAPIInferredProfile.DEFAULT,
+            profile,
             new KubernetesAPISettings(SecretKey.of("KUBECONFIG"), namespaces, Optional.empty(), Optional.empty(), Period.ZERO)
         );
     }

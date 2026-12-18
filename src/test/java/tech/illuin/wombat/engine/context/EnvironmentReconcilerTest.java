@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.context;
 
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistoryRepository;
-import tech.illuin.wombat.engine.context.asset.persistence.AssetSettingsHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetProfileHistoryRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -478,7 +477,7 @@ class EnvironmentReconcilerTest
 
     private static Asset k8s(String id, Lifetime lifespan)
     {
-        return Asset.of(AssetIdentity.of(id, "e1", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, lifespan), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO));
+        return Asset.of(AssetIdentity.of(id, "e1", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, lifespan, 1), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 
     /* The history of each part plays no part here: its repositories tell nothing recorded */
@@ -487,7 +486,6 @@ class EnvironmentReconcilerTest
         return new AssetHistoryRecorder(
             audit,
             mock(AssetProfileHistoryRepository.class),
-            mock(AssetSettingsHistoryRepository.class),
             mock(AssetInferredProfileHistoryRepository.class),
             new WombatModuleConfig().provideJsonMapper(List.of())
         );

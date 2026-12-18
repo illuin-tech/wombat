@@ -154,11 +154,6 @@ wombat:
       enabled: true
       maximum-size: 5000
       expire-after-write: 10m
-    inferred-profiles:
-      # How often the aggregator samples the profiles inferred for its own assets (e.g. from a cluster's nodes), writing
-      # those that changed, so that each period is evaluated with the one inferred then; "off" records none, see
-      # doc/provisioning.md. A worker sends those of its assets with each declaration.
-      recording-interval: 1h
 
   module:
     # Modules are enabled or disabled from Settings > Modules

@@ -159,7 +159,6 @@ class MonitoredEnvironmentsTemplateTest
                 return new WombatProperties.EvaluatorProperties()
                 {
                     @Override public CachedAssetEvaluatorProperties cache() { return null; }
-                    @Override public WombatProperties.InferredProfilesProperties inferredProfiles() { return null; }
                 };
             }
 

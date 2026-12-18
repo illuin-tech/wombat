@@ -5,8 +5,8 @@ import org.junit.jupiter.api.io.TempDir;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.LLMProfile;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.llm.LLMProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.module.WombatModule;
 
@@ -171,9 +171,9 @@ class DynamicExtensionLoaderTest
             WombatModule module = modules.getFirst();
             assertEquals("tech.custom.llm-module.custom-llm-asset", module.type().name());
 
-            Class<? extends AssetProfile> profileClass = module.profileClass().orElseThrow();
-            Constructor<? extends AssetProfile> constructor = profileClass.getConstructor(ModelProviderId.class, String.class, String.class);
-            AssetProfile profile = constructor.newInstance(ModelProviderId.of("mistralai"), "mistral-large", "FRA");
+            Class<? extends Profile> profileClass = module.profileClass().orElseThrow();
+            Constructor<? extends Profile> constructor = profileClass.getConstructor(ModelProviderId.class, String.class, String.class);
+            Profile profile = constructor.newInstance(ModelProviderId.of("mistralai"), "mistral-large", "FRA");
 
             assertInstanceOf(LLMProfile.class, profile);
 
@@ -271,7 +271,7 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(CustomTestProfile.class);
         }
@@ -286,13 +286,13 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(CustomTestProfile.class);
         }
     }
 
-    public record CustomTestProfile() implements AssetProfile {}
+    public record CustomTestProfile() implements Profile {}
 
     public static final class CustomLLMTestModule implements WombatModule
     {
@@ -305,7 +305,7 @@ class DynamicExtensionLoaderTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(CustomLLMTestProfile.class);
         }

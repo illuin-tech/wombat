@@ -3,7 +3,7 @@ package tech.illuin.wombat.engine.module.settings;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -40,7 +40,7 @@ class SettingsDefaultsTest
         Asset asset = asset(new ApiSettings(null, null, "key", 3));
 
         AssetType otherType = AssetType.of("acme", "other", ActivityRegime.MEASURED, ServiceFamily.LLM);
-        Asset other = Asset.of(AssetIdentity.of("a", "e", otherType), otherType, new Profile(), asset.settings());
+        Asset other = Asset.of(AssetIdentity.of("a", "e", otherType), otherType, new TestProfile(), asset.settings());
 
         assertSame(asset, SettingsDefaults.NONE.apply(asset));
         assertSame(other, DEFAULTS.apply(other));
@@ -48,10 +48,10 @@ class SettingsDefaultsTest
 
     private static Asset asset(ApiSettings settings)
     {
-        return Asset.of(AssetIdentity.of("a", "e", TYPE), TYPE, new Profile(), settings);
+        return Asset.of(AssetIdentity.of("a", "e", TYPE), TYPE, new TestProfile(), settings);
     }
 
-    private record Profile() implements AssetProfile {}
+    private record TestProfile() implements Profile {}
 
     /* A URL filled with a default, values left null, and a primitive */
     private record ApiSettings(String apiUrl, String proxyUrl, String key, int retries) implements Settings

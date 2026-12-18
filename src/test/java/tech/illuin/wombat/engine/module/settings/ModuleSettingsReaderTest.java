@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
@@ -300,7 +300,7 @@ class ModuleSettingsReaderTest
     /* An asset module, whose required settings each asset may set instead */
     private record ApiSettings(@NotBlank String apiUrl, @NotBlank String key) implements Settings {}
 
-    private record ApiProfile() implements AssetProfile {}
+    private record ApiProfile() implements Profile {}
 
     private record ApiModule() implements WombatModule
     {
@@ -311,7 +311,7 @@ class ModuleSettingsReaderTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(ApiProfile.class);
         }

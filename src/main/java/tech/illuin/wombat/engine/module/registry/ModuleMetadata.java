@@ -5,7 +5,7 @@ import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.engine.module.library.SimulatedProfile;
 
@@ -30,7 +30,7 @@ import java.util.Set;
  */
 public record ModuleMetadata(
     ModuleType type,
-    Class<? extends AssetProfile> profileClass,
+    Class<? extends Profile> profileClass,
     Class<? extends Settings> settingsClass,
     boolean enabled,
     boolean missing,

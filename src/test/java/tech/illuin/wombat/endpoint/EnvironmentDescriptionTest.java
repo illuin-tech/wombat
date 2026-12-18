@@ -36,7 +36,7 @@ class EnvironmentDescriptionTest
     void fromMapsEnvironmentAndAssetSummaries()
     {
         Environment environment = new Environment("Production", List.of(
-            Asset.of(AssetIdentity.of("cluster-1", "Production", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5)), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO)),
+            Asset.of(AssetIdentity.of("cluster-1", "Production", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5), 1), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO)),
             Asset.of(AssetIdentity.of("llm-1", "Production", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, 1000, 500, List.of(
                     new ConstantScenario()
                 )), Settings.NONE)

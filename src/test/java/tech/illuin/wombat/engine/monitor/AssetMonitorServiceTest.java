@@ -7,6 +7,8 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
@@ -42,7 +44,8 @@ class AssetMonitorServiceTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        Map.of()
+        Map.of(),
+        null
     );
 
     @Test
@@ -203,9 +206,9 @@ class AssetMonitorServiceTest
         private final Map<String, List<ActivationRecord>> history = new ConcurrentHashMap<>();
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivated, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivated)
         {
-            String assetId = asset.identity().id();
+            String assetId = identity.id();
             this.calls.merge(assetId, 1, Integer::sum);
             this.history.computeIfAbsent(assetId, k -> new CopyOnWriteArrayList<>())
                 .add(new ActivationRecord(heartbeat, lastActivated));

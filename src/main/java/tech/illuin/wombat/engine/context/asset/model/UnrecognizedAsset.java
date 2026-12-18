@@ -2,7 +2,7 @@ package tech.illuin.wombat.engine.context.asset.model;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -46,5 +46,5 @@ public final class UnrecognizedAsset
     }
 
     /** The definition of an asset whose module is missing, in the place of its profile. */
-    public record Definition(JsonNode json) implements AssetProfile {}
+    public record Definition(JsonNode json) implements Profile {}
 }

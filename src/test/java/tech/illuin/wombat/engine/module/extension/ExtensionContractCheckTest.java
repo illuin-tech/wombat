@@ -1,7 +1,7 @@
 package tech.illuin.wombat.engine.module.extension;
 
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
@@ -66,9 +66,9 @@ class ExtensionContractCheckTest
         assertTrue(exception.getMessage().contains("has null profileClass"));
     }
 
-    private record TestModule(ModuleType type, Optional<Class<? extends AssetProfile>> profileClass) implements WombatModule
+    private record TestModule(ModuleType type, Optional<Class<? extends Profile>> profileClass) implements WombatModule
     {
     }
 
-    public record TestProfile() implements AssetProfile {}
+    public record TestProfile() implements Profile {}
 }

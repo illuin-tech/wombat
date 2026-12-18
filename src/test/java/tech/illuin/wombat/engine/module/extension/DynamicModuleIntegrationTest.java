@@ -22,7 +22,7 @@ import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -111,7 +111,7 @@ class DynamicModuleIntegrationTest
             // 3. WombatCore Registration & Execution
             try (WombatCore core = new WombatCore(
                 () -> new ResolvedContext(List.of(new Environment(env.id(), env.assets()))),
-                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
+                new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of(), null),
                 (asset, type, metrics) -> {},
                 List.of(dynamicModule)
             ); AssetMonitor monitor = core.createMonitor()) {
@@ -224,7 +224,7 @@ class DynamicModuleIntegrationTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(CustomDynamicProfile.class);
         }
@@ -252,14 +252,14 @@ class DynamicModuleIntegrationTest
         public final AtomicBoolean sampled = new AtomicBoolean(false);
 
         @Override
-        public List<tech.illuin.wombat.core.source.data.MetricData> source(Instant heartbeat, Instant lastActivated, Asset asset)
+        public List<tech.illuin.wombat.core.source.data.MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivated)
         {
             this.sampled.set(true);
             return Collections.emptyList();
         }
     }
 
-    public record CustomDynamicProfile() implements AssetProfile {}
+    public record CustomDynamicProfile() implements Profile {}
 
     public record CustomDynamicSettings(String endpoint, Period period) implements Settings, Monitorable {}
 }

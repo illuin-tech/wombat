@@ -289,7 +289,7 @@ class DistributedSetupTest
 
     private static Asset cluster(String environment, String id)
     {
-        return Asset.of(AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5)), new KubernetesAPISettings(new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
+        return Asset.of(AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5), 1), new KubernetesAPISettings(new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 
     private static Asset anthropic(String environment, String id, String adminKey)

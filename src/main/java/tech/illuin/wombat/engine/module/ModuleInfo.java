@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.module;
 
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Feature;
@@ -35,7 +35,7 @@ import java.util.Set;
 public record ModuleInfo(
     ModuleType type,
     Kind kind,
-    Class<? extends AssetProfile> profileClass,
+    Class<? extends Profile> profileClass,
     boolean enabled,
     boolean creatable,
     boolean deployed,

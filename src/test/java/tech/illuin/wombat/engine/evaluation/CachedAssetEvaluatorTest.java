@@ -11,7 +11,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -45,7 +45,7 @@ class CachedAssetEvaluatorTest
     private AssetFilter filter;
     private AssetIdentity identity;
     private Asset asset;
-    private AssetProfile profile;
+    private Profile profile;
 
     @BeforeEach
     void setUp()
@@ -62,7 +62,7 @@ class CachedAssetEvaluatorTest
         this.identity = new AssetIdentity("asset1", "env1", "tech.illuin.wombat-module.kubernetes-api");
         this.asset = mock(Asset.class);
         when(this.asset.identity()).thenReturn(this.identity);
-        this.profile = mock(AssetProfile.class);
+        this.profile = mock(Profile.class);
     }
 
     @Test
@@ -240,7 +240,7 @@ class CachedAssetEvaluatorTest
     @Test
     void differingProfilesTriggerCacheMisses() throws WombatActivityException, WombatEvaluationException
     {
-        AssetProfile previous = mock(AssetProfile.class);
+        Profile previous = mock(Profile.class);
         ActivityData data = mock(ActivityData.class);
         when(this.delegate.computeActivity(this.asset, this.profile, this.timeRange, this.filter)).thenReturn(Optional.of(mock(AssetActivity.class)));
         when(this.delegate.computeActivity(this.asset, previous, this.timeRange, this.filter)).thenReturn(Optional.of(mock(AssetActivity.class)));
@@ -249,14 +249,14 @@ class CachedAssetEvaluatorTest
         when(this.delegate.computeCost(this.asset, this.profile, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
         when(this.delegate.computeCost(this.asset, previous, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
 
-        for (AssetProfile declared : List.of(this.profile, previous))
+        for (Profile declared : List.of(this.profile, previous))
         {
             this.evaluator.computeActivity(this.asset, declared, this.timeRange, this.filter);
             this.evaluator.computeImpact(this.asset, declared, data);
             this.evaluator.computeCost(this.asset, declared, data);
         }
 
-        for (AssetProfile declared : List.of(this.profile, previous))
+        for (Profile declared : List.of(this.profile, previous))
         {
             verify(this.delegate).computeActivity(this.asset, declared, this.timeRange, this.filter);
             verify(this.delegate).computeImpact(this.asset, declared, data);

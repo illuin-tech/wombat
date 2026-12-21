@@ -395,3 +395,14 @@ code.wombat-mark { padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1
 .emoji-picker-foot { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .emoji-picker-foot input { flex: 1; min-width: 0; background: var(--surface2); border: 1.5px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 6px 10px; border-radius: var(--radius-sm); outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
 .emoji-picker-foot input:focus { border-color: var(--accent-green); box-shadow: 0 0 0 3px var(--focus-ring); }
+
+/* Worker history charts (Settings > Workers): hour labels under a large chart, and the tooltip of the hovered mark */
+.history-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; font-size: 10px; color: var(--text-dim); }
+.history-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.history-tooltip {
+  position: fixed; transform: translateX(-50%); z-index: 1000; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; min-width: 140px; max-width: 280px; padding: 6px 8px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: var(--shadow-sm); font-size: 12px; white-space: normal;
+}
+.history-tooltip-hint { color: var(--text-dim); }

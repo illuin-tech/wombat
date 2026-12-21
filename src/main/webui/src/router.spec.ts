@@ -13,5 +13,6 @@ describe('routes', () => {
     expect(router.resolve('/w/team-a')).toMatchObject({ name: 'w-home', params: { workspace: 'team-a' } })
     expect(router.resolve('/w/team-a/impact/prod')).toMatchObject({ name: 'w-impact', params: { environment: 'prod', workspace: 'team-a' } })
     expect(router.resolve('/modules')).toMatchObject({ name: 'modules' })
+    expect(router.resolve('/workers')).toMatchObject({ name: 'workers' })
   })
 })

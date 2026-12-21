@@ -54,6 +54,12 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.persistence.backend.push.AggregatorProperties;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.persistence.backend.push.WombatEnvironmentClient;
+import tech.illuin.wombat.persistence.backend.push.WombatWorkerClient;
+import tech.illuin.wombat.engine.worker.WorkerHealth;
+import tech.illuin.wombat.engine.worker.WorkerInfo;
+import tech.illuin.wombat.engine.worker.WorkerRegistry;
+import tech.illuin.wombat.engine.worker.WorkerStatus;
+import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.persistence.micrometer.MetricsConfig;
 import tech.illuin.wombat.persistence.model.KubernetesMetricEntity;
 import tech.illuin.wombat.persistence.model.LLMMetricEntity;
@@ -124,6 +130,9 @@ class DistributedSetupTest
     @Inject
     LLMModelMetricRepository llmMetrics;
 
+    @Inject
+    WorkerRegistry workerRegistry;
+
     private Worker east;
     private Worker west;
 
@@ -190,6 +199,34 @@ class DistributedSetupTest
         assertNull(this.asset("declared"));
         assertNull(this.environments.findById("east").deletedAt);
         assertNull(this.environments.findById("west").deletedAt);
+    }
+
+    /*
+     * With its API key: a module only active on the worker is told apart, its metrics would be skipped, and an asset it
+     * never sampled since it started long ago is stalled, which fails the worker.
+     */
+    @Test
+    void worker_reportsWhatItRuns_whichTheAggregatorListsAlongItsDeclaration()
+    {
+        WorkerInfo info = new WorkerInfo(
+            "1.2.3", "east-pod", Instant.parse("2026-01-01T00:00:00Z"), "10s", "monitored/monitored-environments.yaml", true,
+            List.of(new WorkerInfo.Module(KUBERNETES_TYPE, true), new WorkerInfo.Module("acme.unknown-module", true)),
+            List.of(new WorkerInfo.Sampling("east", "reported", KUBERNETES_TYPE, 10, null, null))
+        );
+        PushBackendConfig.createClient(WombatWorkerClient.class, this.aggregator(this.issueWorkerKey()), (JsonMapper) this.mapper).report("east", info);
+        this.east.declare(environment("east", cluster("east", "reported")));
+
+        WorkerStatus east = this.workerRegistry.list(type -> type.equals(KUBERNETES_TYPE)).stream()
+            .filter(worker -> worker.id().equals("east"))
+            .findFirst().orElseThrow();
+        assertEquals("1.2.3", east.info().version());
+        assertEquals("east-pod", east.info().instance());
+        assertEquals("10s", east.info().heartbeat());
+        assertEquals(List.of(new WorkerStatus.Module(KUBERNETES_TYPE, true, true), new WorkerStatus.Module("acme.unknown-module", true, false)), east.info().modules());
+        assertEquals(List.of(new WorkerStatus.DeclaredEnvironment("east", null)), east.declaration().environments());
+        assertEquals(Map.of(ServiceFamily.KUBERNETES_CONTAINER, 1), east.declaration().families());
+        assertEquals(List.of(new WorkerStatus.Sampling("east", "reported", KUBERNETES_TYPE, 10, null, null, true)), east.info().sampling());
+        assertEquals(WorkerHealth.FAILING, east.health());
     }
 
     @Test

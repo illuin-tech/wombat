@@ -20,6 +20,7 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.worker.WorkerRegistry;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.persistence.backend.api.store.MetricSample;
@@ -38,7 +39,7 @@ import java.util.Map;
  * are saved to the database as they are, at the start of the worker's window, for the asset {@code workerId.assetId}, see
  * {@link WorkerController}. A sample for an asset type without an active module, or of a service family without a store,
  * is skipped and reported in the response status, under {@code errors}, with the asset id the worker knows; the others
- * are saved.
+ * are saved. Each push is recorded in the {@link WorkerRegistry}.
  */
 @Path("api/workers/{worker}/metrics")
 @EndpointDisabled(name = Feature.Keys.API_WRITE, stringValue = "false")
@@ -47,15 +48,18 @@ public class MetricController
 {
     private final MetricStoreContainer stores;
     private final ModuleRegistry modules;
+    private final WorkerRegistry workers;
 
     private static final Logger logger = LoggerFactory.getLogger(MetricController.class);
 
     public MetricController(
         MetricStoreContainer stores,
-        ModuleRegistry modules
+        ModuleRegistry modules,
+        WorkerRegistry workers
     ) {
         this.stores = stores;
         this.modules = modules;
+        this.workers = workers;
     }
 
     @POST
@@ -103,12 +107,13 @@ public class MetricController
         this.stores.save(accepted);
 
         int saved = accepted.size();
-        if (skipped.isEmpty())
-            return Response.success(saved);
-
         List<SkippedMetrics> errors = skipped.entrySet().stream()
             .map(entry -> new SkippedMetrics(entry.getKey().asset().id(), entry.getKey().asset().assetType(), entry.getKey().reason(), entry.getValue()))
             .toList();
+        this.workers.pushed(worker, saved, errors);
+        if (errors.isEmpty())
+            return Response.success(saved);
+
         errors.forEach(error -> logger.trace("Skipped {} metric(s) pushed for asset {}: {}", error.count(), error.assetId(), error.reason()));
         return Response.success("Saved " + saved + " metric(s), skipped " + (samples.size() - saved), saved).set(SkippedMetrics.STATUS_KEY, errors);
     }

@@ -11,7 +11,13 @@ export interface AppUser {
   workspaces?: { id: string; permissions: string[] }[]
 }
 
+export type NodeMode = 'standalone' | 'aggregator' | 'worker'
+
 export interface AppInfo {
+  /** Its Wombat version. */
+  version: string
+  /** The `wombat.mode` of the instance. */
+  mode: NodeMode
   auth: { enabled: boolean }
   user: AppUser
   ui: { maxDateRange: { millis: number; label: string } }

@@ -1,4 +1,5 @@
 import type { Permission } from '@/domain/access'
+import type { NodeMode } from '@/domain/app'
 import { currentWorkspace } from '@/services/tools/workspace'
 export type { Permission } from '@/domain/access'
 
@@ -34,20 +35,23 @@ export function canHere(user: PermissionHolder | null | undefined, permission: P
 }
 
 export interface MenuLink {
-  label: 'Users' | 'API keys' | 'Modules' | 'Workspaces'
+  label: 'Users' | 'API keys' | 'Modules' | 'Workers' | 'Workspaces'
   to: string
   permission: Permission
-  icon: 'key' | 'users' | 'modules' | 'workspaces'
+  icon: 'key' | 'users' | 'modules' | 'workers' | 'workspaces'
+  /** Only shown by an instance in this mode. */
+  mode?: NodeMode
 }
 
 const SETTINGS_LINKS: MenuLink[] = [
   { label: 'Modules', to: '/modules', permission: 'ui.modules.read', icon: 'modules' },
+  { label: 'Workers', to: '/workers', permission: 'ui.modules.read', icon: 'workers', mode: 'aggregator' },
   { label: 'API keys', to: '/api-keys', permission: 'ui.apikeys.manage', icon: 'key' },
   { label: 'Users', to: '/users', permission: 'ui.users.read', icon: 'users' },
   { label: 'Workspaces', to: '/workspaces', permission: 'ui.workspaces.manage', icon: 'workspaces' },
 ]
 
-/** The links of the header Settings menu the user may follow. */
-export function settingsLinks(user: PermissionHolder | null | undefined): MenuLink[] {
-  return SETTINGS_LINKS.filter(link => can(user, link.permission))
+/** The links of the header Settings menu the user may follow, on an instance in this mode. */
+export function settingsLinks(user: PermissionHolder | null | undefined, mode?: NodeMode): MenuLink[] {
+  return SETTINGS_LINKS.filter(link => can(user, link.permission) && (!link.mode || link.mode === mode))
 }

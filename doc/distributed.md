@@ -204,6 +204,31 @@ Each instance serves its own metrics on `/q/metrics`.
 As workers usually run on other clusters, it's easier to have each node push its metrics and logs to a single backend next to the aggregator, over OpenTelemetry.
 Every node tags them with its `wombat.mode` and `wombat.worker.id` (more details [in the telemetry section](telemetry.md)).
 
+### Workers seen by the aggregator
+
+Every minute, along its declaration, a worker tells the aggregator what it runs and how it is configured, on `PUT api/workers/{worker}` (with `api.environment.write`, which its key already holds). An aggregator older than the worker does not serve it: the worker samples and pushes all the same.
+
+The aggregator lists its workers in **Settings > Workers** (with `ui.modules.read`) and on `GET api/workers` (with `api.module.read`):
+
+| Field                | What it tells                                                                                                                                        |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `health`             | `HEALTHY`, `FAILING` (its last declaration was rejected, or one of its assets is stalled), `LATE` (no call for 3 minutes, though it declares every minute) or `SILENT` (no call for 15 minutes) |
+| `lastContactAt`      | its last call, accepted or not                                                                                                                       |
+| `info`               | what it last told of itself: its Wombat version, its instance (`wombat.module.deployment.instance-id`, the host name by default), when it started, its `wombat.monitor.heartbeat`, `wombat.monitor.environments-file` and `wombat.worker.environments.api`, the modules it detects, with whether each is active on the aggregator too, and its `sampling` (below). `null` for a worker older than its aggregator |
+| `declaration`        | its last accepted declaration: when, its environments (with their workspace), and its assets, by family                                              |
+| `declarationError`   | why its last declaration was rejected (e.g. an asset id conflict, a non-monitorable asset), until one is accepted again                              |
+| `push`               | its last push of metrics: when, how many were saved, and those skipped by asset and reason (e.g. no active module for the asset type on the aggregator) |
+| `pushes`             | its pushes of the last 6 hours, oldest first: when, and how many series (each metric of an asset, e.g. the CPU of a container, over the worker's window) were saved and skipped |
+| `healthHistory`      | its changes of `health` over the last 6 hours, oldest first, the first one possibly older: the aggregator checks every minute, to catch a worker turning late or silent |
+
+The page charts the last 6 hours of each worker: its health as a band, and its pushes as bars, as high as their series, colored by whether some were skipped; larger in its details, where hovering tells each push and change of health. It flags a worker running another version than the aggregator, and the modules active on a worker but not on the aggregator: their metrics are skipped when pushed. A worker only pushes when it sampled something, so an old push alone does not mean a worker is down: its declarations tell whether it is alive.
+
+A source that fails, e.g. as its cluster can't be reached or its credentials expired, is only logged by the worker, which then has nothing to push. So the worker also tells, for each asset it samples, how often it samples it and when it last got its metrics (`info.sampling`, `null` from a worker older than its aggregator). The aggregator marks an asset `stalled` when it was not sampled for three of its intervals, and 2 minutes at least, when the worker told (an asset never sampled counts from the worker's start), and the worker `FAILING`. The worker's logs tell why: `Monitoring failed for asset …`.
+
+Each worker also gets two gauges on the aggregator's `/q/metrics`, tagged with its `worker` id, to alert on: `wombat_worker_declaration_age_seconds` and `wombat_worker_push_age_seconds` (`NaN` before the first one).
+
+> This is kept in the aggregator's memory: after a restart, a worker shows up again at its next report or declaration, within a minute, and its push stats at its next push. With several aggregator replicas, each only knows the calls it served.
+
 ## Running it locally
 
 You can find a ready-made setup in [`compose/demo-distributed/compose.yaml`](../compose/demo-distributed/compose.yaml). It will let you run:

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
@@ -19,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
@@ -32,11 +34,18 @@ import tech.illuin.wombat.engine.context.environment.EnvironmentConflictExceptio
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
+import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
+import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.worker.WorkerInfo;
+import tech.illuin.wombat.engine.worker.WorkerRegistry;
+import tech.illuin.wombat.engine.worker.WorkerStatus;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.security.Permission;
 
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -44,7 +53,8 @@ import java.util.Optional;
  * Receives the environments declared by workers, so an aggregator evaluates their assets without declaring them itself,
  * and the profiles they infer for them, which the aggregator cannot infer: it does not reach their environments.
  * Each worker owns the assets it declares, see {@link EnvironmentReconciler}, identified as {@code workerId.assetId}, so
- * two workers declaring the same asset id declare two assets.
+ * two workers declaring the same asset id declare two assets. Their declarations and pushes are recorded in the
+ * {@link WorkerRegistry}, with what they tell of themselves, and listed on {@code GET api/workers}.
  * Served with the {@link Feature#API_WRITE}, by an aggregator by default.
  */
 @Path("api/workers")
@@ -55,6 +65,8 @@ public class WorkerController
     private final AssetValidator validator;
     private final JsonMapper assetMapper;
     private final RecordedVersionHistory history;
+    private final WorkerRegistry registry;
+    private final ModuleRegistry modules;
 
     private static final Logger logger = LoggerFactory.getLogger(WorkerController.class);
 
@@ -62,12 +74,53 @@ public class WorkerController
         EnvironmentReconciler reconciler,
         AssetValidator validator,
         JsonMapper assetMapper,
-        RecordedVersionHistory history
+        RecordedVersionHistory history,
+        WorkerRegistry registry,
+        ModuleRegistry modules
     ) {
         this.reconciler = reconciler;
         this.validator = validator;
         this.assetMapper = assetMapper;
         this.history = history;
+        this.registry = registry;
+        this.modules = modules;
+    }
+
+    /**
+     * The workers which called this instance since it started, by id, with how they fare: kept in memory, so after a
+     * restart a worker only shows up again at its next declaration, every minute.
+     */
+    @GET
+    @PermissionsAllowed(Permission.Names.API_MODULE_READ)
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(
+        responseCode = "200",
+        content = @Content(
+            mediaType = MediaType.APPLICATION_JSON,
+            schema = @Schema(
+                properties = {
+                    @SchemaProperty(name = "status", implementation = Status.class),
+                    @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = WorkerStatus.class)
+                }
+            )
+        )
+    )
+    public Response<List<WorkerStatus>> list()
+    {
+        return Response.success(this.registry.list(type -> this.modules.getModule(type).filter(ModuleMetadata::active).isPresent()));
+    }
+
+    /** Records what a worker runs and how it is configured, which it tells every minute along its declaration. */
+    @PUT
+    @Path("/{worker}")
+    @PermissionsAllowed(Permission.Names.API_ENVIRONMENT_WRITE)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @APIResponse(responseCode = "204")
+    public void report(
+        @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
+        @NotNull @Valid WorkerInfo info
+    ) {
+        this.registry.reported(worker, info);
     }
 
     /**
@@ -97,6 +150,21 @@ public class WorkerController
         @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
         @NotNull @Valid WorkerDeclaration declaration
     ) {
+        try {
+            MonitoredEnvironments environments = declaration.monitored();
+            EnvironmentReconciler.Result result = this.reconcile(worker, declaration);
+            this.registry.declared(worker, declared(environments), environments.allAssets().size(), families(environments));
+            return Response.success(result);
+        }
+        catch (WebApplicationException e) {
+            this.registry.declarationFailed(worker, e.getMessage());
+            throw e;
+        }
+    }
+
+    /** Then submits the profiles the worker resolved, once its assets are declared. */
+    private EnvironmentReconciler.Result reconcile(String worker, WorkerDeclaration declaration)
+    {
         MonitoredEnvironments environments = declaration.monitored();
         for (Asset asset : environments.allAssets())
             this.validate(asset);
@@ -105,11 +173,26 @@ public class WorkerController
             EnvironmentReconciler.Result result = this.reconciler.reconcile(worker, this.qualify(worker, environments));
             for (InferredProfileSample sample : declaration.profiles())
                 this.submit(worker, environments, sample);
-            return Response.success(result);
+            return result;
         }
         catch (EnvironmentConflictException | AssetConflictException e) {
             throw new ClientErrorException(e.getMessage(), jakarta.ws.rs.core.Response.Status.CONFLICT);
         }
+    }
+
+    private static List<WorkerStatus.DeclaredEnvironment> declared(MonitoredEnvironments environments)
+    {
+        return environments.environments().values().stream()
+            .map(environment -> new WorkerStatus.DeclaredEnvironment(environment.id(), environment.workspace()))
+            .toList();
+    }
+
+    private static Map<ServiceFamily, Integer> families(MonitoredEnvironments environments)
+    {
+        Map<ServiceFamily, Integer> families = new EnumMap<>(ServiceFamily.class);
+        for (Asset asset : environments.allAssets())
+            families.merge(asset.type().family(), 1, Integer::sum);
+        return families;
     }
 
     private Map<String, MonitoredEnvironment> qualify(String worker, MonitoredEnvironments environments)

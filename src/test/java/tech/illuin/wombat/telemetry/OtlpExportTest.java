@@ -2,10 +2,13 @@ package tech.illuin.wombat.telemetry;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.DistributionSummary;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 import org.junit.jupiter.api.Test;
 
@@ -18,15 +21,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Predicate;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /*
  * A worker with OTLP export enabled pushes its metrics and logs to the per-signal endpoints of Prometheus' and Loki's OTLP
- * receivers, with the configured headers and the node's identity in the resource, and still serves /q/metrics.
+ * receivers, with the configured headers and the node's identity in the resource, and still serves /q/metrics. The sampled
+ * metrics are pushed without their per-container tags (OtlpMeterFilter).
  */
 @QuarkusTest
 @TestProfile(OtlpExportTest.OtlpProfile.class)
@@ -35,6 +41,9 @@ class OtlpExportTest
     private static final Logger LOGGER = Logger.getLogger(OtlpExportTest.class);
     private static final String AUTHORIZATION = "Basic d29tYmF0OnNlY3JldA==";
     private static final long TIMEOUT_MILLIS = 20_000;
+
+    @Inject
+    MeterRegistry registry;
 
     @Test
     void worker_pushesItsMetricsOverOtlp() throws InterruptedException
@@ -60,6 +69,28 @@ class OtlpExportTest
     }
 
     @Test
+    void worker_pushesItsSampledMetricsWithoutPerContainerTags() throws InterruptedException
+    {
+        for (String pod : List.of("otlp-test-pod-a", "otlp-test-pod-b"))
+        {
+            DistributionSummary.builder("wombat.k8s.container.cpu")
+                .tag("wombat.environment", "otlp-test-env")
+                .tag("wombat.k8s.namespace", "otlp-test-namespace")
+                .tag("wombat.k8s.pod", pod)
+                .tag("wombat.k8s.container", "otlp-test-container")
+                .register(this.registry)
+                .record(1_000_000);
+        }
+
+        Received metrics = awaitRequest("/api/v1/otlp/v1/metrics", r -> r.body().contains("wombat.k8s.container.cpu"));
+
+        assertTrue(metrics.body().contains("otlp-test-namespace"), "the namespace is kept");
+        assertFalse(metrics.body().contains("otlp-test-pod"), "the pods are aggregated");
+        assertFalse(metrics.body().contains("otlp-test-container"), "the containers are aggregated");
+        given().when().get("/q/metrics").then().statusCode(200).body(containsString("otlp-test-pod-a"));
+    }
+
+    @Test
     void worker_stillServesPrometheusMetrics()
     {
         given().when().get("/q/metrics").then().statusCode(200).body(containsString("jvm_"));
@@ -67,9 +98,14 @@ class OtlpExportTest
 
     private static Received awaitRequest(String path) throws InterruptedException
     {
+        return awaitRequest(path, r -> true);
+    }
+
+    private static Received awaitRequest(String path, Predicate<Received> matching) throws InterruptedException
+    {
         long deadline = System.currentTimeMillis() + TIMEOUT_MILLIS;
         while (System.currentTimeMillis() < deadline) {
-            Optional<Received> found = OtlpReceiver.RECEIVED.stream().filter(r -> r.path().equals(path)).findFirst();
+            Optional<Received> found = OtlpReceiver.RECEIVED.stream().filter(r -> r.path().equals(path) && matching.test(r)).findFirst();
             if (found.isPresent()) {
                 return found.get();
             }

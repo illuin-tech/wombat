@@ -52,6 +52,6 @@ const SETTINGS_LINKS: MenuLink[] = [
 ]
 
 /** The links of the header Settings menu the user may follow, on an instance in this mode. */
-export function settingsLinks(user: PermissionHolder | null | undefined, mode?: NodeMode): MenuLink[] {
+export function settingsLinks(user: PermissionHolder | null | undefined, mode?: NodeMode | null): MenuLink[] {
   return SETTINGS_LINKS.filter(link => can(user, link.permission) && (!link.mode || link.mode === mode))
 }

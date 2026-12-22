@@ -8,6 +8,7 @@ export const healthy: WorkerStatus = {
   info: {
     at: '2026-01-01T00:00:00Z',
     version: '1.2.3',
+    versionDiffers: false,
     instance: 'east-pod-0',
     startedAt: '2025-12-31T00:00:00Z',
     heartbeat: '10s',
@@ -43,6 +44,7 @@ export const failing: WorkerStatus = {
   info: {
     ...healthy.info!,
     version: '1.1.0',
+    versionDiffers: true,
     modules: [{ type: 'tech.illuin.wombat-module.llm-metrics', active: true, activeHere: false }],
     sampling: [
       { environment: 'aws', asset: 'eks', type: 'tech.illuin.wombat-module.kubernetes-api', every: 60, lastAt: null, lastMetrics: null, stalled: true },

@@ -12,10 +12,10 @@ import WorkerChip from '@/components/WorkerChip.vue'
 import HealthBand from '@/pages/workers/components/HealthBand.vue'
 import PushBars from '@/pages/workers/components/PushBars.vue'
 import WorkerDetailsModal from '@/pages/workers/components/WorkerDetailsModal.vue'
-import { HEALTH_HINTS, HEALTH_LABELS, HEALTH_TONES, versionDiffers } from '@/pages/workers/model/workerHealth'
+import { HEALTH_HINTS, HEALTH_LABELS, HEALTH_TONES } from '@/pages/workers/model/workerHealth'
 import { ago, issueCounts, plural, workerIssues } from '@/pages/workers/model/workerIssues'
 
-/** `only` keeps the workers of these statuses, unless empty. `aggregatorVersion` flags the workers running another version. */
+/** `only` keeps the workers of these statuses, unless empty. `aggregatorVersion` is told next to those running another one. */
 const props = defineProps<{ workers: WorkerStatus[]; only?: WorkerHealth[]; loading?: boolean; aggregatorVersion?: string | null }>()
 /* Ages tick between two refreshes of the list */
 const now = shallowRef(new Date())
@@ -54,7 +54,7 @@ const rows = computed(() => props.workers.filter(worker => !props.only?.length |
           <div class="worker-runs">
             <template v-if="worker.info">
               <code>{{ worker.info.version }}</code>
-              <PillHint v-if="versionDiffers(worker, aggregatorVersion)" :hint="`The aggregator runs ${aggregatorVersion}`"><span class="status-chip warn">Differs</span></PillHint>
+              <PillHint v-if="worker.info.versionDiffers" :hint="`The aggregator runs ${aggregatorVersion}`"><span class="status-chip warn">Differs</span></PillHint>
               <span class="worker-instance">{{ worker.info.instance }}</span>
             </template>
             <PillHint v-else hint="It did not tell its info yet, e.g. a worker older than its aggregator">Unknown version</PillHint>

@@ -14,10 +14,10 @@ export interface AppUser {
 export type NodeMode = 'standalone' | 'aggregator' | 'worker'
 
 export interface AppInfo {
-  /** Its Wombat version. */
-  version: string
-  /** The `wombat.mode` of the instance. */
-  mode: NodeMode
+  /** Its Wombat version, `null` when signed out. */
+  version: string | null
+  /** The `wombat.mode` of the instance, `null` when signed out. */
+  mode: NodeMode | null
   auth: { enabled: boolean }
   user: AppUser
   ui: { maxDateRange: { millis: number; label: string } }

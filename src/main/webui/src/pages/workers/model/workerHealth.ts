@@ -34,11 +34,6 @@ export function modulesMissingHere(worker: WorkerStatus): string[] {
   return (worker.info?.modules ?? []).filter(module => module.active && !module.activeHere).map(module => module.type)
 }
 
-/** Whether the worker told a version other than the aggregator's. */
-export function versionDiffers(worker: WorkerStatus, aggregatorVersion: string | null | undefined): boolean {
-  return !!worker.info && !!aggregatorVersion && worker.info.version !== aggregatorVersion
-}
-
 /** The last part of a module's type name, e.g. `kubernetes-api` for `tech.illuin.wombat-module.kubernetes-api`. */
 export function moduleName(type: string): string {
   return type.slice(type.lastIndexOf('.') + 1)

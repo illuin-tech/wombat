@@ -60,9 +60,10 @@ public class AppController
     public Response<AppInfo> get()
     {
         UIProperties.MaxDateRange maxDateRange = this.uiProperties.maxDateRange();
+        boolean anonymous = this.authProperties.enabled() && this.identity.isAnonymous();
         AppInfo info = new AppInfo(
-            this.version,
-            this.wombatProperties.mode(),
+            anonymous ? null : this.version,
+            anonymous ? null : this.wombatProperties.mode(),
             new AppInfo.Auth(this.authProperties.enabled()),
             CurrentUser.from(this.identity, this.authProperties),
             new AppInfo.Ui(new AppInfo.MaxDateRange(

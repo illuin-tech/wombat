@@ -8,6 +8,8 @@ export interface WorkerInfo {
   at: string
   /** Its Wombat version. */
   version: string
+  /** Whether the aggregator runs another one. */
+  versionDiffers: boolean
   /** Its `wombat.module.deployment.instance-id`, the host name by default: e.g. its pod. */
   instance: string
   startedAt: string

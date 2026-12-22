@@ -198,7 +198,7 @@ Here is what callers get when they are denied:
 Some paths stay public:
 * `/q/health` and `/q/metrics`
 * `/logout` and the `/signed-out` page
-* `/api/app`, which reports an anonymous user when there is no session
+* `/api/app`, which reports an anonymous user when there is no session, without the version nor the mode of the instance
 * the frontend bundle (`/assets/*`, `/icons/*`, `/favicon.png`)
 
 Everything else is protected by the `quarkus.http.auth.permission` entries of [`application-oidc.yaml`](../src/main/resources/application-oidc.yaml).

@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 
@@ -58,16 +59,18 @@ public class WorkerRegistry
     private final Set<String> gauged = ConcurrentHashMap.newKeySet();
     private final MeterRegistry meters;
     private final Clock clock;
+    private final String version;
 
     @Inject
-    public WorkerRegistry(MeterRegistry meters)
+    public WorkerRegistry(MeterRegistry meters, @ConfigProperty(name = "quarkus.application.version", defaultValue = "unknown") String version)
     {
-        this(meters, Clock.systemUTC());
+        this(meters, version, Clock.systemUTC());
     }
 
-    public WorkerRegistry(MeterRegistry meters, Clock clock)
+    public WorkerRegistry(MeterRegistry meters, String version, Clock clock)
     {
         this.meters = meters;
+        this.version = version;
         this.clock = clock;
     }
 
@@ -91,14 +94,6 @@ public class WorkerRegistry
         WorkerStatus.DeclarationError error = new WorkerStatus.DeclarationError(this.clock.instant(), message);
         this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), state.declaration(), error, state.pushedAt()));
     }
-
-    /**
-     * A metric a worker pushed.
-     *
-     * @param window the start of the window it covers
-     * @param loss   why it was not saved, {@code null} when it was
-     */
-    public record PushedMetric(AssetIdentity asset, Instant window, String loss) {}
 
     /** Its push got through, though some of its metrics may be lost. */
     public void pushed(String worker, List<PushedMetric> metrics)
@@ -138,7 +133,7 @@ public class WorkerRegistry
         Instant now = this.clock.instant();
         return this.workers.values().stream()
             .sorted(Comparator.comparing(State::id))
-            .map(state -> state.status(now, activeHere, this.history(state.id()), this.horizon()))
+            .map(state -> state.status(now, this.version, activeHere, this.history(state.id()), this.horizon()))
             .toList();
     }
 
@@ -208,6 +203,14 @@ public class WorkerRegistry
         return missed.compareTo(MIN_STALL) > 0 ? missed : MIN_STALL;
     }
 
+    /**
+     * A metric a worker pushed.
+     *
+     * @param window the start of the window it covers
+     * @param loss   why it was not saved, {@code null} when it was
+     */
+    public record PushedMetric(AssetIdentity asset, Instant window, String loss) {}
+
     /** The last sample told for an asset, {@code null} before the first one, and since when it is the last. */
     private record LastSample(Instant at, Instant toldSince) {}
 
@@ -235,13 +238,13 @@ public class WorkerRegistry
             return List.of(asset.environment(), asset.asset());
         }
 
-        WorkerStatus.Info status(Predicate<String> activeHere)
+        WorkerStatus.Info status(String version, Predicate<String> activeHere)
         {
             List<WorkerStatus.Module> modules = this.info.modules().stream()
                 .map(module -> new WorkerStatus.Module(module.type(), module.active(), activeHere.test(module.type())))
                 .toList();
             return new WorkerStatus.Info(
-                this.at, this.info.version(), this.info.instance(), this.info.startedAt(), this.info.heartbeat(),
+                this.at, this.info.version(), !this.info.version().equals(version), this.info.instance(), this.info.startedAt(), this.info.heartbeat(),
                 this.info.environmentsFile(), this.info.environmentsApi(), modules, this.sampling()
             );
         }
@@ -292,11 +295,11 @@ public class WorkerRegistry
             return this.lastContactAt().isAfter(due) ? new WorkerStatus.DeclarationError(due, NO_DECLARATION) : null;
         }
 
-        WorkerStatus status(Instant now, Predicate<String> activeHere, History history, Instant horizon)
+        WorkerStatus status(Instant now, String version, Predicate<String> activeHere, History history, Instant horizon)
         {
             return new WorkerStatus(
                 this.id, this.health(now), this.lastContactAt(),
-                this.info == null ? null : this.info.status(activeHere), this.declaration, this.failure(), this.pushedAt,
+                this.info == null ? null : this.info.status(version, activeHere), this.declaration, this.failure(), this.pushedAt,
                 history.windows(horizon), history.assets(horizon), history.healthChanges()
             );
         }

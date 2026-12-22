@@ -57,6 +57,7 @@
 /* A table scrolls sideways rather than breaking its ids */
 .worker-details table { min-width: 0; }
 .worker-details td { white-space: nowrap; }
+.worker-details :is(th, td):not(:first-child) { padding-inline: 8px 14px; }
 .worker-details a { text-decoration: none; }
 .worker-details a .tech-name { color: var(--accent-green); }
 .worker-details a:hover .tech-name { border-color: var(--accent-green); }

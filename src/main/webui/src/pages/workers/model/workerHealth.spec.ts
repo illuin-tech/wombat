@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkerHealth, WorkerStatus } from '@/domain/worker'
-import { formatEvery, healthCounts, healthSegments, lostAssets, pushTone, moduleName, modulesMissingHere, stalledAssets, versionDiffers, workerAssets } from './workerHealth'
+import { formatEvery, healthCounts, healthSegments, lostAssets, pushTone, moduleName, modulesMissingHere, stalledAssets, workerAssets } from './workerHealth'
 import { failing, healthy } from './workers.fixture'
 
 function worker(id: string, health: WorkerHealth): WorkerStatus {
@@ -18,7 +18,7 @@ describe('healthCounts', () => {
 })
 
 describe('worker info helpers', () => {
-  const info = { at: '', version: '1.0.0', instance: 'i', startedAt: '', heartbeat: '10s', environmentsFile: null, environmentsApi: false, sampling: [] }
+  const info = { at: '', version: '1.0.0', versionDiffers: false, instance: 'i', startedAt: '', heartbeat: '10s', environmentsFile: null, environmentsApi: false, sampling: [] }
 
   it('lists the modules active on the worker but not on the aggregator', () => {
     const status = { ...worker('a', 'HEALTHY'), info: { ...info, modules: [
@@ -28,14 +28,6 @@ describe('worker info helpers', () => {
     ] } }
     expect(modulesMissingHere(status)).toEqual(['x.missing'])
     expect(modulesMissingHere(worker('b', 'HEALTHY'))).toEqual([])
-  })
-
-  it('tells a version other than the aggregator\'s, only when both are known', () => {
-    const status = { ...worker('a', 'HEALTHY'), info: { ...info, modules: [] } }
-    expect(versionDiffers(status, '1.0.0')).toBe(false)
-    expect(versionDiffers(status, '1.1.0')).toBe(true)
-    expect(versionDiffers(status, null)).toBe(false)
-    expect(versionDiffers(worker('b', 'HEALTHY'), '1.1.0')).toBe(false)
   })
 
   it('names a module by the last part of its type', () => {
@@ -49,7 +41,7 @@ describe('sampling helpers', () => {
     const asset = { environment: 'e', asset: 'a', type: 't', every: 10, lastAt: null, lastMetrics: null, stalled: false }
     const status: WorkerStatus = {
       ...worker('a', 'FAILING'),
-      info: { at: '', version: '1', instance: 'i', startedAt: '', heartbeat: '10s', environmentsFile: null, environmentsApi: false, modules: [], sampling: [asset, { ...asset, asset: 'b', stalled: true }] },
+      info: { at: '', version: '1', versionDiffers: false, instance: 'i', startedAt: '', heartbeat: '10s', environmentsFile: null, environmentsApi: false, modules: [], sampling: [asset, { ...asset, asset: 'b', stalled: true }] },
     }
     expect(stalledAssets(status).map(entry => entry.asset)).toEqual(['b'])
     expect(stalledAssets(worker('b', 'HEALTHY'))).toEqual([])

@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 
 @QuarkusTest
 @TestProfile(AuthenticationEnabledTest.AuthenticationEnabledProfile.class)
@@ -86,7 +87,9 @@ public class AuthenticationEnabledTest
             .body("payload.auth.enabled", is(true))
             .body("payload.user.authenticated", is(false))
             .body("payload.user.roles.size()", is(0))
-            .body("payload.user.permissions.size()", is(0));
+            .body("payload.user.permissions.size()", is(0))
+            .body("payload.version", nullValue())
+            .body("payload.mode", nullValue());
     }
 
     @Test

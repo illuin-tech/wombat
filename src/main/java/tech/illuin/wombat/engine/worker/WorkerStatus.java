@@ -35,13 +35,14 @@ public record WorkerStatus(
 )
 {
     /**
-     * A {@link WorkerInfo}, with whether each of its modules is active on the aggregator too: the metrics of a module
-     * active on the worker only are skipped when pushed. Its {@code sampling} is {@code null} from a worker which does
-     * not tell it, being older than its aggregator.
+     * A {@link WorkerInfo}, with whether its version differs from the aggregator's, and whether each of its modules is
+     * active on the aggregator too: the metrics of a module active on the worker only are skipped when pushed. Its
+     * {@code sampling} is {@code null} from a worker which does not tell it, being older than its aggregator.
      */
     public record Info(
         Instant at,
         String version,
+        boolean versionDiffers,
         String instance,
         Instant startedAt,
         String heartbeat,

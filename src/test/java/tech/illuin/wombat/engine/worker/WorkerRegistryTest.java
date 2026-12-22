@@ -34,7 +34,7 @@ class WorkerRegistryTest
     void setUp()
     {
         this.meters = new SimpleMeterRegistry();
-        this.registry = new WorkerRegistry(this.meters, this.clock);
+        this.registry = new WorkerRegistry(this.meters, "1.2.3", this.clock);
     }
 
     @Test
@@ -194,6 +194,7 @@ class WorkerRegistryTest
         assertEquals(START, status.lastContactAt());
         assertEquals(START, status.info().at());
         assertEquals("1.2.3", status.info().version());
+        assertFalse(status.info().versionDiffers());
         assertEquals("east-0", status.info().instance());
         assertEquals(
             List.of(new WorkerStatus.Module("k8s", true, true), new WorkerStatus.Module("llm", true, false), new WorkerStatus.Module("off", false, false)),
@@ -201,6 +202,14 @@ class WorkerRegistryTest
         );
         assertNull(status.declaration());
         assertNull(status.info().sampling());
+    }
+
+    @Test
+    void reported_tellsAVersionOtherThanTheAggregators()
+    {
+        this.registry.reported("east", new WorkerInfo("1.1.0", "east-0", START, "10s", null, false, List.of(), null));
+
+        assertTrue(this.registry.list(type -> true).getFirst().info().versionDiffers());
     }
 
     @Test

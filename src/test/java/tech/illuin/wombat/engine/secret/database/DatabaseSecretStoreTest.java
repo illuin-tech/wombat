@@ -3,7 +3,6 @@ package tech.illuin.wombat.engine.secret.database;
 import io.quarkus.arc.All;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
@@ -13,12 +12,12 @@ import tech.illuin.wombat.core.secret.CompositeSecretResolver;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.secret.SecretWriter;
 import tech.illuin.wombat.engine.secret.*;
+import tech.illuin.wombat.engine.secret.DatabaseSecretProfile;
 import tech.illuin.wombat.engine.secret.database.persistence.SecretEntity;
 import tech.illuin.wombat.engine.secret.database.persistence.SecretRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tech.illuin.wombat.engine.secret.SecretProperties.WriteMode.database;
 
 @QuarkusTest
-@TestProfile(DatabaseSecretStoreTest.Profile.class)
+@TestProfile(DatabaseSecretProfile.class)
 class DatabaseSecretStoreTest
 {
     @Inject DatabaseSecretStore secrets;
@@ -108,21 +107,5 @@ class DatabaseSecretStoreTest
     void cleanUp()
     {
         this.secrets.deleteSecret(this.key);
-    }
-
-    public static class Profile implements QuarkusTestProfile
-    {
-        @Override
-        public Map<String, String> getConfigOverrides()
-        {
-            String testKek = java.util.Base64.getEncoder().encodeToString(
-                "01234567890123456789012345678901".getBytes(StandardCharsets.UTF_8)
-            );
-            return Map.of(
-                "wombat.secret.write-mode", database.name(),
-                "wombat.secret.database.active-kek-id", "test",
-                "wombat.secret.database.kek.test", testKek
-            );
-        }
     }
 }

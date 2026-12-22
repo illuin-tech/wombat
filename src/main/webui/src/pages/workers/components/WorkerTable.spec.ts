@@ -40,22 +40,38 @@ describe('WorkerTable', () => {
     expect(row.get('.worker-activity').text()).toContain('2 environments')
     expect(row.findAll('.asset-type-tag').map(tag => tag.text())).toEqual(['2', '1'])
     expect(row.get('.worker-activity').text()).toContain('12 series saved')
-    expect(row.get('.worker-activity').text()).not.toContain('skipped')
+    expect(row.get('.worker-activity').text()).not.toContain('lost')
     expect(row.getComponent(HealthBand).props('large')).toBeFalsy()
     expect(row.findComponent(PushBars).exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it('counts the issues of a worker in its row, and leaves their messages to its details', () => {
+  it('counts the errors and warnings of a worker in its row, and leaves their messages to its details', () => {
     const wrapper = mountTable([failing])
     const row = wrapper.get('.worker-row')
 
     expect(row.get('.worker-states .status-chip').classes()).toContain('critical')
-    expect(row.get('.worker-issue-count').text()).toBe('4 issues')
+    expect(row.findAll('.worker-issue-count').map(count => count.text())).toEqual(['2 errors', '2 warnings'])
     expect(row.get('.worker-runs').text()).toContain('Differs')
     expect(row.get('.worker-activity').text()).toContain('None accepted yet')
-    expect(row.get('.worker-activity').text()).toContain('3 skipped')
+    expect(row.get('.worker-activity').text()).toContain('3 lost')
     expect(row.text()).not.toContain('is not monitorable')
+    wrapper.unmount()
+  })
+
+  it('warns of a worker whose metrics are all lost, without failing it', () => {
+    const wrapper = mountTable([{ ...healthy, pushes: failing.pushes, pushedAssets: failing.pushedAssets.slice(1) }])
+
+    expect(wrapper.get('.worker-states').text()).toBe('Healthy1 warning')
+    wrapper.unmount()
+  })
+
+  it('tells when a worker last pushed, even before the last 6 hours', () => {
+    const wrapper = mountTable([{ ...healthy, pushes: [], pushedAssets: [] }, { ...healthy, id: 'new', lastPushAt: null, pushes: [], pushedAssets: [] }])
+    const [quiet, never] = wrapper.findAll('.worker-activity')
+
+    expect(quiet.text()).not.toContain('None yet')
+    expect(never.text()).toContain('None yet')
     wrapper.unmount()
   })
 

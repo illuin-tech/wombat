@@ -28,10 +28,10 @@ import tech.illuin.wombat.persistence.backend.api.store.MetricStoreContainer;
 import tech.illuin.wombat.persistence.backend.api.store.SkippedMetrics;
 import tech.illuin.wombat.security.Permission;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Receives metrics sampled by workers, see {@link tech.illuin.wombat.persistence.backend.push.PushBackendConfig}. Served
@@ -39,7 +39,7 @@ import java.util.Map;
  * are saved to the database as they are, at the start of the worker's window, for the asset {@code workerId.assetId}, see
  * {@link WorkerController}. A sample for an asset type without an active module, or of a service family without a store,
  * is skipped and reported in the response status, under {@code errors}, with the asset id the worker knows; the others
- * are saved. Each push is recorded in the {@link WorkerRegistry}.
+ * are saved. What became of each is recorded in the {@link WorkerRegistry}.
  */
 @Path("api/workers/{worker}/metrics")
 @EndpointDisabled(name = Feature.Keys.API_WRITE, stringValue = "false")
@@ -50,6 +50,7 @@ public class MetricController
     private final ModuleRegistry modules;
     private final WorkerRegistry workers;
 
+    private static final String SAVE_FAILED = "The aggregator failed to save them: its logs tell why";
     private static final Logger logger = LoggerFactory.getLogger(MetricController.class);
 
     public MetricController(
@@ -81,46 +82,60 @@ public class MetricController
         @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
         @NotNull @Valid List<@NotNull @Valid MetricSample<MetricData>> samples
     ) {
-        Stored stored = QuarkusTransaction.requiringNew().call(() -> this.store(worker, samples));
+        List<Received> received = samples.stream().map(sample -> new Received(sample, this.refusal(sample))).toList();
+        List<MetricSample<MetricData>> accepted = received.stream()
+            .filter(metric -> metric.refusal() == null)
+            .map(metric -> owned(worker, metric.sample()))
+            .toList();
+        this.save(worker, accepted, received);
         /* Once committed: a commit that fails saves nothing */
-        this.workers.pushed(worker, stored.saved(), stored.errors());
-        if (stored.errors().isEmpty())
-            return Response.success(stored.saved());
+        this.workers.pushed(worker, received.stream().map(metric -> metric.pushed(null)).toList());
 
-        stored.errors().forEach(error -> logger.trace("Skipped {} metric(s) pushed for asset {}: {}", error.count(), error.assetId(), error.reason()));
-        return Response.success("Saved " + stored.saved() + " metric(s), skipped " + (samples.size() - stored.saved()), stored.saved()).set(SkippedMetrics.STATUS_KEY, stored.errors());
+        List<SkippedMetrics> errors = skipped(received);
+        if (errors.isEmpty())
+            return Response.success(accepted.size());
+
+        errors.forEach(error -> logger.trace("Skipped {} metric(s) pushed for asset {}: {}", error.count(), error.assetId(), error.reason()));
+        return Response.success("Saved " + accepted.size() + " metric(s), skipped " + (samples.size() - accepted.size()), accepted.size()).set(SkippedMetrics.STATUS_KEY, errors);
     }
 
-    private Stored store(String worker, List<MetricSample<MetricData>> samples)
+    /** Whatever the failure, the metrics are lost: the worker does not push them again. */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private void save(String worker, List<MetricSample<MetricData>> accepted, List<Received> received)
     {
-        List<MetricSample<MetricData>> accepted = new ArrayList<>();
-        Map<SkipKey, Integer> skipped = new LinkedHashMap<>();
-
-        for (MetricSample<MetricData> sample : samples)
-        {
-            if (!this.hasActiveModule(sample.asset()))
-            {
-                skipped.merge(new SkipKey(sample.asset(), "No active module for asset type " + sample.asset().assetType()), 1, Integer::sum);
-                continue;
-            }
-
-            if (!this.stores.supports(sample.data().serviceFamily()))
-            {
-                skipped.merge(new SkipKey(sample.asset(), "No store for service family " + sample.data().serviceFamily()), 1, Integer::sum);
-                continue;
-            }
-
-            AssetIdentity asset = sample.asset();
-            AssetIdentity owned = new AssetIdentity(worker + "." + asset.id(), asset.environmentId(), asset.assetType());
-            accepted.add(new MetricSample<>(owned, sample.window(), sample.data()));
+        try {
+            QuarkusTransaction.requiringNew().run(() -> this.stores.save(accepted));
         }
+        catch (RuntimeException e) {
+            this.workers.pushFailed(worker, received.stream().map(metric -> metric.pushed(SAVE_FAILED)).toList());
+            throw e;
+        }
+    }
 
-        this.stores.save(accepted);
+    /** Why a sample is skipped, {@code null} when it is accepted. */
+    private String refusal(MetricSample<MetricData> sample)
+    {
+        if (!this.hasActiveModule(sample.asset()))
+            return "No active module for asset type " + sample.asset().assetType();
+        if (!this.stores.supports(sample.data().serviceFamily()))
+            return "No store for service family " + sample.data().serviceFamily();
+        return null;
+    }
 
-        List<SkippedMetrics> errors = skipped.entrySet().stream()
+    private static MetricSample<MetricData> owned(String worker, MetricSample<MetricData> sample)
+    {
+        AssetIdentity asset = sample.asset();
+        return new MetricSample<>(new AssetIdentity(worker + "." + asset.id(), asset.environmentId(), asset.assetType()), sample.window(), sample.data());
+    }
+
+    private static List<SkippedMetrics> skipped(List<Received> received)
+    {
+        Map<SkipKey, Integer> counts = received.stream()
+            .filter(metric -> metric.refusal() != null)
+            .collect(Collectors.toMap(metric -> new SkipKey(metric.sample().asset(), metric.refusal()), metric -> 1, Integer::sum, LinkedHashMap::new));
+        return counts.entrySet().stream()
             .map(entry -> new SkippedMetrics(entry.getKey().asset().id(), entry.getKey().asset().assetType(), entry.getKey().reason(), entry.getValue()))
             .toList();
-        return new Stored(accepted.size(), errors);
     }
 
     private boolean hasActiveModule(AssetIdentity asset)
@@ -132,5 +147,13 @@ public class MetricController
 
     private record SkipKey(AssetIdentity asset, String reason) {}
 
-    private record Stored(int saved, List<SkippedMetrics> errors) {}
+    /** @param refusal why it is skipped, {@code null} when it is accepted */
+    private record Received(MetricSample<MetricData> sample, String refusal)
+    {
+        /** @param failure why the accepted ones were not saved, {@code null} when they were */
+        WorkerRegistry.PushedMetric pushed(String failure)
+        {
+            return new WorkerRegistry.PushedMetric(this.sample.asset(), this.sample.window().start(), this.refusal == null ? failure : this.refusal);
+        }
+    }
 }

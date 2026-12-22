@@ -6,7 +6,7 @@ const NOW = new Date('2026-01-01T12:00:00Z')
 
 function worker(overrides: Partial<WorkerStatus>): WorkerStatus {
   return {
-    id: 'east', health: 'HEALTHY', lastContactAt: NOW.toISOString(), info: null, declaration: null, declarationError: null, push: null,
+    id: 'east', health: 'HEALTHY', lastContactAt: NOW.toISOString(), info: null, declaration: null, declarationError: null, lastPushAt: null, pushedAssets: [],
     pushes: [], healthHistory: [], ...overrides,
   }
 }

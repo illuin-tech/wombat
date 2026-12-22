@@ -6,8 +6,8 @@ import { pushSeries, pushTone } from '@/pages/workers/model/workerHealth'
 import { hourTicks, instantAt, timeline, tooltipAt, xOf } from '@/pages/workers/model/historyChart'
 
 /**
- * The pushes of a worker over the last 6 hours, as bars as high as their series, colored by whether all were saved. A
- * gap is a window the worker pushed nothing for, e.g. as it sampled nothing. Hovering tells the push nearest the pointer.
+ * The windows a worker pushed over the last 6 hours, as bars as high as their series, colored by whether all were saved. A
+ * gap is one it pushed nothing for, e.g. as it sampled nothing. Hovering tells the push nearest the pointer.
  * `large` stretches it to its box, with the hours below and the highest series count.
  */
 const props = defineProps<{ worker: WorkerStatus; now: Date; large?: boolean }>()
@@ -57,7 +57,7 @@ const summary = computed(() => {
   const pushes = props.worker.pushes
   if (pushes.length === 0) return 'No push in the last 6 hours'
   const unhealthy = pushes.filter(push => pushTone(push) !== 'good').length
-  return `${pushes.length} push${pushes.length === 1 ? '' : 'es'} in the last 6 hours${unhealthy > 0 ? `, ${unhealthy} with skipped series` : ''}`
+  return `${pushes.length} push${pushes.length === 1 ? '' : 'es'} in the last 6 hours${unhealthy > 0 ? `, ${unhealthy} with lost series` : ''}`
 })
 </script>
 
@@ -74,7 +74,7 @@ const summary = computed(() => {
       </template>
       <line class="baseline" x1="0" :x2="WIDTH" :y1="height - 0.5" :y2="height - 0.5" />
       <rect
-        v-for="(bar, index) in bars" :key="bar.push.at" class="bar" :class="[bar.tone, { active: hovered?.index === index }]"
+        v-for="(bar, index) in bars" :key="bar.push.window" class="bar" :class="[bar.tone, { active: hovered?.index === index }]"
         :x="bar.x" :y="bar.y" :width="barWidth" :height="bar.height"
       />
     </svg>
@@ -84,7 +84,7 @@ const summary = computed(() => {
     <div v-if="active && hovered" class="floating-tip" role="tooltip" :style="hovered.at">
       <strong>{{ asUserDate(active.push.at) }}</strong>
       <span>{{ active.series }} series</span>
-      <span>{{ active.push.saved }} saved<template v-if="active.push.skipped > 0">, <span class="worker-late">{{ active.push.skipped }} skipped</span></template></span>
+      <span>{{ active.push.saved }} saved<template v-if="active.push.lost > 0">, <span class="worker-late">{{ active.push.lost }} lost</span></template></span>
     </div>
   </div>
 </template>

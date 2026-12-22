@@ -1,7 +1,6 @@
 package tech.illuin.wombat.engine.worker;
 
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.persistence.backend.api.store.SkippedMetrics;
 
 import java.time.Instant;
 import java.util.List;
@@ -15,8 +14,10 @@ import java.util.Map;
  * @param declaration        its last accepted declaration of environments, {@code null} before the first one
  * @param declarationError   why its last declaration was rejected, or that none got through lately though it calls,
  *                           {@code null} once one is accepted again
- * @param push               its last push of metrics, {@code null} before the first one: a worker only pushes when it sampled something
- * @param pushes             its pushes of the last {@link WorkerRegistry#HISTORY}, oldest first
+ * @param lastPushAt         its last push of metrics to get through, {@code null} before the first one: a worker only pushes when
+ *                           it sampled something
+ * @param pushes             the windows it pushed over the last {@link WorkerRegistry#HISTORY}, oldest first
+ * @param pushedAssets       what it pushed for each asset over the last {@link WorkerRegistry#HISTORY}, by environment and asset
  * @param healthHistory      its changes of health over the last {@link WorkerRegistry#HISTORY}, oldest first: the first
  *                           one may predate it, and holds until the next
  */
@@ -27,8 +28,9 @@ public record WorkerStatus(
     Info info,
     Declaration declaration,
     DeclarationError declarationError,
-    Push push,
-    List<PushSummary> pushes,
+    Instant lastPushAt,
+    List<PushedWindow> pushes,
+    List<PushedAsset> pushedAssets,
     List<HealthChange> healthHistory
 )
 {
@@ -70,14 +72,25 @@ public record WorkerStatus(
     public record DeclarationError(Instant at, String message) {}
 
     /**
-     * A push, in series: each metric of an asset (e.g. the CPU of a container) the worker aggregated over its window.
-     * A push with skipped series is unhealthy.
+     * A window of the worker, in series: each metric of an asset (e.g. the CPU of a container) it aggregated over it. The
+     * worker pushes it in one call per service family, summed here.
+     *
+     * @param window its start, on the worker's clock
+     * @param at     when it was last pushed
+     * @param lost   those skipped, e.g. without an active module, or which the aggregator failed to save
      */
-    public record PushSummary(Instant at, int saved, int skipped) {}
+    public record PushedWindow(Instant window, Instant at, int saved, int lost) {}
+
+    /**
+     * The series pushed for an asset, as in {@link PushedWindow}.
+     *
+     * @param asset       as the worker knows it
+     * @param lastSavedAt {@code null} when none was saved
+     * @param lastLostAt  {@code null} when none was lost
+     * @param reason      why the last ones lost were
+     */
+    public record PushedAsset(String environment, String asset, String type, int saved, int lost, Instant lastSavedAt, Instant lastLostAt, String reason) {}
 
     /** The worker turned to {@code health} at {@code since}. */
     public record HealthChange(Instant since, WorkerHealth health) {}
-
-    /** The metrics of the push saved, and those skipped, by asset and reason. */
-    public record Push(Instant at, int saved, int skipped, List<SkippedMetrics> errors) {}
 }

@@ -31,11 +31,12 @@ class WorkerControllerTest
             .body("payload.find { it.id == 'listed-east' }.health", is("HEALTHY"))
             .body("payload.find { it.id == 'listed-east' }.declaration.environments", hasSize(0))
             .body("payload.find { it.id == 'listed-east' }.info", is((Object) null))
-            .body("payload.find { it.id == 'listed-east' }.push", is((Object) null));
+            .body("payload.find { it.id == 'listed-east' }.lastPushAt", is((Object) null))
+            .body("payload.find { it.id == 'listed-east' }.pushes", hasSize(0));
     }
 
     @Test
-    void list_showsTheMetricsSkippedInTheLastPush()
+    void list_showsTheMetricsLost_byWindowAndAsset()
     {
         given().contentType(ContentType.JSON).body("""
             [{"asset": {"id": "a", "environmentId": "e", "name": "A", "type": "unknown.type"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}]
@@ -46,9 +47,11 @@ class WorkerControllerTest
         given()
             .when().get("/api/workers")
             .then().statusCode(200)
-            .body("payload.find { it.id == 'listed-west' }.push.saved", is(0))
-            .body("payload.find { it.id == 'listed-west' }.push.skipped", is(1))
-            .body("payload.find { it.id == 'listed-west' }.push.errors[0].reason", containsString("unknown.type"));
+            .body("payload.find { it.id == 'listed-west' }.pushes[0].window", is("2023-11-14T22:15:00Z"))
+            .body("payload.find { it.id == 'listed-west' }.pushes[0].saved", is(0))
+            .body("payload.find { it.id == 'listed-west' }.pushes[0].lost", is(1))
+            .body("payload.find { it.id == 'listed-west' }.pushedAssets[0].asset", is("a"))
+            .body("payload.find { it.id == 'listed-west' }.pushedAssets[0].reason", containsString("unknown.type"));
     }
 
     @Test

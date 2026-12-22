@@ -4,15 +4,17 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.persistence.backend.api.store.SkippedMetrics;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,7 +54,8 @@ class WorkerRegistryTest
         assertEquals(new WorkerStatus.Declaration(START, ENVIRONMENTS, 5, Map.of(ServiceFamily.LLM, 5)), status.declaration());
         assertNull(status.info());
         assertEquals(START, status.lastContactAt());
-        assertNull(status.push());
+        assertNull(status.lastPushAt());
+        assertEquals(List.of(), status.pushes());
     }
 
     @Test
@@ -120,15 +123,61 @@ class WorkerRegistryTest
         assertNull(healthy.declarationError());
     }
 
+    /* A worker pushes a window in one call per service family. */
     @Test
-    void pushed_recordsTheSavedAndSkippedMetrics()
+    void pushed_sumsTheCallsOfAWindow_andKeepsWhatTheFirstLost()
     {
-        this.registry.pushed("east", 3, List.of(new SkippedMetrics("a", "t", "No active module for asset type t", 2), new SkippedMetrics("b", "t", "No active module for asset type t", 1)));
+        this.registry.pushed("east", metrics("power", START, 3, "No active module"));
+        this.clock.advance(Duration.ofSeconds(1));
+        this.registry.pushed("east", metrics("chat", START, 2, null));
 
-        WorkerStatus.Push push = this.registry.list(type -> true).getFirst().push();
-        assertEquals(3, push.saved());
-        assertEquals(3, push.skipped());
-        assertEquals(2, push.errors().size());
+        WorkerStatus status = this.registry.list(type -> true).getFirst();
+        assertEquals(START.plusSeconds(1), status.lastPushAt());
+        assertEquals(List.of(new WorkerStatus.PushedWindow(START, START.plusSeconds(1), 2, 3)), status.pushes());
+        assertEquals(
+            List.of(
+                new WorkerStatus.PushedAsset("prod", "chat", "t", 2, 0, START.plusSeconds(1), null, null),
+                new WorkerStatus.PushedAsset("prod", "power", "t", 0, 3, null, START, "No active module")
+            ),
+            status.pushedAssets()
+        );
+        assertEquals(WorkerHealth.HEALTHY, status.health());
+    }
+
+    @Test
+    void pushedAssets_sumTheWindows_andTellWhenTheLastWereSavedAndLost()
+    {
+        Instant next = START.plusSeconds(300);
+        this.registry.pushed("east", metrics("power", START, 3, "No active module"));
+        this.clock.advance(Duration.ofMinutes(5));
+        this.registry.pushed("east", metrics("power", next, 4, null));
+
+        assertEquals(
+            List.of(new WorkerStatus.PushedAsset("prod", "power", "t", 4, 3, next, START, "No active module")),
+            this.registry.list(type -> true).getFirst().pushedAssets()
+        );
+    }
+
+    /* The gauge tells the last push to get through: failing saves must not reset it. */
+    @Test
+    void pushFailed_recordsTheMetricsAsLost_butNotAsTheLastPush()
+    {
+        this.registry.pushed("east", metrics("chat", START, 2, null));
+        this.clock.advance(Duration.ofMinutes(5));
+        this.registry.pushFailed("east", metrics("chat", START.plusSeconds(300), 2, "Failed"));
+
+        WorkerStatus status = this.registry.list(type -> true).getFirst();
+        assertEquals(START, status.lastPushAt());
+        assertEquals(300.0, this.gauge("wombat.worker.push.age", "east").value());
+        assertEquals(new WorkerStatus.PushedWindow(START.plusSeconds(300), START.plusSeconds(300), 0, 2), status.pushes().getLast());
+    }
+
+    @Test
+    void pushFailed_doesNotListAWorkerNeverHeardFrom()
+    {
+        this.registry.pushFailed("east", metrics("chat", START, 2, "Failed"));
+
+        assertEquals(List.of(), this.registry.list(type -> true));
     }
 
     @Test
@@ -236,21 +285,27 @@ class WorkerRegistryTest
     @Test
     void pushes_keepsThePushesOfTheLastSixHours_oldestFirst()
     {
-        this.registry.pushed("east", 10, List.of());
+        Instant later = START.plus(Duration.ofHours(5));
+        this.registry.pushed("east", metrics("chat", START, 10, null));
         this.clock.advance(Duration.ofHours(5));
-        this.registry.pushed("east", 8, List.of(new SkippedMetrics("a", "t", "No active module for asset type t", 2)));
+        this.registry.pushed("east", Stream.concat(metrics("chat", later, 8, null).stream(), metrics("power", later, 2, "No active module").stream()).toList());
 
-        assertEquals(
-            List.of(new WorkerStatus.PushSummary(START, 10, 0), new WorkerStatus.PushSummary(START.plus(Duration.ofHours(5)), 8, 2)),
-            this.registry.list(type -> true).getFirst().pushes()
-        );
+        WorkerStatus.PushedWindow last = new WorkerStatus.PushedWindow(later, later, 8, 2);
+        assertEquals(List.of(new WorkerStatus.PushedWindow(START, START, 10, 0), last), this.registry.list(type -> true).getFirst().pushes());
 
+        /* Without another push */
         this.clock.advance(Duration.ofHours(2));
-        this.registry.pushed("east", 9, List.of());
-        assertEquals(
-            List.of(START.plus(Duration.ofHours(5)), START.plus(Duration.ofHours(7))),
-            this.registry.list(type -> true).getFirst().pushes().stream().map(WorkerStatus.PushSummary::at).toList()
-        );
+        assertEquals(List.of(last), this.registry.list(type -> true).getFirst().pushes());
+        assertEquals(8, this.registry.list(type -> true).getFirst().pushedAssets().getFirst().saved());
+    }
+
+    /* The windows are told by the worker's clock, which may be off by years. */
+    @Test
+    void pushes_areKeptByWhenTheyWerePushed()
+    {
+        this.registry.pushed("east", metrics("chat", START.minus(Duration.ofDays(900)), 1, null));
+
+        assertEquals(1, this.registry.list(type -> true).getFirst().pushes().size());
     }
 
     /* Late is only caught by the check every minute: no call tells it. */
@@ -303,7 +358,7 @@ class WorkerRegistryTest
         assertEquals(90.0, this.gauge("wombat.worker.declaration.age", "east").value());
         assertTrue(Double.isNaN(this.gauge("wombat.worker.push.age", "east").value()));
 
-        this.registry.pushed("east", 1, List.of());
+        this.registry.pushed("east", metrics("chat", START, 1, null));
         this.clock.advance(Duration.ofSeconds(10));
         assertEquals(10.0, this.gauge("wombat.worker.push.age", "east").value());
         assertEquals(1, this.meters.find("wombat.worker.push.age").gauges().size());
@@ -326,6 +381,11 @@ class WorkerRegistryTest
 
         this.registry.declared("renamed", List.of(), 0, Map.of());
         assertEquals(0.0, this.gauge("wombat.worker.declaration.age", "renamed").value());
+    }
+
+    private static List<WorkerRegistry.PushedMetric> metrics(String asset, Instant window, int count, String loss)
+    {
+        return Collections.nCopies(count, new WorkerRegistry.PushedMetric(AssetIdentity.of(asset, "prod", "t"), window, loss));
     }
 
     private WorkerInfo sampling(WorkerInfo.Sampling... assets)

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkerHealth, WorkerStatus } from '@/domain/worker'
-import { formatEvery, healthCounts, healthSegments, pushTone, moduleName, modulesMissingHere, stalledAssets, versionDiffers } from './workerHealth'
+import { formatEvery, healthCounts, healthSegments, lostAssets, pushTone, moduleName, modulesMissingHere, stalledAssets, versionDiffers, workerAssets } from './workerHealth'
+import { failing, healthy } from './workers.fixture'
 
 function worker(id: string, health: WorkerHealth): WorkerStatus {
-  return { id, health, lastContactAt: '2026-01-01T00:00:00Z', info: null, declaration: null, declarationError: null, push: null, pushes: [], healthHistory: [] }
+  return { id, health, lastContactAt: '2026-01-01T00:00:00Z', info: null, declaration: null, declarationError: null, lastPushAt: null, pushedAssets: [], pushes: [], healthHistory: [] }
 }
 
 describe('healthCounts', () => {
@@ -77,10 +78,29 @@ describe('history helpers', () => {
     ])
   })
 
-  it('tones a push by its skipped series', () => {
-    expect(pushTone({ at: '', saved: 3, skipped: 0 })).toBe('good')
-    expect(pushTone({ at: '', saved: 3, skipped: 1 })).toBe('warn')
-    expect(pushTone({ at: '', saved: 0, skipped: 1 })).toBe('bad')
-    expect(pushTone({ at: '', saved: 0, skipped: 0 })).toBe('good')
+  it('tones a push by its lost series', () => {
+    expect(pushTone({ window: '', at: '', saved: 3, lost: 0 })).toBe('good')
+    expect(pushTone({ window: '', at: '', saved: 3, lost: 1 })).toBe('warn')
+    expect(pushTone({ window: '', at: '', saved: 0, lost: 1 })).toBe('bad')
+    expect(pushTone({ window: '', at: '', saved: 0, lost: 0 })).toBe('good')
+  })
+})
+
+describe('pushed assets', () => {
+  it('tells an asset lost until it is saved again', () => {
+    const [, lost] = failing.pushedAssets
+    expect(lostAssets(failing)).toEqual([lost])
+    expect(lostAssets({ ...failing, pushedAssets: [{ ...lost, lastSavedAt: '2026-01-01T00:05:00Z' }] })).toEqual([])
+  })
+
+  it('joins what is sampled and what is pushed, the assets to fix first', () => {
+    const [cluster] = healthy.info!.sampling!
+    const status: WorkerStatus = { ...failing, info: { ...failing.info!, sampling: [cluster, ...failing.info!.sampling!] } }
+
+    expect(workerAssets(status).map(({ asset, sampling, pushed }) => [asset, sampling?.stalled, pushed?.lost])).toEqual([
+      ['eks', true, 0],
+      ['llm', undefined, 3],
+      ['cluster', false, undefined],
+    ])
   })
 })

@@ -28,8 +28,11 @@ export const healthy: WorkerStatus = {
     families: { KUBERNETES_CONTAINER: 2, LLM: 1 },
   },
   declarationError: null,
-  push: { at: '2026-01-01T00:00:00Z', saved: 12, skipped: 0, errors: [] },
-  pushes: [{ at: '2026-01-01T00:00:00Z', saved: 12, skipped: 0 }],
+  lastPushAt: '2026-01-01T00:00:00Z',
+  pushes: [{ window: '2025-12-31T23:55:00Z', at: '2026-01-01T00:00:00Z', saved: 12, lost: 0 }],
+  pushedAssets: [
+    { environment: 'prod', asset: 'cluster', type: 'tech.illuin.wombat-module.kubernetes-api', saved: 12, lost: 0, lastSavedAt: '2026-01-01T00:00:00Z', lastLostAt: null, reason: null },
+  ],
   healthHistory: [{ since: '2025-12-31T00:00:00Z', health: 'HEALTHY' }],
 }
 
@@ -47,12 +50,11 @@ export const failing: WorkerStatus = {
   },
   declaration: null,
   declarationError: { at: '2026-01-01T00:00:00Z', message: 'Asset a of type t is not monitorable' },
-  push: {
-    at: '2026-01-01T00:00:00Z',
-    saved: 1,
-    skipped: 3,
-    errors: [{ assetId: 'llm', assetType: 'tech.illuin.wombat-module.llm-metrics', reason: 'No active module for asset type tech.illuin.wombat-module.llm-metrics', count: 3 }],
-  },
-  pushes: [{ at: '2026-01-01T00:00:00Z', saved: 1, skipped: 3 }],
+  lastPushAt: '2026-01-01T00:00:00Z',
+  pushes: [{ window: '2025-12-31T23:55:00Z', at: '2026-01-01T00:00:00Z', saved: 1, lost: 3 }],
+  pushedAssets: [
+    { environment: 'aws', asset: 'eks', type: 'tech.illuin.wombat-module.kubernetes-api', saved: 1, lost: 0, lastSavedAt: '2026-01-01T00:00:00Z', lastLostAt: null, reason: null },
+    { environment: 'aws', asset: 'llm', type: 'tech.illuin.wombat-module.llm-metrics', saved: 0, lost: 3, lastSavedAt: null, lastLostAt: '2026-01-01T00:00:00Z', reason: 'No active module for asset type tech.illuin.wombat-module.llm-metrics' },
+  ],
   healthHistory: [{ since: '2026-01-01T00:00:00Z', health: 'FAILING' }],
 }

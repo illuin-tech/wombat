@@ -3,14 +3,6 @@ import type { ServiceFamily } from '@/domain/environment'
 /** How a worker fares on the aggregator, from its last calls: the first that applies. */
 export type WorkerHealth = 'SILENT' | 'LATE' | 'FAILING' | 'HEALTHY'
 
-export interface SkippedMetrics {
-  /** As the worker knows it, without the `workerId.` prefix. */
-  assetId: string
-  assetType: string
-  reason: string
-  count: number
-}
-
 /** What a worker last told of itself, with whether each of its modules is active on the aggregator too. */
 export interface WorkerInfo {
   at: string
@@ -65,16 +57,37 @@ export interface WorkerStatus {
   } | null
   /** Why its last declaration was rejected, or that none got through lately though it calls, `null` once one is accepted again. */
   declarationError: { at: string; message: string } | null
-  /** Its last push, `null` before the first one: a worker only pushes when it sampled something. */
-  push: { at: string; saved: number; skipped: number; errors: SkippedMetrics[] } | null
-  /** Its pushes of the last 6 hours, oldest first, in series: each metric of an asset the worker aggregated over its window. */
-  pushes: PushSummary[]
+  /** Its last push to get through, `null` before the first one: a worker only pushes when it sampled something. */
+  lastPushAt: string | null
+  /** The windows it pushed over the last 6 hours, oldest first. */
+  pushes: PushedWindow[]
+  /** What it pushed for each asset over the last 6 hours. */
+  pushedAssets: PushedAsset[]
   /** Its changes of health over the last 6 hours, oldest first: the first may predate them, and holds until the next. */
   healthHistory: { since: string; health: WorkerHealth }[]
 }
 
-export interface PushSummary {
+/** A window of a worker, in series: each metric of an asset, e.g. the CPU of a container, the worker aggregated over it. */
+export interface PushedWindow {
+  /** Its start, on the worker's clock. */
+  window: string
+  /** When it was last pushed. */
   at: string
   saved: number
-  skipped: number
+  /** Skipped, e.g. without an active module, or not saved as the aggregator failed to. */
+  lost: number
+}
+
+/** The series pushed for an asset, as in {@link PushedWindow}. */
+export interface PushedAsset {
+  environment: string
+  /** As the worker knows it, without the `workerId.` prefix. */
+  asset: string
+  type: string
+  saved: number
+  lost: number
+  lastSavedAt: string | null
+  lastLostAt: string | null
+  /** Why the last ones lost were. */
+  reason: string | null
 }

@@ -8,7 +8,7 @@ vi.mock('@/services/api/workers', () => ({ fetchWorkers: vi.fn() }))
 
 const fetchWorkersMock = vi.mocked(fetchWorkers)
 const EAST: WorkerStatus = {
-  id: 'east', health: 'HEALTHY', lastContactAt: '2026-01-01T12:00:00Z', info: null, declaration: null, declarationError: null, push: null,
+  id: 'east', health: 'HEALTHY', lastContactAt: '2026-01-01T12:00:00Z', info: null, declaration: null, declarationError: null, lastPushAt: null, pushedAssets: [],
   pushes: [], healthHistory: [],
 }
 let wrapper: VueWrapper

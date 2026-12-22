@@ -5,15 +5,17 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.persistence.backend.api.store.SkippedMetrics;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -72,43 +75,58 @@ public class WorkerRegistry
     public void reported(String worker, WorkerInfo info)
     {
         Instant now = this.clock.instant();
-        this.update(worker, state -> new State(state.id(), state.firstContactAt(), Reported.after(state.info(), now, info), state.declaration(), state.declarationError(), state.push()));
+        this.update(worker, state -> new State(state.id(), state.firstContactAt(), Reported.after(state.info(), now, info), state.declaration(), state.declarationError(), state.pushedAt()));
     }
 
     /** Its declaration was accepted. */
     public void declared(String worker, List<WorkerStatus.DeclaredEnvironment> environments, int assets, Map<ServiceFamily, Integer> families)
     {
         WorkerStatus.Declaration declaration = new WorkerStatus.Declaration(this.clock.instant(), List.copyOf(environments), assets, Map.copyOf(families));
-        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), declaration, null, state.push()));
+        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), declaration, null, state.pushedAt()));
     }
 
     /** Its declaration was rejected, so the aggregator keeps the assets of the last accepted one. */
     public void declarationFailed(String worker, String message)
     {
         WorkerStatus.DeclarationError error = new WorkerStatus.DeclarationError(this.clock.instant(), message);
-        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), state.declaration(), error, state.push()));
+        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), state.declaration(), error, state.pushedAt()));
     }
 
-    public void pushed(String worker, int saved, List<SkippedMetrics> errors)
+    /**
+     * A metric a worker pushed.
+     *
+     * @param window the start of the window it covers
+     * @param loss   why it was not saved, {@code null} when it was
+     */
+    public record PushedMetric(AssetIdentity asset, Instant window, String loss) {}
+
+    /** Its push got through, though some of its metrics may be lost. */
+    public void pushed(String worker, List<PushedMetric> metrics)
     {
-        int skipped = errors.stream().mapToInt(SkippedMetrics::count).sum();
-        WorkerStatus.Push push = new WorkerStatus.Push(this.clock.instant(), saved, skipped, List.copyOf(errors));
-        this.history(worker).pushed(new WorkerStatus.PushSummary(push.at(), saved, skipped), this.horizon());
-        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), state.declaration(), state.declarationError(), push));
+        Instant now = this.clock.instant();
+        this.update(worker, state -> new State(state.id(), state.firstContactAt(), state.info(), state.declaration(), state.declarationError(), now));
+        this.history(worker).pushed(metrics, now, this.horizon());
+    }
+
+    /** Its push was not saved: all its metrics are lost, and the age of its last push keeps growing. */
+    public void pushFailed(String worker, List<PushedMetric> metrics)
+    {
+        this.histories.computeIfPresent(worker, (id, history) -> {
+            history.pushed(metrics, this.clock.instant(), this.horizon());
+            return history;
+        });
     }
 
     /** Records the workers turning late or silent, which no call tells, and forgets those silent for long. */
     @Scheduled(identity = "wombat-worker-health", every = "1m", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     public void checkHealth()
     {
-        Instant now = this.clock.instant();
         this.workers.keySet().forEach(worker -> this.workers.computeIfPresent(worker, (id, state) -> {
-            if (Duration.between(state.lastContactAt(), now).compareTo(FORGET_AFTER) <= 0)
-                return state;
+            if (Duration.between(state.lastContactAt(), this.clock.instant()).compareTo(FORGET_AFTER) <= 0)
+                return this.recordHealth(state);
             this.forget(id);
             return null;
         }));
-        this.workers.values().forEach(state -> this.history(state.id()).health(now, state.health(now), this.horizon()));
     }
 
     /**
@@ -120,17 +138,25 @@ public class WorkerRegistry
         Instant now = this.clock.instant();
         return this.workers.values().stream()
             .sorted(Comparator.comparing(State::id))
-            .map(state -> state.status(now, activeHere, this.history(state.id())))
+            .map(state -> state.status(now, activeHere, this.history(state.id()), this.horizon()))
             .toList();
     }
 
     private void update(String worker, UnaryOperator<State> change)
     {
-        Instant now = this.clock.instant();
-        State updated = this.workers.compute(worker, (id, state) -> change.apply(state == null ? new State(id, now, null, null, null, null) : state));
-        this.history(worker).health(now, updated.health(now), this.horizon());
+        this.workers.compute(worker, (id, state) -> this.recordHealth(
+            change.apply(state == null ? new State(id, this.clock.instant(), null, null, null, null) : state)
+        ));
         if (this.gauged.add(worker))
             this.gauge(worker);
+    }
+
+    /** Called while the worker's entry is locked, so that concurrent calls record its health in order. */
+    private State recordHealth(State state)
+    {
+        Instant now = this.clock.instant();
+        this.history(state.id()).health(now, state.health(now), this.horizon());
+        return state;
     }
 
     private void forget(String worker)
@@ -239,21 +265,16 @@ public class WorkerRegistry
         }
     }
 
-    private record State(String id, Instant firstContactAt, Reported info, WorkerStatus.Declaration declaration, WorkerStatus.DeclarationError declarationError, WorkerStatus.Push push)
+    private record State(String id, Instant firstContactAt, Reported info, WorkerStatus.Declaration declaration, WorkerStatus.DeclarationError declarationError, Instant pushedAt)
     {
         Instant declaredAt()
         {
             return this.declaration == null ? null : this.declaration.at();
         }
 
-        Instant pushedAt()
-        {
-            return this.push == null ? null : this.push.at();
-        }
-
         Instant lastContactAt()
         {
-            return Stream.of(this.info == null ? null : this.info.at(), this.declaredAt(), this.declarationError == null ? null : this.declarationError.at(), this.pushedAt())
+            return Stream.of(this.info == null ? null : this.info.at(), this.declaredAt(), this.declarationError == null ? null : this.declarationError.at(), this.pushedAt)
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElseThrow();
@@ -271,12 +292,12 @@ public class WorkerRegistry
             return this.lastContactAt().isAfter(due) ? new WorkerStatus.DeclarationError(due, NO_DECLARATION) : null;
         }
 
-        WorkerStatus status(Instant now, Predicate<String> activeHere, History history)
+        WorkerStatus status(Instant now, Predicate<String> activeHere, History history, Instant horizon)
         {
             return new WorkerStatus(
                 this.id, this.health(now), this.lastContactAt(),
-                this.info == null ? null : this.info.status(activeHere), this.declaration, this.failure(), this.push,
-                history.pushes(), history.healthChanges()
+                this.info == null ? null : this.info.status(activeHere), this.declaration, this.failure(), this.pushedAt,
+                history.windows(horizon), history.assets(horizon), history.healthChanges()
             );
         }
 
@@ -293,16 +314,17 @@ public class WorkerRegistry
         }
     }
 
-    /** The pushes and changes of health of a worker, oldest first, trimmed to {@link #HISTORY}. */
+    /** The windows a worker pushed, by start, and its changes of health, oldest first, trimmed to {@link #HISTORY}. */
     private static final class History
     {
-        private final List<WorkerStatus.PushSummary> pushes = new ArrayList<>();
+        private final Map<Instant, Map<AssetIdentity, WorkerStatus.PushedAsset>> windows = new LinkedHashMap<>();
         private final List<WorkerStatus.HealthChange> changes = new ArrayList<>();
 
-        synchronized void pushed(WorkerStatus.PushSummary push, Instant horizon)
+        synchronized void pushed(List<PushedMetric> metrics, Instant at, Instant horizon)
         {
-            this.pushes.add(push);
-            this.pushes.removeIf(entry -> entry.at().isBefore(horizon));
+            for (PushedMetric metric : metrics)
+                this.windows.computeIfAbsent(metric.window(), start -> new LinkedHashMap<>()).merge(metric.asset(), counted(metric, at), History::sum);
+            this.trim(horizon);
         }
 
         /** Keeps the last change before the horizon: the health it tells holds until the next. */
@@ -314,9 +336,65 @@ public class WorkerRegistry
                 this.changes.removeFirst();
         }
 
-        synchronized List<WorkerStatus.PushSummary> pushes()
+        synchronized List<WorkerStatus.PushedWindow> windows(Instant horizon)
         {
-            return List.copyOf(this.pushes);
+            this.trim(horizon);
+            return this.windows.entrySet().stream()
+                .map(entry -> window(entry.getKey(), entry.getValue().values()))
+                .toList();
+        }
+
+        synchronized List<WorkerStatus.PushedAsset> assets(Instant horizon)
+        {
+            this.trim(horizon);
+            return this.windows.values().stream()
+                .flatMap(assets -> assets.entrySet().stream())
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, History::sum))
+                .values().stream()
+                .sorted(Comparator.comparing(WorkerStatus.PushedAsset::environment).thenComparing(WorkerStatus.PushedAsset::asset))
+                .toList();
+        }
+
+        /** By when they were pushed: the worker's clock, which tells the windows, may be off. */
+        private void trim(Instant horizon)
+        {
+            this.windows.values().removeIf(assets -> pushedAt(assets.values()).isBefore(horizon));
+        }
+
+        private static WorkerStatus.PushedWindow window(Instant start, Collection<WorkerStatus.PushedAsset> assets)
+        {
+            return new WorkerStatus.PushedWindow(
+                start, pushedAt(assets),
+                assets.stream().mapToInt(WorkerStatus.PushedAsset::saved).sum(),
+                assets.stream().mapToInt(WorkerStatus.PushedAsset::lost).sum()
+            );
+        }
+
+        private static Instant pushedAt(Collection<WorkerStatus.PushedAsset> assets)
+        {
+            return assets.stream()
+                .flatMap(asset -> Stream.of(asset.lastSavedAt(), asset.lastLostAt()))
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElseThrow();
+        }
+
+        private static WorkerStatus.PushedAsset counted(PushedMetric metric, Instant at)
+        {
+            AssetIdentity asset = metric.asset();
+            return metric.loss() == null
+                ? new WorkerStatus.PushedAsset(asset.environmentId(), asset.id(), asset.assetType(), 1, 0, at, null, null)
+                : new WorkerStatus.PushedAsset(asset.environmentId(), asset.id(), asset.assetType(), 0, 1, null, at, metric.loss());
+        }
+
+        private static WorkerStatus.PushedAsset sum(WorkerStatus.PushedAsset earlier, WorkerStatus.PushedAsset later)
+        {
+            return new WorkerStatus.PushedAsset(
+                earlier.environment(), earlier.asset(), earlier.type(), earlier.saved() + later.saved(), earlier.lost() + later.lost(),
+                later.lastSavedAt() == null ? earlier.lastSavedAt() : later.lastSavedAt(),
+                later.lastLostAt() == null ? earlier.lastLostAt() : later.lastLostAt(),
+                later.reason() == null ? earlier.reason() : later.reason()
+            );
         }
 
         synchronized List<WorkerStatus.HealthChange> healthChanges()

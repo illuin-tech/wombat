@@ -1,4 +1,4 @@
-import type { AssetSampling, PushSummary, WorkerHealth, WorkerStatus } from '@/domain/worker'
+import type { AssetSampling, PushedAsset, PushedWindow, WorkerHealth, WorkerStatus } from '@/domain/worker'
 
 export const HEALTH_LABELS: Record<WorkerHealth, string> = {
   HEALTHY: 'Healthy',
@@ -49,6 +49,32 @@ export function stalledAssets(worker: WorkerStatus): AssetSampling[] {
   return (worker.info?.sampling ?? []).filter(asset => asset.stalled)
 }
 
+/** Its assets whose last metrics pushed were lost: those saved again since are fine. */
+export function lostAssets(worker: WorkerStatus): PushedAsset[] {
+  return worker.pushedAssets.filter(asset => asset.lastLostAt && (!asset.lastSavedAt || Date.parse(asset.lastLostAt) >= Date.parse(asset.lastSavedAt)))
+}
+
+/** An asset with how it is sampled and what was pushed for it: `null` when a worker does not tell the first, or pushed nothing. */
+export interface WorkerAsset {
+  environment: string
+  asset: string
+  type: string
+  sampling: AssetSampling | null
+  pushed: PushedAsset | null
+}
+
+/** The assets a worker samples or pushed, those with something to fix first: paged, they would be missed further down. */
+export function workerAssets(worker: WorkerStatus): WorkerAsset[] {
+  const key = (asset: { environment: string; asset: string }) => `${asset.environment} ${asset.asset}`
+  const sampling = new Map((worker.info?.sampling ?? []).map(asset => [key(asset), asset]))
+  const pushed = new Map(worker.pushedAssets.map(asset => [key(asset), asset]))
+  const lost = new Set(lostAssets(worker).map(key))
+  const toFix = (asset: WorkerAsset) => Number(asset.sampling?.stalled ?? false) * 2 + Number(lost.has(key(asset)))
+  return [...new Map<string, AssetSampling | PushedAsset>([...sampling, ...pushed])]
+    .map(([id, { environment, asset, type }]) => ({ environment, asset, type, sampling: sampling.get(id) ?? null, pushed: pushed.get(id) ?? null }))
+    .sort((a, b) => toFix(b) - toFix(a))
+}
+
 /** A sampling interval in seconds, e.g. `10s`, `5min`, `1h 30min`. */
 export function formatEvery(seconds: number): string {
   if (seconds < 60) return `${seconds}s`
@@ -76,13 +102,13 @@ export function healthSegments(worker: WorkerStatus, now: number, windowMs = HIS
     .filter(segment => segment.end > segment.start && segment.end > from)
 }
 
-/** `good` when all its series were saved, `warn` when some were skipped, `bad` when all were. */
-export function pushTone(push: PushSummary): 'good' | 'warn' | 'bad' {
-  if (push.skipped === 0) return 'good'
+/** `good` when all its series were saved, `warn` when some were lost, `bad` when all were. */
+export function pushTone(push: PushedWindow): 'good' | 'warn' | 'bad' {
+  if (push.lost === 0) return 'good'
   return push.saved > 0 ? 'warn' : 'bad'
 }
 
-/** The series of a push, saved or skipped. */
-export function pushSeries(push: PushSummary): number {
-  return push.saved + push.skipped
+/** The series of a push, saved or lost. */
+export function pushSeries(push: PushedWindow): number {
+  return push.saved + push.lost
 }

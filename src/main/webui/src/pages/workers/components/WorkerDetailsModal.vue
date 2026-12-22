@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import type { AssetSampling, WorkerStatus } from '@/domain/worker'
+import type { WorkerStatus } from '@/domain/worker'
 import { asUserDate } from '@/services/format/formatters'
 import { LIST_PAGE_SIZES } from '@/services/tools/usePage'
 import { workspaceLocation } from '@/services/tools/workspace'
@@ -11,8 +11,8 @@ import Modal from '@/components/Modal.vue'
 import PillHint from '@/components/PillHint.vue'
 import HealthBand from '@/pages/workers/components/HealthBand.vue'
 import PushBars from '@/pages/workers/components/PushBars.vue'
-import { formatEvery, HEALTH_HINTS, HEALTH_LABELS, HEALTH_TONES, moduleName, stalledAssets } from '@/pages/workers/model/workerHealth'
-import { ago, plural, workerIssues } from '@/pages/workers/model/workerIssues'
+import { formatEvery, HEALTH_HINTS, HEALTH_LABELS, HEALTH_TONES, moduleName, workerAssets, type WorkerAsset } from '@/pages/workers/model/workerHealth'
+import { ago, issueCounts, plural, workerIssues } from '@/pages/workers/model/workerIssues'
 
 /** All that is known of a worker, its issues first. Closed when `worker` is `null`. */
 const props = defineProps<{ worker: WorkerStatus | null; now: Date }>()
@@ -21,12 +21,10 @@ const emit = defineEmits<{ close: [] }>()
 const issues = computed(() => (props.worker ? workerIssues(props.worker, props.now) : []))
 const info = computed(() => props.worker?.info ?? null)
 const environments = computed(() => props.worker?.declaration?.environments ?? [])
-const stalled = computed(() => (props.worker ? stalledAssets(props.worker).length : 0))
 
 const PAGE = LIST_PAGE_SIZES[0]
 const environmentPage = usePageOf(() => environments.value)
-/* The assets to look at first: paged, they would be missed further down */
-const assetPage = usePageOf(() => [...(info.value?.sampling ?? [])].sort((a, b) => Number(b.stalled) - Number(a.stalled)))
+const assetPage = usePageOf(() => (props.worker ? workerAssets(props.worker) : []))
 
 /** A page of rows the worker told all at once. A refresh can shorten them: the offset then goes back to their last page. */
 function usePageOf<T>(source: () => T[]) {
@@ -45,10 +43,10 @@ watch(() => props.worker?.id, () => {
 })
 
 /** Where an asset is set up, `null` when its environment is not declared: the aggregator prefixes its id with the worker's. */
-function assetLocation(sampled: AssetSampling): RouteLocationRaw | null {
-  const environment = environments.value.find(declared => declared.id === sampled.environment)
+function assetLocation(asset: WorkerAsset): RouteLocationRaw | null {
+  const environment = environments.value.find(declared => declared.id === asset.environment)
   if (!environment) return null
-  return workspaceLocation('environment', { id: environment.id }, { asset: `${props.worker!.id}.${sampled.asset}` }, environment.workspace)
+  return workspaceLocation('environment', { id: environment.id }, { asset: `${props.worker!.id}.${asset.asset}` }, environment.workspace)
 }
 </script>
 
@@ -58,11 +56,11 @@ function assetLocation(sampled: AssetSampling): RouteLocationRaw | null {
       <PillHint :hint="HEALTH_HINTS[worker.health]"><span class="status-chip" :class="HEALTH_TONES[worker.health]">{{ HEALTH_LABELS[worker.health] }}</span></PillHint>
     </template>
     <div v-if="worker" class="worker-details">
-      <section v-if="issues.length > 0" class="worker-issues">
-        <h4>{{ plural(issues.length, 'issue') }}</h4>
+      <section v-if="issues.length > 0" class="worker-issues" :class="issues[0].level">
+        <h4>{{ issueCounts(issues).map(count => count.label).join(', ') }}</h4>
         <dl>
           <template v-for="issue in issues" :key="issue.kind">
-            <dt>{{ issue.kind }}</dt>
+            <dt :class="issue.level">{{ issue.kind }}</dt>
             <dd>
               {{ issue.text }}
               <ul v-if="issue.items"><li v-for="item in issue.items" :key="item">{{ item }}</li></ul>
@@ -114,24 +112,26 @@ function assetLocation(sampled: AssetSampling): RouteLocationRaw | null {
         <div v-else class="table-empty">None declared.</div>
         <ListPager v-if="environmentPage.total > PAGE" :offset="environmentPage.offset" :shown="environmentPage.rows.length" :total="environmentPage.total" :size="PAGE" @page="environmentPage.offset = $event" />
       </DataTable>
-      <DataTable :title="assetPage.total > 0 ? `${plural(assetPage.total, 'asset')} sampled` : 'Assets sampled'">
-        <template v-if="stalled > 0" #controls><span class="status-chip bad">{{ stalled }} not sampled lately</span></template>
+      <DataTable :title="assetPage.total > 0 ? plural(assetPage.total, 'asset') : 'Assets'">
+        <template #controls><span class="worker-scale">Series saved and lost: last 6 hours</span></template>
         <table v-if="assetPage.total > 0">
-          <thead><tr><th>Asset</th><th>Environment</th><th>Module</th><th>Every</th><th>Last sample</th><th>Metrics</th></tr></thead>
+          <thead><tr><th>Asset</th><th>Environment</th><th>Module</th><th>Sampled</th><th>Saved</th><th>Lost</th><th>Last saved</th></tr></thead>
           <tbody>
             <tr v-for="asset in assetPage.rows" :key="`${asset.environment} ${asset.asset}`">
               <td><RouterLink v-if="assetLocation(asset)" :to="assetLocation(asset)!"><code class="tech-name">{{ asset.asset }}</code></RouterLink><code v-else class="tech-name">{{ asset.asset }}</code></td>
               <td>{{ asset.environment }}</td>
               <td><RouterLink :to="{ name: 'module', params: { type: asset.type } }"><code class="tech-name">{{ moduleName(asset.type) }}</code></RouterLink></td>
-              <td>{{ formatEvery(asset.every) }}</td>
               <td>
-                <span class="worker-sampled">
-                  <PillHint v-if="asset.lastAt" :hint="asUserDate(asset.lastAt)">{{ ago(asset.lastAt, now) }}</PillHint>
-                  <template v-else>None since it started</template>
-                  <span v-if="asset.stalled" class="status-chip bad">Not sampled lately</span>
+                <span v-if="asset.sampling" class="worker-sampled">
+                  <PillHint v-if="asset.sampling.lastAt" :hint="`${plural(asset.sampling.lastMetrics ?? 0, 'metric')} on ${asUserDate(asset.sampling.lastAt)}, sampled every ${formatEvery(asset.sampling.every)}`">{{ ago(asset.sampling.lastAt, now) }}</PillHint>
+                  <PillHint v-else :hint="`Sampled every ${formatEvery(asset.sampling.every)}`">Not since it started</PillHint>
+                  <span v-if="asset.sampling.stalled" class="status-chip critical">Stalled</span>
                 </span>
+                <template v-else>Unknown</template>
               </td>
-              <td>{{ asset.lastMetrics ?? '' }}</td>
+              <td>{{ asset.pushed?.saved ?? 0 }}</td>
+              <td><PillHint v-if="asset.pushed?.lost" :hint="asset.pushed.reason ?? ''"><span class="worker-late">{{ asset.pushed.lost }}</span></PillHint><template v-else>0</template></td>
+              <td><PillHint v-if="asset.pushed?.lastSavedAt" :hint="asUserDate(asset.pushed.lastSavedAt)">{{ ago(asset.pushed.lastSavedAt, now) }}</PillHint><template v-else>None</template></td>
             </tr>
           </tbody>
         </table>

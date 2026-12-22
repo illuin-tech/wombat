@@ -33,9 +33,11 @@ describe('WorkerDetailsModal', () => {
     const issues = wrapper.get('.worker-details > :first-child')
 
     expect(issues.classes()).toContain('worker-issues')
-    expect(issues.findAll('dt').map(kind => kind.text())).toEqual(['Declaration', 'Sampling', 'Modules', 'Last push'])
+    expect(issues.findAll('dt').map(kind => kind.text())).toEqual(['Declaration', 'Sampling', 'Modules', 'Metrics'])
+    expect(issues.get('h4').text()).toBe('2 errors, 2 warnings')
+    expect(issues.findAll('dt').map(kind => kind.classes()[0])).toEqual(['error', 'error', 'warning', 'warning'])
     expect(issues.text()).toContain('Asset a of type t is not monitorable')
-    expect(issues.text()).toContain('llm: No active module for asset type tech.illuin.wombat-module.llm-metrics (3 metrics)')
+    expect(issues.text()).toMatch(/llm, .*: No active module for asset type tech.illuin.wombat-module.llm-metrics/)
     wrapper.unmount()
   })
 
@@ -79,17 +81,17 @@ describe('WorkerDetailsModal', () => {
     const wrapper = mountDetails(failing)
     const assets = wrapper.findAll('table').at(-1)!
 
-    expect(firstCells(assets)).toEqual(['eks'])
+    expect(firstCells(assets)).toEqual(['eks', 'llm'])
     expect(assets.get('td').findComponent(RouterLinkStub).exists()).toBe(false)
-    expect(assets.text()).toContain('None since it started')
-    expect(assets.text()).toContain('Not sampled lately')
+    expect(assets.text()).toContain('Not since it started')
+    expect(assets.text()).toContain('Stalled')
     wrapper.unmount()
   })
 
   it('pages the assets, those not sampled lately first, and starts over with another worker', async () => {
     const names = Array.from({ length: 12 }, (_, index) => `asset-${index}`)
     const sampling = names.map((name, index) => sampled(name, index === 11))
-    const many: WorkerStatus = { ...healthy, id: 'many', info: { ...healthy.info!, sampling } }
+    const many: WorkerStatus = { ...healthy, id: 'many', pushedAssets: [], info: { ...healthy.info!, sampling } }
     const wrapper = mountDetails(many)
     const assets = () => firstCells(wrapper.findAll('table').at(-1)!)
     expect(assets()).toEqual(['asset-11', ...names.slice(0, 9)])
@@ -103,7 +105,7 @@ describe('WorkerDetailsModal', () => {
   })
 
   it('goes back to the last page when a refresh shortens the assets', async () => {
-    const many = (count: number): WorkerStatus => ({ ...healthy, info: { ...healthy.info!, sampling: Array.from({ length: count }, (_, index) => sampled(`asset-${index}`)) } })
+    const many = (count: number): WorkerStatus => ({ ...healthy, pushedAssets: [], info: { ...healthy.info!, sampling: Array.from({ length: count }, (_, index) => sampled(`asset-${index}`)) } })
     const wrapper = mountDetails(many(12))
     await wrapper.findAll('.list-pager button')[1].trigger('click')
 
@@ -112,9 +114,20 @@ describe('WorkerDetailsModal', () => {
     wrapper.unmount()
   })
 
+  it('tells what was saved and lost for each asset, even one it does not tell it samples', () => {
+    const wrapper = mountDetails({ ...failing, info: { ...failing.info!, sampling: null } })
+    const rows = wrapper.findAll('table').at(-1)!.findAll('tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
+
+    expect(rows.map(([asset, , , sampled, saved, lost]) => [asset, sampled, saved, lost])).toEqual([
+      ['llm', 'Unknown', '0', '3'],
+      ['eks', 'Unknown', '1', '0'],
+    ])
+    wrapper.unmount()
+  })
+
   it('tells a worker which samples no asset from one which does not tell what it samples', () => {
-    const idle = mountDetails({ ...healthy, info: { ...healthy.info!, sampling: [] } })
-    const older = mountDetails({ ...healthy, info: { ...healthy.info!, sampling: null } })
+    const idle = mountDetails({ ...healthy, pushedAssets: [], info: { ...healthy.info!, sampling: [] } })
+    const older = mountDetails({ ...healthy, pushedAssets: [], info: { ...healthy.info!, sampling: null } })
     const unreported = mountDetails({ ...healthy, info: null })
 
     expect(idle.get('.table-empty').text()).toBe('It samples no asset.')

@@ -17,11 +17,10 @@ import java.util.Collection;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -101,11 +100,14 @@ class MetricControllerTest
         assertEquals(1, this.llm.countByAssetId("east.pushed-llm"));
     }
 
-    /* E.g. the database is lost: the worker is told so, and its push is not listed as saved. */
+    /* E.g. the database is lost: the worker is told so, and its metrics are listed as lost. */
     @Test
     @SuppressWarnings("unchecked")
-    void push_isNotRecorded_whenItsCommitFails()
+    void push_recordsItsMetricsAsLost_whenItsCommitFails()
     {
+        given().contentType(ContentType.JSON).body("{\"environments\": {}}")
+            .when().put("/api/workers/uncommitted/environments")
+            .then().statusCode(200);
         doAnswer(call -> {
             call.callRealMethod();
             this.transactions.registerInterposedSynchronization(new Synchronization()
@@ -132,7 +134,10 @@ class MetricControllerTest
         given()
             .when().get("/api/workers")
             .then().statusCode(200)
-            .body("payload.id", not(hasItem("uncommitted")));
+            .body("payload.find { it.id == 'uncommitted' }.lastPushAt", nullValue())
+            .body("payload.find { it.id == 'uncommitted' }.pushes[0].saved", is(0))
+            .body("payload.find { it.id == 'uncommitted' }.pushes[0].lost", is(1))
+            .body("payload.find { it.id == 'uncommitted' }.pushedAssets[0].reason", containsString("failed to save"));
     }
 
     @Test

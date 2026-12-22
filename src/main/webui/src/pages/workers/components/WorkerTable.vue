@@ -13,7 +13,7 @@ import HealthBand from '@/pages/workers/components/HealthBand.vue'
 import PushBars from '@/pages/workers/components/PushBars.vue'
 import WorkerDetailsModal from '@/pages/workers/components/WorkerDetailsModal.vue'
 import { HEALTH_HINTS, HEALTH_LABELS, HEALTH_TONES, versionDiffers } from '@/pages/workers/model/workerHealth'
-import { ago, plural, workerIssues } from '@/pages/workers/model/workerIssues'
+import { ago, issueCounts, plural, workerIssues } from '@/pages/workers/model/workerIssues'
 
 /** `only` keeps the workers of these statuses, unless empty. `aggregatorVersion` flags the workers running another version. */
 const props = defineProps<{ workers: WorkerStatus[]; only?: WorkerHealth[]; loading?: boolean; aggregatorVersion?: string | null }>()
@@ -28,7 +28,8 @@ const rows = computed(() => props.workers.filter(worker => !props.only?.length |
   const counts = worker.declaration?.families ?? {}
   return {
     worker,
-    issues: workerIssues(worker, now.value).length,
+    issues: issueCounts(workerIssues(worker, now.value)),
+    lastPush: worker.pushes.at(-1),
     families: FAMILY_ORDER.filter(family => (counts[family] ?? 0) > 0).map(family => ({ family, count: counts[family]! })),
   }
 }))
@@ -43,12 +44,12 @@ const rows = computed(() => props.workers.filter(worker => !props.only?.length |
       </li>
     </ul>
     <ul v-else class="worker-rows">
-      <li v-for="{ worker, issues, families } in rows" :key="worker.id" class="worker-row" :class="{ inactive: worker.health === 'SILENT' }">
+      <li v-for="{ worker, issues, lastPush, families } in rows" :key="worker.id" class="worker-row" :class="{ inactive: worker.health === 'SILENT' }">
         <div class="worker-identity">
           <PillHint :hint="worker.info ? `${worker.id}, on ${worker.info.instance}` : worker.id"><WorkerChip :worker="worker.id" /></PillHint>
           <div class="worker-states">
             <PillHint :hint="HEALTH_HINTS[worker.health]"><span class="status-chip" :class="HEALTH_TONES[worker.health]">{{ HEALTH_LABELS[worker.health] }}</span></PillHint>
-            <button v-if="issues > 0" type="button" class="worker-issue-count" aria-haspopup="dialog" @click="opened = worker.id">{{ plural(issues, 'issue') }}</button>
+            <button v-for="issue in issues" :key="issue.level" type="button" class="worker-issue-count" :class="issue.level" aria-haspopup="dialog" @click="opened = worker.id">{{ issue.label }}</button>
           </div>
           <div class="worker-runs">
             <template v-if="worker.info">
@@ -72,13 +73,14 @@ const rows = computed(() => props.workers.filter(worker => !props.only?.length |
           </template>
           <dd v-else class="worker-never">None accepted yet</dd>
           <dt>Pushed</dt>
-          <template v-if="worker.push">
-            <dd><PillHint :hint="asUserDate(worker.push.at)">{{ ago(worker.push.at, now) }}</PillHint></dd>
+          <template v-if="lastPush">
+            <dd><PillHint :hint="asUserDate(lastPush.at)">{{ ago(lastPush.at, now) }}</PillHint></dd>
             <dd class="worker-what">
-              <PillHint hint="Each metric of an asset, e.g. the CPU of a container, aggregated over the worker's window">{{ worker.push.saved }} series saved</PillHint>
-              <span v-if="worker.push.skipped > 0" class="worker-lost">{{ worker.push.skipped }} skipped</span>
+              <PillHint hint="Each metric of an asset, e.g. the CPU of a container, aggregated over the worker's window">{{ lastPush.saved }} series saved</PillHint>
+              <span v-if="lastPush.lost > 0" class="worker-lost">{{ lastPush.lost }} lost</span>
             </dd>
           </template>
+          <dd v-else-if="worker.lastPushAt"><PillHint :hint="asUserDate(worker.lastPushAt)">{{ ago(worker.lastPushAt, now) }}</PillHint></dd>
           <dd v-else class="worker-never">None yet: a worker only pushes once it sampled something</dd>
         </dl>
         <div class="worker-history">

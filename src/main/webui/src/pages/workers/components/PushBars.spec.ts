@@ -6,7 +6,7 @@ const NOW = new Date('2026-01-01T12:00:00Z')
 
 function worker(overrides: Partial<WorkerStatus>): WorkerStatus {
   return {
-    id: 'east', health: 'HEALTHY', lastContactAt: NOW.toISOString(), info: null, declaration: null, declarationError: null, push: null,
+    id: 'east', health: 'HEALTHY', lastContactAt: NOW.toISOString(), info: null, declaration: null, declarationError: null, lastPushAt: null, pushedAssets: [],
     pushes: [], healthHistory: [], ...overrides,
   }
 }
@@ -18,9 +18,9 @@ function layOut(svg: Element): void {
 import PushBars from './PushBars.vue'
 
 const PUSHES = [
-  { at: '2026-01-01T10:00:00Z', saved: 40, skipped: 0 },
-  { at: '2026-01-01T11:00:00Z', saved: 10, skipped: 10 },
-  { at: '2026-01-01T11:55:00Z', saved: 0, skipped: 5 },
+  { window: '2026-01-01T09:55:00Z', at: '2026-01-01T10:00:00Z', saved: 40, lost: 0 },
+  { window: '2026-01-01T10:55:00Z', at: '2026-01-01T11:00:00Z', saved: 10, lost: 10 },
+  { window: '2026-01-01T11:50:00Z', at: '2026-01-01T11:55:00Z', saved: 0, lost: 5 },
 ]
 
 describe('PushBars', () => {
@@ -32,7 +32,7 @@ describe('PushBars', () => {
     expect(Number(bars[0].attributes('height'))).toBeGreaterThan(Number(bars[1].attributes('height')))
     expect(Number(bars[1].attributes('height'))).toBeGreaterThan(Number(bars[2].attributes('height')))
     expect(Number(bars[0].attributes('x'))).toBeLessThan(Number(bars[1].attributes('x')))
-    expect(wrapper.get('svg').attributes('aria-label')).toBe('3 pushes in the last 6 hours, 2 with skipped series')
+    expect(wrapper.get('svg').attributes('aria-label')).toBe('3 pushes in the last 6 hours, 2 with lost series')
     expect(wrapper.find('.history-axis').exists()).toBe(false)
   })
 
@@ -44,7 +44,7 @@ describe('PushBars', () => {
     await svg.trigger('mousemove', { clientX: 502 })
     const tooltip = wrapper.get('[role="tooltip"]')
     expect(tooltip.text()).toContain('20 series')
-    expect(tooltip.text()).toContain('10 saved, 10 skipped')
+    expect(tooltip.text()).toContain('10 saved, 10 lost')
     expect(wrapper.findAll('rect.bar')[1].classes()).toContain('active')
 
     await svg.trigger('mousemove', { clientX: 200 })

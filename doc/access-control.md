@@ -203,13 +203,16 @@ Everything else is protected by the `quarkus.http.auth.permission` entries of [`
 
 ### Pages
 
-The UI is a single-page app, but most page paths are still checked on the server before it is served, after the rules above (with the `wombat-ui-page` policy, bound in [`application.yaml`](../src/main/resources/application.yaml)):
+The UI is a single-page app, but its page paths are still checked on the server before it is served, after the rules above (with the `wombat-ui-page` policy, bound in [`application.yaml`](../src/main/resources/application.yaml)):
 
 | Page                                 | Permission                                         |
 |--------------------------------------|----------------------------------------------------|
 | `/`, `/impact/*`                     | `ui.dashboard.read`                                |
 | `/environments`, `/environments/*`   | `ui.environments.read`                             |
 | `/environments/new`                  | `ui.environments.manage`                           |
+| `/simulations`, `/simulations/*`     | `ui.simulations.read`                              |
+| `/simulations/new`                   | `ui.simulations.manage`                            |
+| `/modules`, `/modules/*`             | `ui.modules.read`                                  |
 | `/encyclopaedia`, `/encyclopaedia/*` | `ui.encyclopaedia.read`                            |
 | `/workspaces`, `/workspaces/*`       | `ui.workspaces.manage`                             |
 | `/users`                             | `ui.users.read`                                    |
@@ -217,15 +220,7 @@ The UI is a single-page app, but most page paths are still checked on the server
 | `/w/<workspace>/…`                   | the permission of the same page, in that workspace |
 | `/w/<workspace>/settings`            | `api.workspace.manage` in that workspace           |
 
-The app also hides the links and pages you can't open, based on the permissions returned by `GET /api/app`. For these pages, it is the only check:
-
-| Page                             | Permission              |
-|----------------------------------|-------------------------|
-| `/modules`, `/modules/*`         | `ui.modules.read`       |
-| `/simulations`, `/simulations/*` | `ui.simulations.read`   |
-| `/simulations/new`               | `ui.simulations.manage` |
-
-In any case, the data shown on a page comes from the API, which checks its own permissions.
+The app also hides the links and pages you can't open, based on the permissions returned by `GET /api/app`.
 
 Requests sent by the app carry `X-Requested-With: JavaScript`, so an expired session answers `499` instead of a redirect to the provider. The app then reloads the page to sign in again.
 

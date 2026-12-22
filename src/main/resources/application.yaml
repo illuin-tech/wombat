@@ -18,6 +18,10 @@ quarkus:
             - /api-keys/*
             - /environments
             - /environments/*
+            - /simulations
+            - /simulations/*
+            - /modules
+            - /modules/*
             - /encyclopaedia
             - /encyclopaedia/*
             - /workspaces

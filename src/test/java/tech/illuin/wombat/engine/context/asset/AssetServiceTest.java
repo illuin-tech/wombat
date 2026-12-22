@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.context.asset;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -16,7 +17,7 @@ import tech.illuin.wombat.engine.context.environment.EnvironmentConflictExceptio
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
 import tech.illuin.wombat.engine.context.environment.UnknownEnvironmentException;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 
 import java.util.List;
@@ -78,7 +79,7 @@ class AssetServiceTest
         assertEquals("User LLM", found.name);
         assertEquals("Described", found.description);
         assertEquals(TYPE, found.type);
-        LLMStaticAsset asset = assertInstanceOf(LLMStaticAsset.class, found.properties);
+        Asset asset = assertInstanceOf(Asset.class, found.properties);
         assertEquals("user-llm", asset.identity().id());
         assertEquals(ENVIRONMENT, asset.identity().environmentId());
         assertEquals(created.uuid, found.uuid);

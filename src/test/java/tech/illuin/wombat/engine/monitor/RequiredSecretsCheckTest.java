@@ -1,5 +1,6 @@
 package tech.illuin.wombat.engine.monitor;
 
+import tech.illuin.wombat.core.module.Settings;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.smallrye.config.PropertiesConfigSource;
@@ -19,9 +20,9 @@ import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.secret.SecretProperties;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
 
@@ -269,22 +270,15 @@ class RequiredSecretsCheckTest
         };
     }
 
-    private static LLMPrometheusAsset prometheusAsset(String id, String username, String passwordEnv)
+    private static Asset prometheusAsset(String id, String username, String passwordEnv)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE),
-            "http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO));
     }
 
-    private static LLMStaticAsset staticAsset()
+    private static Asset staticAsset()
     {
-        return new LLMStaticAsset(
-            AssetIdentity.of("s", "env", LLMStaticModule.TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(
+        return Asset.of(AssetIdentity.of("s", "env", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(
                 new ConstantScenario()
-            ))
-        );
+            )), Settings.NONE);
     }
 }

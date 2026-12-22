@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
@@ -19,6 +20,7 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
 import java.time.Duration;
@@ -59,6 +61,7 @@ class CachedAssetEvaluatorTest
         this.identity = new AssetIdentity("asset1", "env1", "tech.illuin.wombat-module.kubernetes-api");
         this.asset = mock(Asset.class);
         when(this.asset.identity()).thenReturn(this.identity);
+        when(this.asset.profile()).thenReturn(mock(Profile.class));
     }
 
     @Test
@@ -234,6 +237,32 @@ class CachedAssetEvaluatorTest
     }
 
     @Test
+    void differingProfilesTriggerCacheMisses() throws WombatActivityException, WombatEvaluationException
+    {
+        Asset previous = mock(Asset.class);
+        when(previous.identity()).thenReturn(this.identity);
+        when(previous.profile()).thenReturn(mock(Profile.class));
+        ActivityData data = mock(ActivityData.class);
+        for (Asset declared : List.of(this.asset, previous))
+        {
+            when(this.delegate.computeActivity(declared, this.timeRange, this.filter)).thenReturn(Optional.of(mock(AssetActivity.class)));
+            when(this.delegate.computeImpact(declared, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+            when(this.delegate.computeCost(declared, data)).thenReturn(Optional.of(mock(AssetEvaluation.class)));
+
+            this.evaluator.computeActivity(declared, this.timeRange, this.filter);
+            this.evaluator.computeImpact(declared, data);
+            this.evaluator.computeCost(declared, data);
+        }
+
+        for (Asset declared : List.of(this.asset, previous))
+        {
+            verify(this.delegate).computeActivity(declared, this.timeRange, this.filter);
+            verify(this.delegate).computeImpact(declared, data);
+            verify(this.delegate).computeCost(declared, data);
+        }
+    }
+
+    @Test
     void computeImpactExceptionPropagatesCleanly() throws WombatEvaluationException
     {
         ActivityData data = mock(ActivityData.class);
@@ -337,7 +366,7 @@ class CachedAssetEvaluatorTest
         @SuppressWarnings("unchecked")
         ArgumentCaptor<ProcessorFactory<WombatActivityResolver>> factoryCaptor = ArgumentCaptor.forClass(ProcessorFactory.class);
         verify(this.delegate, times(2)).registerActivityResolver(org.mockito.ArgumentMatchers.any(), factoryCaptor.capture());
-        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(null, this.asset));
+        assertInstanceOf(CachedActivityResolver.class, factoryCaptor.getAllValues().getFirst().create(mock(WombatServices.class), this.asset));
         assertSame(otherFactory, factoryCaptor.getAllValues().getLast());
     }
 

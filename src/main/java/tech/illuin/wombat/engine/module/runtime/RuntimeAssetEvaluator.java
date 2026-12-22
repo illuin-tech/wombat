@@ -14,7 +14,6 @@ import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.evaluation.EvaluationReport;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 
 import java.util.Optional;
@@ -78,12 +77,6 @@ public class RuntimeAssetEvaluator extends AssetEvaluator
 
     @Override
     public AssetEvaluator registerImpactResolver(ModuleType type, ProcessorFactory<WombatEvaluationResolver> factory)
-    {
-        throw new UnsupportedOperationException("Resolvers come from the deployed modules");
-    }
-
-    @Override
-    public AssetEvaluator registerProfileResolver(ModuleType type, ProcessorFactory<WombatProfileResolver> factory)
     {
         throw new UnsupportedOperationException("Resolvers come from the deployed modules");
     }

@@ -49,7 +49,7 @@ class DefaultSchemaRegistryTest
         JsonNode schema = schemaRegistry.getSchema(module.type()).orElseThrow();
 
         assertTrue(schema.has("$schema"));
-        assertTrue(schema.path("properties").has("activity"));
+        assertTrue(schema.path("properties").has("profile"));
         assertSame(schema, schemaRegistry.getSchema(module.type()).orElseThrow());
     }
 
@@ -62,24 +62,35 @@ class DefaultSchemaRegistryTest
     }
 
     @Test
-    void getSchema_leavesOutIdentityAndFlattensProperties()
+    void getSchema_leavesOutIdentity_andRequiresSettingsWithRequiredProperties()
     {
         JsonNode schema = schemaRegistry.getSchema(module("llm-anthropic").type()).orElseThrow();
 
         assertFalse(schema.has("allOf"));
         for (String identity : List.of("id", "environmentId", "type"))
             assertFalse(schema.path("properties").has(identity), identity);
-        assertEquals("secret-key", schema.at("/properties/adminKey/format").asText());
-        assertEquals("https://api.anthropic.com", schema.at("/properties/apiUrl/default").asText());
-        assertTrue(schema.at("/properties/adminKey/description").asText().startsWith("Secret holding"));
-        assertTrue(schema.path("required").toString().contains("adminKey"));
+        assertEquals("secret-key", schema.at("/properties/settings/properties/adminKey/format").asText());
+        assertEquals("https://api.anthropic.com", schema.at("/properties/settings/properties/apiUrl/default").asText());
+        assertTrue(schema.at("/properties/settings/properties/adminKey/description").asText().startsWith("Secret holding"));
+        assertTrue(schema.at("/properties/settings/required").toString().contains("adminKey"));
+        assertEquals("[\"settings\",\"profile\"]", schema.path("required").toString());
+    }
+
+    @Test
+    void getSchema_startsANewAssetFromItsModuleSettings()
+    {
+        JsonNode schema = schemaRegistry.getSchema(module("llm-openrouter").type()).orElseThrow();
+
+        assertEquals("http://localhost:0/openrouter", schema.at("/properties/settings/properties/apiUrl/default").asText());
+        assertTrue(schema.at("/properties/settings/properties/proxyUrl/default").isMissingNode());
     }
 
     @Test
     void getSchema_listsPropertiesInDeclarationOrder_withProfileLast()
     {
         JsonNode anthropic = schemaRegistry.getSchema(module("llm-anthropic").type()).orElseThrow();
-        assertEquals(List.of("apiUrl", "proxyUrl", "adminKey", "profile"), propertyNames(anthropic));
+        assertEquals(List.of("settings", "profile"), propertyNames(anthropic));
+        assertEquals(List.of("apiUrl", "proxyUrl", "adminKey"), propertyNames(anthropic.at("/properties/settings")));
         assertEquals(
             List.of("provider", "instanceType", "location", "lifespan", "nodeCount", "zoneId", "scenarios"),
             propertyNames(schemaRegistry.getSchema(module("kubernetes-static").type()).orElseThrow().at("/properties/profile"))
@@ -176,7 +187,7 @@ class DefaultSchemaRegistryTest
                     .put("id", "sample")
                     .put("environmentId", "sample-env")
                     .put("type", module.type().name());
-                Asset asset = objectMapper.treeToValue(withIdentity, module.assetClass());
+                Asset asset = objectMapper.treeToValue(withIdentity, Asset.class);
                 assertTrue(validator.validate(asset).isEmpty(), () -> "Sample rejected by the asset class: " + validator.validate(asset));
 
                 /* Optional properties are served as null, which reads the same as an absent property */

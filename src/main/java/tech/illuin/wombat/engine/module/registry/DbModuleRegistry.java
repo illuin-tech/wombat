@@ -197,7 +197,8 @@ public class DbModuleRegistry implements ModuleRegistry
     {
         return new ModuleMetadata(
             module.type(),
-            module.assetClass().orElse(null),
+            module.profileClass().orElse(null),
+            module.settingsClass().orElse(null),
             entity == null || entity.enabled,
             false,
             this.isExtension(module.getClass()) ? Source.extension : Source.core,
@@ -214,7 +215,7 @@ public class DbModuleRegistry implements ModuleRegistry
 
     private static ModuleMetadata notDetectedHere(ModuleEntity entity, boolean missing)
     {
-        return new ModuleMetadata(entity.type(), null, entity.enabled, missing, null, entity.ordering, Set.of(), null);
+        return new ModuleMetadata(entity.type(), null, null, entity.enabled, missing, null, entity.ordering, Set.of(), null);
     }
 
     private Set<String> detectedByLiveInstances()

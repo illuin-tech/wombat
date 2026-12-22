@@ -4,8 +4,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Singleton;
+import tech.illuin.wombat.commons.NodeMode;
 import tech.illuin.wombat.commons.WombatProperties;
+import tech.illuin.wombat.core.context.InMemoryVersionHistory;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.engine.context.asset.RecordedVersionHistory;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -43,8 +47,8 @@ public class WombatCoreConfig
 
     /**
      * The services handed to the modules: the secrets they read credentials from, the metric store sourced metrics are
-     * read back from, the terms the catalog holds, and their own settings, read once here. The catalog is built with
-     * these services, so it is looked up on use.
+     * read back from, the terms the catalog holds, their own settings, read once here, and the history of the assets.
+     * The catalog is built with these services, so it is looked up on use.
      */
     @Singleton
     public WombatServices provideWombatServices(
@@ -53,10 +57,21 @@ public class WombatCoreConfig
         LLMMetricResolver llmMetrics,
         ModuleSettingsReader settings,
         Instance<TermCatalog> catalog,
-        TermGraph graph
+        TermGraph graph,
+        VersionHistory versionHistory
     ) {
         CatalogTermResolver terms = new CatalogTermResolver(catalog::get, graph, ModelKeyParser.DEFAULT, TermEvidence.DEFAULT);
-        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), terms, settings.read());
+        return new WombatServices(secrets, new MetricResolvers(kubernetesMetrics, llmMetrics), terms, settings.read(), versionHistory);
+    }
+
+    /**
+     * What the assets had over time, which the monitor submits the profiles it resolves to and the evaluator reads: the
+     * database, but on a worker, which evaluates nothing and sends the last profiles it resolved with its declaration.
+     */
+    @Singleton
+    public VersionHistory provideVersionHistory(WombatProperties wombat, RecordedVersionHistory recorded)
+    {
+        return wombat.mode() == NodeMode.worker ? new InMemoryVersionHistory() : recorded;
     }
 
     @ApplicationScoped
@@ -67,13 +82,7 @@ public class WombatCoreConfig
         List<WombatModule> modules,
         WombatProperties wombat
     ) {
-        return new CoreDeploymentFactory(
-            contextProvider,
-            services,
-            persister,
-            modules,
-            wombat.evaluator().cache()
-        );
+        return new CoreDeploymentFactory(contextProvider, services, persister, modules, wombat.evaluator().cache());
     }
 
     /**

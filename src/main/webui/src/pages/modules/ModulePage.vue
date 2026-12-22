@@ -70,7 +70,7 @@ async function load(): Promise<void> {
 async function loadSchema(): Promise<void> {
   schema.value = null
   schemaError.value = null
-  if (!module.value?.assetClass) return
+  if (!module.value?.profileClass) return
   try {
     schema.value = await fetchModuleSchema(module.value.type.name)
   } catch (caught) {
@@ -144,7 +144,7 @@ onMounted(load)
           </div>
           <dl class="module-facts">
             <dt>Namespace</dt><dd><code class="tech-name">{{ module.type.namespace }}</code></dd>
-            <dt>Asset class</dt><dd><code v-if="module.assetClass" class="tech-name">{{ module.assetClass }}</code><template v-else>—</template></dd>
+            <dt>Profile class</dt><dd><code v-if="module.profileClass" class="tech-name">{{ module.profileClass }}</code><template v-else>—</template></dd>
             <dt>Family</dt><dd><PillHint :hint="FAMILY_HINTS[module.type.family]"><AssetTypeTag :family="module.type.family" /></PillHint></dd>
             <dt>Regime</dt>
             <dd>
@@ -218,7 +218,7 @@ onMounted(load)
         </div>
         <div class="module-schema-body">
           <p v-if="module.kind === 'family'" class="form-hint">A family module defines no asset: it serves every asset of its family.</p>
-          <p v-else-if="!module.assetClass" class="form-hint">This instance does not detect the module: its schema is not available here.</p>
+          <p v-else-if="!module.profileClass" class="form-hint">This instance does not detect the module: its schema is not available here.</p>
           <span v-else-if="schemaError" class="form-error" role="alert">{{ schemaError }}</span>
           <SkeletonBlock v-else-if="!schema" width="320px" height="14px" />
           <pre v-else-if="showRawSchema" class="schema-raw">{{ rawSchema }}</pre>

@@ -5,7 +5,13 @@ import type { EnvironmentInfo } from '@/domain/environment'
 import type { ModuleMetadata } from '@/domain/module'
 import { createAsset, updateAsset } from '@/services/api/assets'
 import { ApiError } from '@/services/api/client'
-import { createEnvironment, fetchEnvironment, fetchLiveEnvironments, updateEnvironment } from '@/services/api/environments'
+import {
+  createEnvironment,
+  fetchAssetHistory,
+  fetchEnvironment,
+  fetchLiveEnvironments,
+  updateEnvironment,
+} from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
 import { checkSecretKey } from '@/services/api/secrets'
 import { moveItems } from '@/services/api/workspaces'
@@ -22,7 +28,7 @@ vi.mock('@/services/auth/session', async () => {
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/environments', () => ({
-  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
+  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetHistory: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
 }))
 vi.mock('@/services/api/workspaces', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/api/workspaces')>()),
@@ -54,17 +60,17 @@ const READER = ['ui.environments.read']
 const anthropic: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-anthropic', name: 'tech.illuin.wombat-module.llm-anthropic', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMAnthropicAsset', enabled: true, creatable: true, description: null,
+  profileClass: 'LLMAnthropicProfile', enabled: true, creatable: true, description: null,
 }
 const disabled: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-vertexai', name: 'tech.illuin.wombat-module.llm-vertexai', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMVertexAIAsset', enabled: false, creatable: true, description: null,
+  profileClass: 'LLMVertexAIProfile', enabled: false, creatable: true, description: null,
 }
 const simulated: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'tech.illuin.wombat-module', localName: 'llm-simulated', name: 'tech.illuin.wombat-module.llm-simulated', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMSimulatedAsset', enabled: true, creatable: false, description: null,
+  profileClass: 'LLMSimulatedProfile', enabled: true, creatable: false, description: null,
 }
 const anthropicAsset = {
   id: 'claude', name: 'Claude usage', type: anthropic.type.name, environmentId: 'lab', provisioned: false,
@@ -104,6 +110,7 @@ beforeEach(() => {
   vi.mocked(fetchLiveEnvironments).mockResolvedValue([{ id: 'lab', assets: [] }])
   vi.mocked(checkSecretKey).mockImplementation(async key => ({ key, exists: true }))
   vi.mocked(fetchEnvironment).mockImplementation(async id => [lab, empty, provisioned].find(env => env.id === id)!)
+  vi.mocked(fetchAssetHistory).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -125,6 +132,42 @@ describe('EnvironmentPage', () => {
     expect(wrapper.find('.asset-card-add').exists()).toBe(false)
     expect(wrapper.findAll('.asset-card')).toHaveLength(1)
     expect(wrapper.find('.asset-card .tech-name').text()).toBe('tech.illuin.wombat-module.llm-anthropic')
+  })
+
+  it('opens the history of an asset from its card, without opening the asset', async () => {
+    const snapshot = (location: string) => ({ id: 'claude', name: null, type: anthropic.type.name, data: { profile: { location } } })
+    vi.mocked(fetchAssetHistory).mockResolvedValue([
+      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: snapshot('FRA'), changes: [] },
+      { action: 'UPDATE', changedAt: '2026-11-02T00:00:00Z', snapshot: snapshot('USA'), changes: [{ path: 'profile.location', before: 'FRA', after: 'USA' }] },
+    ])
+    await render('/environments/lab', READER)
+
+    await wrapper.find('.asset-card-history').trigger('click')
+    await flushPromises()
+
+    expect(fetchAssetHistory).toHaveBeenCalledWith('lab', 'claude')
+    expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
+    const modal = document.querySelector('.asset-history')!
+    expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual([
+      'Updated: profile.location', 'Created',
+    ])
+    expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Current'])
+    expect(modal.querySelector('.history-entry-region')).toBeNull()
+
+    // Opened, the latest change tells what it changed from the one before it; the first one recorded has nothing before it
+    const toggles = [...modal.querySelectorAll<HTMLButtonElement>('.history-entry-toggle')]
+    toggles[0].click()
+    toggles[1].click()
+    await flushPromises()
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
+    const change = modal.querySelector('.history-entry-changes li')!
+    expect([change.querySelector('.history-entry-path'), change.querySelector('.history-entry-before'), change.querySelector('.history-entry-after')].map(part => part!.textContent))
+      .toEqual(['profile.location', 'FRA', 'USA'])
+    expect(modal.querySelectorAll('.history-entry-region')[1].textContent).toContain('The first one recorded.')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.querySelector('.asset-history')!.closest<HTMLElement>('.asset-modal-overlay')!.hidden).toBe(true)
   })
 
   it('locks provisioned environments, even for admins', async () => {
@@ -389,11 +432,11 @@ describe('EnvironmentPage', () => {
 
   it('labels each of its dialogs by its own title', async () => {
     await render('/environments/lab', ADMIN)
-    // The asset's deletion is confirmed by a second confirmation dialog
+    // The asset's deletion is confirmed by a second confirmation dialog; an asset's history is a dialog too
     await wrapper.find('.asset-card').trigger('click')
     await flushPromises()
     const dialogs = [...document.querySelectorAll('[role="dialog"]')]
-    expect(dialogs).toHaveLength(5)
+    expect(dialogs).toHaveLength(6)
 
     const labels = dialogs.map(dialog => dialog.getAttribute('aria-labelledby')!)
     expect(new Set(labels).size).toBe(labels.length)

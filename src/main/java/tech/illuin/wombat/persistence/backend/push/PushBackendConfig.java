@@ -1,5 +1,8 @@
 package tech.illuin.wombat.persistence.backend.push;
 
+import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
+import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
+import tech.illuin.wombat.engine.context.asset.InferredProfileSample;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import feign.Client;
@@ -14,7 +17,9 @@ import jakarta.inject.Singleton;
 import tech.illuin.wombat.commons.NodeMode;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
@@ -29,11 +34,11 @@ import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-
 
 /**
  * Backend of the {@link NodeMode#WORKER} mode: sampled metrics are pushed to an aggregator instead of the local
@@ -54,7 +59,8 @@ public class PushBackendConfig
         Instance<ObjectMapper> mapper,
         Instance<JsonMapper> assetMapper,
         Instance<WombatContextProvider> context,
-        Instance<EnvironmentService> environmentService
+        Instance<EnvironmentService> environmentService,
+        Instance<VersionHistory> history
     ) {
         if (wombat.mode() != NodeMode.worker)
             return PersistenceBackend.disabled(BACKEND_PUSH);
@@ -66,7 +72,9 @@ public class PushBackendConfig
             throw new IllegalArgumentException("wombat.worker.id must match " + WORKER_ID_PATTERN + ", got: " + worker);
 
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
-            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()), worker, declaration(context.get(), environmentService.get())
+            createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()),
+            worker,
+            new WorkerDeclaration(declaration(context.get(), environmentService.get()).environments(), samples(context.get(), history.get(), assetMapper.get()))
         );
         return PersistenceBackend.of(
             BACKEND_PUSH,
@@ -90,6 +98,18 @@ public class PushBackendConfig
         for (Environment environment : context.provide().environments())
             environments.put(environment.id(), new MonitoredEnvironment(environment.id(), workspaces.get(environment.id()), environment.assets()));
         return new MonitoredEnvironments(environments);
+    }
+
+    /**
+     * The last profile resolved for each asset whose history tells one: on a worker, the one its monitor last submitted.
+     */
+    private static List<InferredProfileSample> samples(WombatContextProvider context, VersionHistory history, JsonMapper mapper)
+    {
+        Instant now = EnvironmentEntity.now();
+        TimeRange at = TimeRange.between(now, now);
+        return context.provide().assets().stream()
+            .flatMap(asset -> history.inferred(asset, at).latest().map(resolved -> InferredProfileSample.of(asset, resolved, now, mapper)).stream())
+            .toList();
     }
 
     public static MetricStoreContainer stores(AggregatorProperties properties, String worker, JsonMapper mapper)

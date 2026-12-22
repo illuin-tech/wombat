@@ -2,6 +2,7 @@ package tech.illuin.wombat.engine.module.runtime;
 
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ModuleType;
+import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.WombatSource;
@@ -37,6 +38,13 @@ public class RuntimeAssetMonitor extends AssetMonitor
     public AssetMonitor register(ModuleType type, ProcessorFactory<WombatSource> factory)
     {
         throw new UnsupportedOperationException("Sources come from the deployed modules");
+    }
+
+    /** Profile-resolvers are registered by {@link CoreDeploymentFactory}, from the deployed modules. */
+    @Override
+    public AssetMonitor registerProfileResolver(ModuleType type, ProcessorFactory<WombatProfileResolver> factory)
+    {
+        throw new UnsupportedOperationException("Profile-resolvers come from the deployed modules");
     }
 
     /** Only closes the parent's unused executor: the deployments are closed by {@link CoreRuntime}. */

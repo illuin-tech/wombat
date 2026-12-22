@@ -97,8 +97,7 @@ class WorkerEnvironmentsApiTest
               "name": "%2$s",
               "type": "tech.illuin.wombat-module.kubernetes-api",
               "properties": {
-                "auth": {"type": "kubeconfig", "key": "%3$s"},
-                "namespaces": ["%1$s"],
+                "settings": {"auth": {"type": "kubeconfig", "key": "%3$s"}, "namespaces": ["%1$s"]},
                 "profile": {"provider": "aws", "instanceType": "c5.large", "location": "FRA", "lifespan": 43800}
               }
             }""".formatted(namespace, id, kubeconfigKey));

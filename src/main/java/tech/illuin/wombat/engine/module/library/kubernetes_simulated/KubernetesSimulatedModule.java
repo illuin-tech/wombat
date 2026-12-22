@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.module.library.kubernetes_simulated;
 
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -19,8 +19,8 @@ public class KubernetesSimulatedModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
-        return Optional.of(KubernetesSimulatedAsset.class);
+        return Optional.of(KubernetesSimulatedProfile.class);
     }
 }

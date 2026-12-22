@@ -7,7 +7,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 
 @Converter
 @ApplicationScoped
@@ -28,8 +27,6 @@ public class AssetConverter implements AttributeConverter<Asset, String>
         try {
             if (attribute == null)
                 return null;
-            if (attribute instanceof UnrecognizedAsset unrecognized && unrecognized.rawJson() != null)
-                return unrecognized.rawJson();
             return this.mapper.writeValueAsString(attribute);
         }
         catch (JacksonException e) {
@@ -43,10 +40,7 @@ public class AssetConverter implements AttributeConverter<Asset, String>
         try {
             if (dbData == null || dbData.isBlank())
                 return null;
-            Asset asset = this.mapper.readValue(dbData, Asset.class);
-            if (asset instanceof UnrecognizedAsset unrecognized && unrecognized.rawJson() == null)
-                return new UnrecognizedAsset(unrecognized.identity(), dbData);
-            return asset;
+            return this.mapper.readValue(dbData, Asset.class);
         }
         catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize asset data: " + dbData, e);

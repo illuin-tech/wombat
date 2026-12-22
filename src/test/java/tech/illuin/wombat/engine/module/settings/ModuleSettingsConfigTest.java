@@ -38,7 +38,7 @@ class ModuleSettingsConfigTest
                 new OpenModelsSettings("http://localhost:0/openmodels/", null),
                 new HuggingFaceSettings("http://localhost:0/huggingface/", null, null)
             ),
-            Set.copyOf(this.reader.read())
+            Set.copyOf(this.reader.read().values())
         );
     }
 }

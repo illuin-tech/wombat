@@ -50,7 +50,7 @@ const READER = ['ui.simulations.read']
 const llmStatic: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'n', localName: 'llm-static', name: 'n.llm-static', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMStaticAsset', enabled: true, creatable: true, description: null,
+  profileClass: 'LLMStaticProfile', enabled: true, creatable: true, description: null,
 }
 const schema = { type: 'object', properties: { profile: { type: 'object', properties: { zoneId: { type: 'string', default: 'UTC' } } } } }
 

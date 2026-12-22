@@ -7,6 +7,8 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
@@ -19,7 +21,7 @@ import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 
 import java.time.Instant;
@@ -42,7 +44,8 @@ class AssetMonitorServiceTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        List.of()
+        Map.of(),
+        null
     );
 
     @Test
@@ -163,7 +166,7 @@ class AssetMonitorServiceTest
         assertEquals(0, source.calls.size());
     }
 
-    private static AssetMonitor monitorFor(RecordingSource source, LLMPrometheusAsset... assets)
+    private static AssetMonitor monitorFor(RecordingSource source, Asset... assets)
     {
         AssetMonitor monitor = new AssetMonitor(contextOf(assets), SERVICES, (asset, type, metrics) -> {});
         monitor.register(assets[0].type(), (services, asset) -> source);
@@ -190,13 +193,9 @@ class AssetMonitorServiceTest
         }
     }
 
-    private static LLMPrometheusAsset prometheus(String id, Period period)
+    private static Asset prometheus(String id, Period period)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE),
-            "http://prometheus", null, null, null, period,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, null, null, period));
     }
 
     private static final class RecordingSource implements WombatSource
@@ -207,9 +206,9 @@ class AssetMonitorServiceTest
         private final Map<String, List<ActivationRecord>> history = new ConcurrentHashMap<>();
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivated, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivated)
         {
-            String assetId = asset.identity().id();
+            String assetId = identity.id();
             this.calls.merge(assetId, 1, Integer::sum);
             this.history.computeIfAbsent(assetId, k -> new CopyOnWriteArrayList<>())
                 .add(new ActivationRecord(heartbeat, lastActivated));

@@ -4,9 +4,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.module.ModuleSettings;
-import tech.illuin.wombat.module.boavizta.BoaviztaModule;
-import tech.illuin.wombat.module.boavizta.BoaviztaSettings;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.commons.NodeMode;
 import tech.illuin.wombat.commons.WombatProperties;
@@ -142,18 +139,6 @@ class WombatModuleConfigTest
         verify(disabled).close();
     }
 
-    @Test
-    void provideMappers_readModuleSettingsByModuleName() throws Exception
-    {
-        JsonMapper jsonMapper = this.config.provideJsonMapper(List.of(new KubernetesAPIModule(), new BoaviztaModule()));
-
-        ModuleSettings settings = jsonMapper.readValue("""
-            {"type": "tech.illuin.wombat-module.boavizta", "uri": "http://boaviztapi:5000/v1/"}
-            """, ModuleSettings.class);
-
-        assertEquals(new BoaviztaSettings("http://boaviztapi:5000/v1/", null), settings);
-    }
-
     private static WombatProperties wombatProperties()
     {
         return new WombatProperties()
@@ -177,7 +162,7 @@ class WombatModuleConfigTest
             @Override
             public WombatProperties.EvaluatorProperties evaluator()
             {
-                return () -> null;
+                return null;
             }
 
             @Override

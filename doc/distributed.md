@@ -56,7 +56,8 @@ WOMBAT_MODE=aggregator
 ```
 
 An aggregator stores and serves what its workers send: the environments they declare, on
-`PUT /api/workers/{worker}/environments`, and the metrics they sample, on `POST /api/workers/{worker}/metrics`. It samples nothing
+`PUT /api/workers/{worker}/environments` with the profiles they infer (see [inferred profiles](#inferred-profiles)), and
+the metrics they sample, on `POST /api/workers/{worker}/metrics`. It samples nothing
 itself, not even the assets of its own environments file: to also sample environments next to the aggregator, run a
 worker there.
 
@@ -100,6 +101,20 @@ declares in the same environment.
   are used by its source, on the worker, and the aggregator does not need to know them.
 * An environment is disabled once no declaration holds it, nor any of its assets.
 
+### Inferred profiles
+
+A cluster whose profile is left to infer has it inferred from its nodes, which only the worker sampling it reaches. So
+the worker infers it each time it samples the cluster, and sends the last one it inferred with each declaration; the
+aggregator records it under the worker's asset when it changed (see [provisioning](provisioning.md)).
+
+* A worker declares its environments every minute, with the last profiles it inferred, so a change in the cluster
+  reaches the aggregator within the cluster's `period` and a minute.
+* A profile sent for an asset the declaration does not hold is skipped.
+* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it never infers a profile itself,
+  and reports the asset's periods as not inferred. The first one recorded covers them.
+* A profile travels as its module writes it, along with its origin and warnings: the aggregator reads it with the same
+  module, and skips one its module cannot read.
+
 ## Workers
 
 A worker samples its environments as usual, declares them to the aggregator, and writes the metrics of each closed
@@ -141,7 +156,7 @@ WOMBAT_WORKER_ENVIRONMENTS_API=true   # default: false
   (`{"id": "payments", "name": "payments"}`), then `POST /api/assets`:
   ```json
   {"id": "payments-cluster", "environmentId": "payments", "name": "payments", "type": "tech.illuin.wombat-module.kubernetes-api",
-   "properties": {"auth": {"type": "kubeconfig", "key": "kubeconfig"}, "namespaces": ["payments"],
+   "properties": {"settings": {"auth": {"type": "kubeconfig", "key": "kubeconfig"}, "namespaces": ["payments"]},
                   "profile": {"provider": "aws", "instanceType": "c5.xlarge", "location": "FRA", "lifespan": 43800}}}
   ```
   The worker samples a created asset from its next heartbeat, an updated or deleted one once its change is applied
@@ -159,6 +174,15 @@ WOMBAT_WORKER_ENVIRONMENTS_API=true   # default: false
 * The endpoints require `api.environment.*` and `api.asset.*` permissions when authentication is on. API keys live in
   the worker's in-memory database, which a worker cannot administer: run the worker without authentication, and
   restrict who reaches its port (e.g. with a NetworkPolicy) when the process runs in the same pod.
+
+## Upgrading
+
+Run the same version of Wombat on the aggregator and its workers, and upgrade them together. A worker declares its assets
+in the layout of its own version, and an aggregator whose version has another layout rejects the declaration with `400`.
+
+While it rejects them, the aggregator keeps the environments, assets and inferred profiles it last recorded, and saves the
+metrics it receives; the worker logs `Failed to declare environments to the aggregator` every minute. Either side can be
+upgraded first: once their versions match, the worker's next declaration is applied, within a minute.
 
 ## Replicas
 
@@ -187,8 +211,8 @@ The Anthropic asset has no source, so the aggregator declares it itself, and nee
 what their sources use.
 
 1. Create the environments of each instance from its template, then edit the clusters (`namespaces`, `profile`) and the
-   Anthropic asset to match yours. Keep the clusters' `profile` declared: an inferred one is read by the aggregator, which
-   has no kubeconfig.
+   Anthropic asset to match yours. A cluster's `profile` may be left to infer: its worker infers it and sends it to the
+   aggregator, see [inferred profiles](#inferred-profiles).
    ```sh
    for node in aggregator worker-east worker-west; do
      cp compose/demo-distributed/$node/monitored-environments.yaml.dist compose/demo-distributed/$node/monitored-environments.yaml

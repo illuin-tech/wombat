@@ -24,7 +24,7 @@ vi.mock('@/services/api/modules', () => ({ fetchModules: vi.fn() }))
 const llm: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'n', localName: 'llm-static', name: 'n.llm-static', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMStaticAsset', enabled: true, creatable: true, description: null,
+  profileClass: 'LLMStaticProfile', enabled: true, creatable: true, description: null,
 }
 /* In the API's order, by name */
 const environments: EnvironmentInfo[] = [

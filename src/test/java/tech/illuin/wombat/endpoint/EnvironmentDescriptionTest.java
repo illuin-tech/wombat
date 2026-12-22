@@ -1,5 +1,7 @@
 package tech.illuin.wombat.endpoint;
 
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
@@ -13,8 +15,8 @@ import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
+
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -34,17 +36,10 @@ class EnvironmentDescriptionTest
     void fromMapsEnvironmentAndAssetSummaries()
     {
         Environment environment = new Environment("Production", List.of(
-            new KubernetesAPIAsset(
-                AssetIdentity.of("cluster-1", "Production", KubernetesAPIModule.TYPE),
-                new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO,
-                new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
-            ),
-            new LLMStaticAsset(
-                AssetIdentity.of("llm-1", "Production", LLMStaticModule.TYPE),
-                new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, 1000, 500, List.of(
+            Asset.of(AssetIdentity.of("cluster-1", "Production", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5), 1), new KubernetesAPISettings(new SecretKey("kubeconfig"), Set.of("ns"), Optional.empty(), Optional.empty(), Period.ZERO)),
+            Asset.of(AssetIdentity.of("llm-1", "Production", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, 1000, 500, List.of(
                     new ConstantScenario()
-                ))
-            )
+                )), Settings.NONE)
         ));
         TimeRange timeRange = new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(60));
 

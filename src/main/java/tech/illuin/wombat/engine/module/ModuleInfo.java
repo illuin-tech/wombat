@@ -1,6 +1,6 @@
 package tech.illuin.wombat.engine.module;
 
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata.Feature;
@@ -15,7 +15,7 @@ import java.util.Set;
  *
  * @param type        as the module advertised it when last detected, for a missing one
  * @param kind        whether the module defines an asset-type, or serves a whole family
- * @param assetClass  null when the serving instance does not detect the module, and for a family module
+ * @param profileClass null when the serving instance does not detect the module, and for a family module
  * @param enabled     the registry state, which the asset pickers follow at once
  * @param deployed    whether the core running on the serving instance holds the module
  * @param pending     whether the latest deployment does not hold the registry state yet, until a redeploy: its toggle,
@@ -35,7 +35,7 @@ import java.util.Set;
 public record ModuleInfo(
     ModuleType type,
     Kind kind,
-    Class<? extends Asset> assetClass,
+    Class<? extends Profile> profileClass,
     boolean enabled,
     boolean creatable,
     boolean deployed,

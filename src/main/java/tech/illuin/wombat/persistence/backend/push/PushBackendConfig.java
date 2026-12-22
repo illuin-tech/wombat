@@ -74,7 +74,7 @@ public class PushBackendConfig
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
             createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()),
             worker,
-            new WorkerDeclaration(declaration(context.get(), environmentService.get()).environments(), samples(context.get(), history.get(), assetMapper.get()))
+            () -> new WorkerDeclaration(declaration(context.get(), environmentService.get()).environments(), samples(context.get(), history.get(), assetMapper.get()))
         );
         return PersistenceBackend.of(
             BACKEND_PUSH,

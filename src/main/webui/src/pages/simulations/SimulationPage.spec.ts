@@ -84,7 +84,7 @@ const chatbotImpact = {
   }],
   provider: 'ECOLOGITS' as const,
   range: null,
-  profileOrigin: { name: 'DECLARED', label: 'Declared', description: 'The server profile is the one declared on the asset' },
+  profileOrigin: { name: 'DECLARED', label: 'Declared', description: 'The profile is the one declared on the asset' },
   warnings: [],
 }
 const evaluation: SimulationEvaluation = {

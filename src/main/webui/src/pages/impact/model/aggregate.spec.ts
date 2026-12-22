@@ -5,7 +5,7 @@ import type { AssetImpact, Footprint, KubernetesImpact, LLMImpact, ProfileOrigin
 
 const K8S_TYPE: AssetType = { namespace: 'tech.illuin.wombat-module', localName: 'kubernetes-api', name: 'tech.illuin.wombat-module.kubernetes-api', regime: 'MEASURED', family: 'KUBERNETES_CONTAINER' }
 const LLM_TYPE: AssetType = { namespace: 'tech.illuin.wombat-module', localName: 'llm-static', name: 'tech.illuin.wombat-module.llm-static', regime: 'MODELED', family: 'LLM' }
-const DECLARED: ProfileOrigin = { name: 'DECLARED', label: 'Declared', description: 'The server profile is the one declared on the asset' }
+const DECLARED: ProfileOrigin = { name: 'DECLARED', label: 'Declared', description: 'The profile is the one declared on the asset' }
 const RESOURCE_QUOTAS: ProfileOrigin = { name: 'RESOURCE_QUOTAS', label: 'Inferred from resource quotas', description: 'The hardware is inferred from the resource quotas of the namespaces' }
 
 function footprint(gwp: number, pe: number, adp: number, energy = 0): Footprint {

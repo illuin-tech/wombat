@@ -6,7 +6,10 @@ import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.engine.module.library.SimulatedProfile;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.AssetDefinitionReader;
@@ -24,6 +27,7 @@ import tech.illuin.wombat.engine.simulation.persistence.SimulationEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
 import tech.illuin.wombat.engine.workspace.WorkspaceService;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +38,8 @@ import java.util.stream.Collectors;
 
 /**
  * Manages the asset definitions of the simulations: copies of real assets, kept as snapshots and synced on demand, or
- * definitions written from scratch. A definition's identity is derived from its row ({@link #asset}), never read from
+ * definitions written from scratch. A copy of an asset leaving its profile to infer takes the profile last resolved for
+ * it, editable like any declared one: a simulation evaluates what it holds, and never infers. A definition's identity is derived from its row ({@link #asset}), never read from
  * the stored definition.
  */
 @ApplicationScoped
@@ -46,6 +51,7 @@ public class SimulationAssetService
     private final EnvironmentRepository environmentRepository;
     private final AssetDefinitionReader reader;
     private final JsonMapper mapper;
+    private final VersionHistory history;
 
     private static final List<String> IDENTITY_FIELDS = List.of("id", "environmentId", "environment-id", "type");
     /* Internal: a simulation asset belongs to no environment, so this is never served */
@@ -57,7 +63,8 @@ public class SimulationAssetService
         AssetRepository assetRepository,
         EnvironmentRepository environmentRepository,
         AssetDefinitionReader reader,
-        JsonMapper mapper
+        JsonMapper mapper,
+        VersionHistory history
     ) {
         this.repository = repository;
         this.simulationRepository = simulationRepository;
@@ -65,6 +72,7 @@ public class SimulationAssetService
         this.environmentRepository = environmentRepository;
         this.reader = reader;
         this.mapper = mapper;
+        this.history = history;
     }
 
     /**
@@ -153,7 +161,7 @@ public class SimulationAssetService
             throw new SimulationAssetConflictException("Asset " + id + " already exists in simulation " + simulationId);
 
         String copyId = id != null ? id : this.uniqueId(simulationId, source.id);
-        SimulationAssetEntity entity = this.copy(simulation, source, copyId, properties != null ? properties : this.definition(source.properties));
+        SimulationAssetEntity entity = properties != null ? this.copy(simulation, source, copyId, properties) : this.copy(simulation, source, copyId);
         if (name != null)
             entity.name = name;
         if (description != null)
@@ -196,7 +204,7 @@ public class SimulationAssetService
             .filter(candidate -> this.isSource(entity, candidate))
             .orElseThrow(() -> new SimulationAssetConflictException("The asset " + id + " was copied from was deleted"));
         this.requireInWorkspace(workspaceId, source);
-        entity.properties = this.rebind(source.properties, identity(simulationId, id, entity.type));
+        entity.properties = this.rebind(settled(source.properties, this.history, EnvironmentEntity.now()), identity(simulationId, id, entity.type));
         entity.syncedAt = EnvironmentEntity.now();
         return entity;
     }
@@ -220,11 +228,25 @@ public class SimulationAssetService
     }
 
     /**
-     * A copy of {@code source} into {@code simulation}, not persisted yet.
+     * A copy of {@code source} into {@code simulation}, not persisted yet, with the profile last resolved for it when it
+     * leaves its profile to infer.
      */
     SimulationAssetEntity copy(SimulationEntity simulation, AssetEntity source, String id)
     {
-        return this.copy(simulation, source, id, this.definition(source.properties));
+        return this.copy(simulation, source, id, this.definition(settled(source.properties, this.history, EnvironmentEntity.now())));
+    }
+
+    /**
+     * @return {@code source} with the profile last resolved for it when it leaves its profile to infer; as is otherwise, or
+     *         when nothing was resolved for it yet, the copy then failing to evaluate until its profile is edited
+     */
+    static Asset settled(Asset source, VersionHistory history, Instant now)
+    {
+        if (!(source.profile() instanceof InferableProfile))
+            return source;
+        return history.inferred(source, TimeRange.between(now, now)).latest()
+            .map(resolved -> Asset.of(source.identity(), source.type(), resolved.profile(), source.settings()))
+            .orElse(source);
     }
 
     /* Validated like any definition written through the API: the source's type may have lost its module since */
@@ -321,13 +343,17 @@ public class SimulationAssetService
         return candidate.environmentId.equals(entity.sourceEnvironmentId);
     }
 
+    /**
+     * In sync when a sync would change nothing: the copy is compared with its source as a sync copies it now, with the
+     * profile last resolved for it when it leaves its profile to infer.
+     */
     private SourceStatus sourceStatus(SimulationAssetEntity entity, AssetEntity source)
     {
         if (entity.sourceAssetId == null)
             return null;
         if (source == null || !this.isSource(entity, source))
             return SourceStatus.SOURCE_REMOVED;
-        return this.definition(entity.properties).equals(this.definition(source.properties))
+        return this.definition(entity.properties).equals(this.definition(settled(source.properties, this.history, EnvironmentEntity.now())))
             ? SourceStatus.IN_SYNC
             : SourceStatus.DIVERGED;
     }

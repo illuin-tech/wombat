@@ -9,6 +9,10 @@
 /* AssetHistoryModal: the changes to an asset's definition over time */
 .asset-history { display: flex; flex-direction: column; gap: 16px; min-width: min(620px, 80vw); }
 .asset-history > .form-hint { margin: 0; }
+.asset-history-intro { display: flex; flex-direction: column; gap: 10px; }
+.asset-history-intro .form-hint { margin: 0; }
+.asset-history-gap { margin: 0; font-style: italic; }
+.asset-history-warnings { margin: 2px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-muted); }
 .asset-history-loading { display: flex; flex-direction: column; gap: 10px; }
 /* The changes in a card */
 .asset-history-section { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }

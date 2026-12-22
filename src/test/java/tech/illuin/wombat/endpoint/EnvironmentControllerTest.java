@@ -1,15 +1,19 @@
 package tech.illuin.wombat.endpoint;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentRepository;
 import tech.illuin.wombat.engine.workspace.persistence.WorkspaceRepository;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,10 +41,12 @@ class EnvironmentControllerTest
     @Inject AssetRepository assets;
     @Inject AssetConfigHistoryRepository history;
     @Inject WorkspaceRepository workspaces;
+    @Inject AssetInferredProfileHistoryRepository resolved;
 
     @AfterEach
     void clean()
     {
+        QuarkusTransaction.requiringNew().run(() -> this.resolved.findByAsset("test-llm", "test").forEach(this.resolved::delete));
         List<String> created = new ArrayList<>(LISTED);
         created.add(CREATED);
         ContextControllerCleanup.clean(this.environments, this.assets, this.history, created, List.of("env-controller-asset"));
@@ -250,6 +256,45 @@ class EnvironmentControllerTest
             .body("payload.action", hasItem("CREATE"))
             .body("payload.find { it.action == 'CREATE' }.snapshot.id", is("test-llm"))
             .body("payload.find { it.action == 'CREATE' }.changedAt", notNullValue());
+    }
+
+    /* Three rows: a profile, another, then a gap after an edit; a page of two compares its last one with the row beyond */
+    @Test
+    void resolvedProfiles_areServedNewestFirst_aPageAtATime()
+    {
+        Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
+        String origin = "{\"name\":\"NODES\",\"label\":\"Inferred from nodes\",\"description\":\"From the nodes\"}";
+        QuarkusTransaction.requiringNew().run(() -> {
+            this.resolved.append(AssetInferredProfileHistory.of("test-llm", "test", t0, "{\"type\":\"server\",\"nodeCount\":1}", origin, "[\"No lifespan set\"]"));
+            this.resolved.append(AssetInferredProfileHistory.of("test-llm", "test", t0.plusSeconds(60), "{\"type\":\"server\",\"nodeCount\":3}", origin, "[\"No lifespan set\"]"));
+            this.resolved.append(AssetInferredProfileHistory.gap("test-llm", "test", t0.plusSeconds(120)));
+        });
+
+        given().queryParam("limit", 2)
+            .when().get("/api/environments/test/assets/test-llm/resolved-profiles")
+            .then()
+            .statusCode(200)
+            .body("status.metadata.total", is(3))
+            .body("payload.validFrom", contains("2026-01-01T00:02:00Z", "2026-01-01T00:01:00Z"))
+            .body("payload[0].profile", nullValue())
+            .body("payload[0].changes", nullValue())
+            .body("payload[1].profile.nodeCount", is(3))
+            .body("payload[1].origin.label", is("Inferred from nodes"))
+            .body("payload[1].warnings", contains("No lifespan set"))
+            .body("payload[1].changes.path", contains("profile.nodeCount"));
+
+        given().queryParam("offset", 2).queryParam("limit", 2)
+            .when().get("/api/environments/test/assets/test-llm/resolved-profiles")
+            .then()
+            .statusCode(200)
+            .body("payload.validFrom", contains("2026-01-01T00:00:00Z"))
+            .body("payload[0].changes", nullValue());
+    }
+
+    @Test
+    void resolvedProfiles_unknownAsset_returns404()
+    {
+        given().when().get("/api/environments/test/assets/does-not-exist/resolved-profiles").then().statusCode(404);
     }
 
     @Test

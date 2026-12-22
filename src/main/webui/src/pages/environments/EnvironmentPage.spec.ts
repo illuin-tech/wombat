@@ -10,6 +10,7 @@ import {
   fetchAssetHistory,
   fetchEnvironment,
   fetchLiveEnvironments,
+  fetchResolvedProfiles,
   updateEnvironment,
 } from '@/services/api/environments'
 import { fetchModules, fetchModuleSchema } from '@/services/api/modules'
@@ -28,7 +29,7 @@ vi.mock('@/services/auth/session', async () => {
   return { useAppInfo: () => ({ appInfo: readonly(appInfo) }), loadAppInfo: vi.fn() }
 })
 vi.mock('@/services/api/environments', () => ({
-  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetHistory: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
+  fetchEnvironment: vi.fn(), fetchLiveEnvironments: vi.fn(), fetchAssetHistory: vi.fn(), fetchResolvedProfiles: vi.fn(), createEnvironment: vi.fn(), updateEnvironment: vi.fn(), deleteEnvironment: vi.fn(),
 }))
 vi.mock('@/services/api/workspaces', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/api/workspaces')>()),
@@ -110,7 +111,8 @@ beforeEach(() => {
   vi.mocked(fetchLiveEnvironments).mockResolvedValue([{ id: 'lab', assets: [] }])
   vi.mocked(checkSecretKey).mockImplementation(async key => ({ key, exists: true }))
   vi.mocked(fetchEnvironment).mockImplementation(async id => [lab, empty, provisioned].find(env => env.id === id)!)
-  vi.mocked(fetchAssetHistory).mockResolvedValue([])
+  vi.mocked(fetchAssetHistory).mockResolvedValue({ rows: [], total: 0 })
+  vi.mocked(fetchResolvedProfiles).mockResolvedValue({ rows: [], total: 0 })
 })
 
 afterEach(() => {
@@ -136,30 +138,28 @@ describe('EnvironmentPage', () => {
 
   it('opens the history of an asset from its card, without opening the asset', async () => {
     const snapshot = (location: string) => ({ id: 'claude', name: null, type: anthropic.type.name, data: { profile: { location } } })
-    vi.mocked(fetchAssetHistory).mockResolvedValue([
-      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: snapshot('FRA'), changes: [] },
+    vi.mocked(fetchAssetHistory).mockResolvedValue({ rows: [
       { action: 'UPDATE', changedAt: '2026-11-02T00:00:00Z', snapshot: snapshot('USA'), changes: [{ path: 'profile.location', before: 'FRA', after: 'USA' }] },
-    ])
+      { action: 'CREATE', changedAt: '2026-11-01T00:00:00Z', snapshot: snapshot('FRA'), changes: [] },
+    ], total: 2 })
     await render('/environments/lab', READER)
 
     await wrapper.find('.asset-card-history').trigger('click')
     await flushPromises()
 
-    expect(fetchAssetHistory).toHaveBeenCalledWith('lab', 'claude')
+    expect(fetchAssetHistory).toHaveBeenCalledWith('lab', 'claude', { offset: 0, limit: 10 })
     expect(document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')?.hidden).toBe(true)
     const modal = document.querySelector('.asset-history')!
     expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual([
       'Updated: profile.location', 'Created',
     ])
     expect([...modal.querySelectorAll('.status-chip.good')].map(chip => chip.textContent!.trim())).toEqual(['Current'])
-    expect(modal.querySelector('.history-entry-region')).toBeNull()
 
-    // Opened, the latest change tells what it changed from the one before it; the first one recorded has nothing before it
+    // The latest change starts opened, telling what it changed from the one before it; the first one recorded has nothing before it
     const toggles = [...modal.querySelectorAll<HTMLButtonElement>('.history-entry-toggle')]
-    toggles[0].click()
+    expect(toggles.map(toggle => toggle.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
     toggles[1].click()
     await flushPromises()
-    expect(toggles[0].getAttribute('aria-expanded')).toBe('true')
     const change = modal.querySelector('.history-entry-changes li')!
     expect([change.querySelector('.history-entry-path'), change.querySelector('.history-entry-before'), change.querySelector('.history-entry-after')].map(part => part!.textContent))
       .toEqual(['profile.location', 'FRA', 'USA'])
@@ -168,6 +168,42 @@ describe('EnvironmentPage', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(document.querySelector('.asset-history')!.closest<HTMLElement>('.asset-modal-overlay')!.hidden).toBe(true)
+  })
+
+  it('offers the resolved profiles of an asset leaving its profile to infer, behind a switch', async () => {
+    vi.mocked(fetchEnvironment).mockResolvedValue({ ...lab, assets: [{ ...anthropicAsset, inferredProfile: true }] })
+    const origin = { name: 'NODES', label: 'Inferred from nodes', description: 'From the capacity of the nodes' }
+    vi.mocked(fetchResolvedProfiles).mockResolvedValue({ rows: [
+      { validFrom: '2026-11-03T00:00:00Z', profile: { type: 'cloud' }, origin, warnings: ['No lifespan set'], changes: [{ path: 'profile.type', before: 'server', after: 'cloud' }] },
+      { validFrom: '2026-11-02T00:00:00Z', profile: null, origin: null, warnings: [], changes: null },
+    ], total: 12 })
+    await render('/environments/lab', READER)
+
+    await wrapper.find('.asset-card-history').trigger('click')
+    await flushPromises()
+    const modal = document.querySelector('.asset-history')!
+    const views = [...modal.querySelectorAll<HTMLButtonElement>('.chart-pill')]
+    expect(views.map(button => button.textContent!.trim())).toEqual(['Declared', 'Resolved'])
+    expect(modal.querySelector('.asset-history-intro')!.textContent).toContain('profiles resolved')
+
+    views[1].click()
+    await flushPromises()
+
+    expect(fetchResolvedProfiles).toHaveBeenCalledWith('lab', 'claude', { offset: 0, limit: 10 })
+    expect([...modal.querySelectorAll('.history-entry-summary')].map(summary => summary.textContent!.trim())).toEqual(['Inferred from nodes: profile.type'])
+    expect(modal.querySelector('.asset-history-gap')!.textContent).toContain('nothing resolved from it yet')
+    expect(modal.querySelector('.profile-origin')!.getAttribute('title')).toBe(origin.description)
+    expect(modal.querySelector('.asset-history-warnings')!.textContent).toContain('No lifespan set')
+    expect(modal.querySelector('.list-pager')!.textContent).toContain('1–2 of 12')
+  })
+
+  it('shows no switch for an asset declaring its profile', async () => {
+    await render('/environments/lab', READER)
+
+    await wrapper.find('.asset-card-history').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('.asset-history .chart-pill')).toBeNull()
   })
 
   it('locks provisioned environments, even for admins', async () => {

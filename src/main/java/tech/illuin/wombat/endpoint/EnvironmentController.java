@@ -1,6 +1,5 @@
 package tech.illuin.wombat.endpoint;
 
-import java.util.ArrayList;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -23,8 +22,11 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.model.AssetHistoryInfo;
+import tech.illuin.wombat.engine.context.asset.model.ResolvedProfileInfo;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistory;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetInferredProfileHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
@@ -34,6 +36,7 @@ import tech.illuin.wombat.engine.context.environment.model.EnvironmentInfo;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
 import tech.illuin.wombat.engine.workspace.UnknownWorkspaceException;
 import tech.illuin.wombat.feature.Feature;
+import tech.illuin.wombat.persistence.backend.api.repository.Page;
 import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
@@ -44,7 +47,8 @@ import java.util.List;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 /**
- * The environments, with their assets, and per asset its history. Those declared by the monitored-environments
+ * The environments, with their assets, and per asset its histories: of its definition, and of the profiles resolved
+ * from it. Those declared by the monitored-environments
  * file or a worker are provisioned, kept in sync by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler}
  * and read-only here; the others are managed through this API. Soft-deleted environments are unknown.
  * <p>
@@ -59,17 +63,20 @@ public class EnvironmentController
     private final EnvironmentService service;
     private final AssetRepository assetRepository;
     private final AssetConfigHistoryRepository historyRepository;
+    private final AssetInferredProfileHistoryRepository resolvedRepository;
     private final SecurityIdentity identity;
 
     public EnvironmentController(
         EnvironmentService service,
         AssetRepository assetRepository,
         AssetConfigHistoryRepository historyRepository,
+        AssetInferredProfileHistoryRepository resolvedRepository,
         SecurityIdentity identity
     ) {
         this.service = service;
         this.assetRepository = assetRepository;
         this.historyRepository = historyRepository;
+        this.resolvedRepository = resolvedRepository;
         this.identity = identity;
     }
 
@@ -223,15 +230,17 @@ public class EnvironmentController
     }
 
     /**
-     * The history of the asset, even deleted: each change with the asset as it was then, and the fields it changed.
-     * Impacts and costs are resolved and evaluated with the profile and the settings the asset had over the period they
-     * fall into.
+     * The history of the asset's definition, even deleted: each change with the asset as it was then, and the fields it
+     * changed from the change before, newest first.
+     *
+     * @param limit the most changes to return, every one when absent
      */
     @GET
     @Path("/{id}/assets/{assetId}/history")
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(
         responseCode = "200",
+        description = "The changes, newest first, from offset; status.metadata.total counts them all",
         content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(
@@ -242,21 +251,70 @@ public class EnvironmentController
             )
         )
     )
-    public Response<List<AssetHistoryInfo>> history(@QueryParam("workspace") String workspace, @PathParam("id") String id, @PathParam("assetId") String assetId)
+    public Response<List<AssetHistoryInfo>> history(
+        @QueryParam("workspace") String workspace,
+        @PathParam("id") String id,
+        @PathParam("assetId") String assetId,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
+        this.requireAsset(workspace, id, assetId);
+        Page<AssetConfigHistory> changes = this.historyRepository.findPageByAsset(assetId, withPrevious(offset, limit));
+        return Response.success(new Page<>(AssetHistoryInfo.page(changes.rows(), limit), changes.total()));
+    }
+
+    /**
+     * The profiles resolved from what the asset declared, even deleted, as recorded: each with where it comes from, what
+     * it had to assume, and what changed from the one before, newest first. An edit of the declared profile is followed
+     * by a gap, a profile null, until one is resolved from it.
+     *
+     * @param limit the most profiles to return, every one when absent
+     */
+    @GET
+    @Path("/{id}/assets/{assetId}/resolved-profiles")
+    @Produces(MediaType.APPLICATION_JSON)
+    @APIResponse(
+        responseCode = "200",
+        description = "The resolved profiles, newest first, from offset; status.metadata.total counts them all",
+        content = @Content(
+            mediaType = MediaType.APPLICATION_JSON,
+            schema = @Schema(
+                properties = {
+                    @SchemaProperty(name = "status", implementation = Status.class),
+                    @SchemaProperty(name = "payload", type = SchemaType.ARRAY, implementation = ResolvedProfileInfo.class)
+                }
+            )
+        )
+    )
+    public Response<List<ResolvedProfileInfo>> resolvedProfiles(
+        @QueryParam("workspace") String workspace,
+        @PathParam("id") String id,
+        @PathParam("assetId") String assetId,
+        @QueryParam("offset") @DefaultValue("0") @Min(0) int offset,
+        @QueryParam("limit") @Min(1) @Max(200) Integer limit
+    ) {
+        this.requireAsset(workspace, id, assetId);
+        Page<AssetInferredProfileHistory> rows = this.resolvedRepository.findPageByAsset(assetId, id, withPrevious(offset, limit));
+        return Response.success(new Page<>(ResolvedProfileInfo.page(rows.rows(), limit), rows.total()));
+    }
+
+    /* Asset ids are global: only this environment's assets, deleted ones included */
+    private void requireAsset(String workspace, String id, String assetId)
     {
         try {
             this.service.get(workspace, id);
-            /* Asset ids are global: only this environment's assets, deleted ones included */
-            if (this.assetRepository.findByIdOptional(assetId).filter(asset -> id.equals(asset.environmentId)).isEmpty())
-                throw new NotFoundException("Unknown asset " + assetId + " in environment " + id);
-            List<AssetHistoryInfo> history = new ArrayList<>();
-            for (AssetConfigHistory change : this.historyRepository.findByAsset(assetId))
-                history.add(AssetHistoryInfo.from(change, history.isEmpty() ? null : history.getLast()));
-            return Response.success(history);
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());
         }
+        if (this.assetRepository.findByIdOptional(assetId).filter(asset -> id.equals(asset.environmentId)).isEmpty())
+            throw new NotFoundException("Unknown asset " + assetId + " in environment " + id);
+    }
+
+    /* One more row than shown, which the last one shown is compared with */
+    private static Slice withPrevious(int offset, Integer limit)
+    {
+        return new Slice(offset, limit == null ? null : limit + 1);
     }
 
     private EnvironmentInfo toInfo(EnvironmentEntity entity)

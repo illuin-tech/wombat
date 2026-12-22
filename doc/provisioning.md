@@ -1,17 +1,19 @@
 # Environments and provisioning
 
-After launching Wombat, Environments and their assets are created from the **Environments** page, or through `api/environments` and `api/assets`.
+After launching Wombat, environments and their assets are created from the **Environments** page, or through `api/environments` and `api/assets`.
 Monitoring starts as soon as an asset is saved.
 
-Provisioning is an optional alternative: environments declared in a YAML file, kept in sync at every startup.
+Provisioning is an optional alternative: you declare environments in a YAML file, and Wombat keeps them in sync at every startup.
 It suits deployments managed as code (Helm, Pulumi, Docker Compose), where the monitored perimeter is reviewed and versioned like the rest.
+
 Both approaches can be used side by side.
 
 ## The environments file
 
-Wombat reads the file at `wombat.monitor.environments-file` (`WOMBAT_MONITOR_ENVIRONMENTS_FILE`), which defaults to `monitored/monitored-environments.yaml` relative to the working directory,
-i.e. `/deployments/monitored/monitored-environments.yaml` in the Docker image.
-When there is no file there, Wombat provisions nothing and logs it at startup:
+By default, Wombat reads the file at `monitored/monitored-environments.yaml`, relative to the working directory (i.e. `/deployments/monitored/monitored-environments.yaml` in the Docker image).
+You can point it somewhere else with `wombat.monitor.environments-file` (or `WOMBAT_MONITOR_ENVIRONMENTS_FILE`).
+
+If there is no file there, nothing is provisioned and you will see this at startup:
 
 ```
 INFO  [tech.illuin.wombat.engine.monitor.MonitorConfig] No monitored environments file at 'monitored/monitored-environments.yaml', no environment is provisioned
@@ -39,28 +41,59 @@ environments:
                 - type: constant
 ```
 
-An environment may name its `workspace`, a slug, to land in that workspace rather than the default one. A workspace
-that does not exist yet is created, named after its id.
+There are two parts to an asset:
+* its `profile` is what the asset is (e.g. a cluster's instance type and location, or the models an LLM serves)
+* its `settings` are how to reach it (e.g. a cluster's namespaces and kubeconfig)
 
-An asset holds its `profile`, what it is (e.g. a cluster's instance type and location, or the models an LLM serves), and
-its `settings`, how its modules reach it (e.g. a cluster's namespaces and kubeconfig). Each asset type is documented with its module, in the[`wombat-core` documentation](https://github.com/illuin-tech/wombat-core#core-modules).
-The [`monitored-environments.yaml.dist`](../compose/demo-standalone/monitored-environments.yaml.dist) template covers the static types, and comments a live Kubernetes cluster.
+Each asset type is documented along with its module, in the [`wombat-core` documentation](https://github.com/illuin-tech/wombat-core#core-modules).
+You can also start from the [`monitored-environments.yaml.dist`](../compose/demo-standalone/monitored-environments.yaml.dist) template, it covers the static types and has a live Kubernetes cluster in comments.
+
+An environment can also name its `workspace` (a slug), otherwise it lands in the default one.
+If that workspace doesn't exist yet, it is created and named after its id.
 
 ## What provisioning means
 
-* The file is the source of truth for what it declares. At every startup, the environments and assets it declares are created or updated, and those it no longer declares are deleted, with their history recorded.
-  Removing the file deletes them all at the next startup. Their past metrics are kept, and they come back with their history once declared again.
-* Impacts and costs are evaluated with the asset as it was declared at the time. Its `profile` keeps its own history: if you change it (e.g. after moving a cluster to other nodes), only the time after the change uses the new one. A bucket the change falls into uses the one active at its middle, and the time before the first one recorded uses that one. Its `settings` keep none: they tell how the asset is reached, and the current ones apply to any period. A profile left to infer (`type: inferred`, e.g. from a Kubernetes cluster's nodes) is inferred each time the asset is sampled, at its `period`, and recorded when it changed, so replacing a cluster's nodes leaves its past figures as they were. Editing the asset's profile starts its inferred profiles over: the next one inferred covers the time since the edit. When the profile cannot be inferred (e.g. the cluster is unreachable), the asset is still sampled, and the time without an inferred profile is reported as not inferred until one is recorded, which then covers it. Figures already computed are cached for up to 10 minutes (`wombat.evaluator.cache.expire-after-write`), so a new recording can take that long to show. A worker sends the profiles it infers with its declaration (see [distributed setup](distributed.md#inferred-profiles)). The **History** button of an asset's card shows the changes to its definition.
-* Provisioned environments and assets are read-only from the pages and the API: they show a **Provisioned** lock, and editing or deleting one is a `409`. Change the file instead.
-* The file never touches what was created from the pages or the API. Declaring an id one of them already holds fails the startup.
-* The file sets the workspace of the environments it declares: they move when it names another one. An environment also
-  declared by a worker must be in the same workspace in both, or the startup fails.
-* Wombat does not start when a provisioned asset needs a secret that no secret source provides. See [secret management](secret-management.md).
+The file is the source of truth for what it declares, so at every startup:
+* the environments and assets it declares are created or updated
+* those it no longer declares are deleted, with their history recorded (as a result, removing the file deletes them all)
+* environments move to another workspace if the file names a different one
+
+Past metrics are kept after a deletion, and an asset comes back with its history if you declare it again.
+
+Provisioned environments and assets are read-only from the pages and the API: they show a **Provisioned** lock, and trying to edit or delete one gets you a `409`.
+On the other hand, the file never touches what was created from the pages or the API.
+
+> 🚨 Wombat won't start if the file:
+> * declares an id that is already used by something created from the pages or the API
+> * declares an environment that a worker already declares in another workspace
+> * declares an asset requiring a secret that no secret source provides (see [secret management](secret-management.md))
+
+### Changing an asset over time
+
+Impacts and costs are evaluated with the asset as it was declared at the time:
+* its `profile` has a history, if you change it (e.g. after moving a cluster to other nodes) only the time after the change uses the new one
+* its `settings` don't, they only tell how the asset is reached so the current ones apply to any period
+
+When a change falls in the middle of a time bucket, the profile used is the one active at the bucket's middle.
+Anything before the first recorded profile uses that first profile.
+
+You can see the changes made to an asset with the **History** button on its card.
+
+> 💡 Computed figures are cached for up to 10 minutes (`wombat.evaluator.cache.expire-after-write`), so a new profile can take that long to show.
+
+### Inferred profiles
+
+Some profiles can be inferred by Wombat with `type: inferred`, e.g. from the nodes of a Kubernetes cluster:
+* the profile is inferred each time the asset is sampled (at its `period`), and recorded if it changed: replacing a cluster's nodes leaves its past figures as they were
+* if you edit the asset's profile, inferred profiles start over: the next one covers the time since your edit
+* if the profile can't be inferred (e.g. the cluster is unreachable), the asset is still sampled and that time is reported as not inferred, until a profile is recorded to cover it
+
+In a distributed setup, workers send the profiles they infer along with their declaration (more details [in the distributed setup section](distributed.md#inferred-profiles)).
 
 ## Workers
 
-A [worker](distributed.md#workers) serves no page nor API: its environments file tells it what to sample, along with
-the environments [managed through its API](distributed.md#environments-managed-through-the-api) if enabled, e.g. by a sidecar.
-It declares the file's environments to its aggregator, which provisions them the same way, as read-only, in the
-workspaces they name. A worker declaring an environment in another workspace than the aggregator's file or another
-worker gets a `409`.
+A [worker](distributed.md#workers) has no page to create environments from, so its environments file tells it what to sample.
+It can be completed with environments [managed through its API](distributed.md#environments-managed-through-the-api) if you enable it, e.g. for a sidecar.
+
+The worker declares the file's environments to its aggregator, which provisions them the same way: as read-only, and in the workspaces they name.
+If the aggregator's file or another worker already declares an environment in a different workspace, the worker gets a `409`.

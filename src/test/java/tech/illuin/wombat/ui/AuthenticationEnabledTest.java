@@ -223,6 +223,19 @@ public class AuthenticationEnabledTest
     }
 
     @Test
+    @TestSecurity(user = "someone", roles = "wombat-users", augmentors = PermissionAugmentor.class)
+    @OidcSecurity(claims = {
+        @Claim(key = "email", value = "someone@example.com"),
+    })
+    void user_readsSimulationsAndModulesButCannotCreateASimulation()
+    {
+        given().when().get("/simulations").then().statusCode(not(anyOf(is(401), is(403))));
+        given().when().get("/simulations/test").then().statusCode(not(anyOf(is(401), is(403))));
+        given().when().get("/modules").then().statusCode(not(anyOf(is(401), is(403))));
+        given().when().get("/simulations/new").then().statusCode(403);
+    }
+
+    @Test
     @TestSecurity(user = "boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
     @OidcSecurity(claims = {
         @Claim(key = "email", value = "boss@example.com"),

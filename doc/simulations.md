@@ -1,25 +1,28 @@
 # Simulations
 
-A **simulation** is a sandbox for estimating what systems would emit and cost: a set of asset definitions, copied from
-real assets or written from scratch, then changed freely. They are evaluated on demand, and never monitored: nothing is
-sampled for them, and their results are not stored.
+A **simulation** is a sandbox for estimating what a system would emit and cost.
+It's a set of asset definitions, copied from real assets or written from scratch, that you can change freely.
 
-Simulations are managed from the **Simulations** page, or through `api/simulation/sandbox`. The stateless
-`POST /api/simulation`, which evaluates an ad-hoc payload at once, is unrelated to them.
+Simulations are evaluated on demand and never monitored: nothing is sampled for them, and their results are not stored.
+
+You can manage them from the **Simulations** page, or through `api/simulation/sandbox`.
 
 ![screenshot.simulation.png](resources/wombat/screenshot.simulation.png)
 
+> 💡 Not to be confused with `POST /api/simulation`, which is stateless and directly evaluates the payload you give it.
+
 ## Simulations and their assets
 
-A simulation has an id, a name, a description, notes and a [reference window](#evaluation). It is created:
-* **from an existing environment** of its workspace: the assets picked are copied into it, and the environment is kept as its source;
-* **from scratch**: it starts empty.
+A simulation has an id, a name, a description, notes and a [reference window](#evaluation). There are two ways to create one:
+* **from an existing environment** of its workspace: the assets you pick are copied into it, and the environment is kept as its source
+* **from scratch**: it starts empty
 
-Assets are then added to it, either as copies of an asset of any environment, or written from scratch with any
-creatable type whose module is enabled. A simulation asset has its own notes, and its id is unique within its
-simulation only: two simulations, or two copies of one asset in a simulation, are evaluated apart.
+From there, you can add more assets, either by copying one from any environment of the same workspace, or by writing one from scratch (with any creatable type whose module is enabled).
 
-The pages don't offer some assets:
+Each asset has its own notes, and its id only has to be unique within its simulation.
+This means you can have two copies of the same asset in a simulation, they will be evaluated separately.
+
+Some assets are not offered in the pages:
 
 | Asset                   | Why                                                                                                                         |
 |-------------------------|-----------------------------------------------------------------------------------------------------------------------------|
@@ -27,14 +30,16 @@ The pages don't offer some assets:
 | Of a disabled module    | Offered once the module is enabled again. Through the API, such an asset is accepted, and evaluated as `module-disabled`.  |
 | Of a `*-simulated` type | Their identity is fixed, and their activity comes with them. The API refuses them too (400): use `llm-static` or `kubernetes-static`, whose scenarios resolve activity over any window. |
 
-A copy takes its source's id, name and description, unless given its own. Its id has any character outside `[a-z0-9_-]` replaced by `-` (a worker's
-`worker.chatbot` becomes `worker-chatbot`), and `-2`, `-3`… appended when that id is taken in the simulation.
+By default, a copy takes the id, name and description of its source. Its id may need some adjusting:
+* any character outside `[a-z0-9_-]` is replaced by `-` (e.g. a worker's `worker.chatbot` becomes `worker-chatbot`)
+* if it's already taken in the simulation, `-2`, `-3`, etc. is appended
 
 ### Copies and their source
 
-A copy is a snapshot: it does not follow its source. A copy's `source` holds the source's `assetId` and
-`environmentId` (as they were at copy time), when it was last `syncedAt`, and its `status`, from comparing their
-definitions (identities aside). An asset written from scratch has no `source`.
+A copy is a snapshot, it does not follow its source. Its `source` property lets you know where it stands:
+* the `assetId` and `environmentId` of the source, as they were when it was copied
+* when it was last synced (`syncedAt`)
+* a `status`, from comparing both definitions (identities aside)
 
 | `source.status`  | Meaning                                                                                         |
 |------------------|-------------------------------------------------------------------------------------------------|
@@ -42,17 +47,16 @@ definitions (identities aside). An asset written from scratch has no `source`.
 | `diverged`       | Either was changed since the copy was created, or last synced. The comparison can't tell which. |
 | `source-removed` | The source was deleted. The copy is kept as it is, and can no longer be synced.                 |
 
-A simulation asset belongs to no environment: unlike an environment's asset, it is served without `environmentId`.
+An asset written from scratch has no `source`. And as simulation assets don't belong to an environment, they are served without an `environmentId`.
 
-**Sync** (`POST …/assets/{assetId}/sync`) replaces the copy's definition with its source's current one, and loses the
-changes made to the copy.
-
-A **duplicate** of a simulation copies all its assets, with their links to their sources. Deleting a simulation deletes
-its assets, and leaves their sources as they are.
+From there, you can:
+* **sync** a copy (`POST …/assets/{assetId}/sync`): its definition is replaced by its source's current one, and you lose the changes you made
+* **duplicate** a simulation: all its assets are copied, with the links to their sources
+* **delete** a simulation: its assets are deleted too, their sources are left as they are
 
 ## Evaluation
 
-A simulation is evaluated once, over its **reference window**, then each result is scaled to the period shown:
+A simulation is evaluated once, over its **reference window** (a month by default), then the results are scaled to the period shown:
 
 | Period | Length   | Window ends at                 |
 |--------|----------|--------------------------------|
@@ -61,33 +65,35 @@ A simulation is evaluated once, over its **reference window**, then each result 
 | Month  | 30 days  | midnight UTC                   |
 | Year   | 365 days | midnight UTC                   |
 
-The reference window defaults to a month. Scaling is linear: a period's results are the window's times
-`period / window`, the `factors` of the response. From a month, a day is 1/30 of it and a year 365/30.
+Scaling is linear, results are simply multiplied by `period / window` (the `factors` of the response).
+For instance with a month as reference window, a day is 1/30 of it and a year 365/30.
 
-The window shifts the results:
-* A copy of a monitored asset reads the activity recorded over the window. A short window follows the latest activity,
-  but whatever happened in it (a peak, a quiet weekend, an outage) is scaled as if it lasted the whole period. A longer
-  window smooths those out, and follows recent changes more slowly.
-* Where the window has no recorded activity, it counts as none, which lowers the results. The **coverage** of an asset
-  is the share of the window's hours (for a day) or days with activity. The page notes it for measured types under
-  100%: there, a gap means missing data rather than a quiet hour of a scenario.
-* A modeled asset computes its activity from its scenarios, so the window only matters for a scenario that varies over
-  a longer cycle than the window.
+### Choosing a window
 
-The impact and the cost are computed once per asset and evaluation, over the whole window, whatever its length; the
-coverage takes one more activity query. Nothing is cached: each evaluation builds the asset's components
-afresh, from its definition as stored, on the core deployed at that moment (see [modules](modules.md)).
+The window has an influence on the results, depending on the asset.
+
+If it is a copy of a monitored asset, it uses the activity recorded over the window:
+* a short window follows the latest activity, but whatever happened in it (a peak, a quiet weekend, an outage) is scaled as if it lasted the whole period
+* a longer window smooths those out, but is slower to reflect recent changes
+* if the window has gaps in its recorded activity, they count as no activity, which lowers the results
+
+If it is a modeled asset, its activity is computed from its scenarios, so the window only matters if a scenario varies over a longer cycle.
+
+To help you spot gaps, each asset has a **coverage**: the share of the window's days (or hours, for a day) with activity.
+The page shows it for measured types when it's under 100%, as it means data is missing. For a scenario, it could just be a quiet hour.
+
+> 💡 Nothing is cached: each evaluation builds the asset's components from its stored definition, on the core deployed at that moment (see [modules](modules.md)).
+> The impact and cost are computed once per asset over the whole window, whatever its length, and the coverage takes one more activity query.
 
 ### Identities
 
-An evaluation reads a copy's activity under its source's identity, `(source id, source environment, type)`, so that it
-finds the source's metrics. Everything else, the impact, the cost and the activity of an asset written from scratch, is
-computed under an identity of the simulation asset's own, internal to the app and never served. Each asset is evaluated
-with components built for it alone, so the changes made to a copy never reach the dashboard, nor `api/impact`.
+To find the metrics of its source, a copy's activity is read under the source's identity: `(source id, source environment, type)`.
 
-> **Caveat:** metrics are looked up by asset id alone. An asset written from scratch, of a measured type with a default
-> resolver (`llm-prometheus`, `kubernetes-api`…), would read the metrics of any real asset with the same id. Such an
-> asset has no data source of its own, so it is an odd case; a core fix will scope the lookups to the environment.
+Everything else (the impact, the cost, and the activity of an asset written from scratch) is computed under an identity of its own, which is internal to the app and never served.
+Each asset is evaluated with its own components, so the changes you make to a copy never reach the dashboard, nor `api/impact`.
+
+> 🚨 Metrics are looked up by asset id alone, so an asset written from scratch with a measured type (`llm-prometheus`, `kubernetes-api`, etc.) would read the metrics of a real asset with the same id.
+> That's an odd case, as such an asset has no data source of its own. A fix in core will scope the lookups to the environment.
 
 ### Results
 
@@ -100,8 +106,11 @@ Each asset gets a status:
 | `module-disabled` | The deployed core has no module for its type, e.g. disabled since the asset was created.  |
 | `error`           | The evaluation failed, e.g. a provider refused it: `message` tells why.                   |
 
-`POST /api/simulation/sandbox/{id}/evaluation` returns, for the scopes asked (`IMPACT`, `COST`, both by default) and an
-optional `referenceWindow` overriding the simulation's:
+You can run an evaluation with `POST /api/simulation/sandbox/{id}/evaluation`. It has two optional parameters:
+* the scopes you want (`IMPACT`, `COST`, both by default)
+* a `referenceWindow`, to override the simulation's
+
+And here is what you get:
 
 ```
 {
@@ -118,13 +127,14 @@ optional `referenceWindow` overriding the simulation's:
 }
 ```
 
-The server does all the scaling: a client reads the period it shows and never multiplies anything. Only the
-standardized figures are scaled, the footprints and the costs, the asset's and each service's; the details of `result`
-(requests, CPU load…) cover the window, and leave out the asset's identity, which `id` gives.
+The server does all the scaling, so you never have to multiply anything: just read the period you need.
 
-A cost is a list with one amount per currency (`{ value, currency }`, an ISO 4217 code), summed per currency and never
-converted. It is null when the cost is not evaluated, and empty when nothing was priced: no module prices assets yet, so
-the page shows "Not computed".
+Only the standardized figures are scaled, i.e. the footprints and costs of the asset and of each service.
+The details in `result` (requests, CPU load, etc.) cover the window, and leave out the asset's identity since you already have its `id`.
+
+A cost is a list with one amount per currency (`{ value, currency }`, with an ISO 4217 code). Amounts are summed per currency, and never converted. It is:
+* null if you didn't ask for the cost
+* empty if nothing was priced, i.e. no module could price the asset (the page shows "Not computed")
 
 ## Permissions
 
@@ -135,13 +145,13 @@ the page shows "Not computed".
 | `ui.simulations.read`   | The Simulations pages                                                     | Every role       |
 | `ui.simulations.manage` | Creating simulations from the pages, and editing them                     | `admin`          |
 
-Copying assets also takes `api.asset.read`, and only the assets visible to the caller can be copied. Writing is
-admin-only for the reason asset writes are: an asset is evaluated with the app's secrets, and someone able to point a
-copy's endpoint and secret reference anywhere could send a stored secret out. See [access control](access-control.md).
+Copying assets also requires `api.asset.read`, and you can only copy the assets you can see.
+
+> 🚨 Writing is admin-only for the same reason as for regular assets: they are evaluated with the app's secrets, so someone able to change a copy's endpoint and secret reference could send a stored secret anywhere (see [access control](access-control.md)).
 
 ## API
 
-All under `api/simulation/sandbox`:
+All of these are under `api/simulation/sandbox`:
 
 | Method   | Path                              | Does                                                      |
 |----------|-----------------------------------|-----------------------------------------------------------|
@@ -159,4 +169,4 @@ All under `api/simulation/sandbox`:
 | `DELETE` | `/{id}/assets/{assetId}`          | Removes an asset                                          |
 | `POST`   | `/{id}/assets/{assetId}/sync`     | Syncs a copy with its source                              |
 
-The schemas are in the OpenAPI document (`api/openapi`).
+You will find the schemas in the OpenAPI document (`api/openapi`).

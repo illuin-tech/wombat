@@ -1,9 +1,12 @@
 # Telemetry of Wombat itself
 
-Wombat's own metrics (JVM, HTTP server, datasources, Wombat's meters) and logs can be collected in two ways:
+Wombat has its own metrics (JVM, HTTP server, datasources, Wombat's meters) and logs, there are two ways to collect them:
+* **pull**: Prometheus scrapes `/q/metrics`, and a log collector reads the container's stdout. This is always on, and enough for a single instance
+* **push over OTLP**: each instance sends its metrics and logs to an [OpenTelemetry](https://opentelemetry.io/) (OTLP) endpoint. This is off by default
 
-- **Pull:** Prometheus scrapes `/q/metrics`, and a log collector reads the container's stdout. This is always on, and it is enough for a single instance.
-- **Push over OTLP:** each instance sends its metrics and logs to an [OpenTelemetry](https://opentelemetry.io/) (OTLP) endpoint itself. This is off by default. It suits a [distributed setup](distributed.md): workers on other clusters push to one backend next to the aggregator, with no agent beside them and nothing to scrape across networks.
+Pushing is a good fit for a [distributed setup](distributed.md): workers on other clusters can push to a single backend next to the aggregator, without an agent beside them or anything to scrape across networks.
+
+Both can be used at once, `/q/metrics` is still served when the export is on.
 
 ## Enabling the OTLP export
 
@@ -28,7 +31,7 @@ quarkus:
         interval: 60s  # the default
 ```
 
-As environment variables, e.g. in Kubernetes:
+Or with environment variables, e.g. in Kubernetes:
 
 | Variable                                       | Example                                            |
 |------------------------------------------------|----------------------------------------------------|
@@ -37,11 +40,12 @@ As environment variables, e.g. in Kubernetes:
 | `QUARKUS_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`     | `https://telemetry.example.com/otlp`               |
 | `QUARKUS_OTEL_EXPORTER_OTLP_HEADERS`           | `authorization=Basic …` (from a Secret)            |
 
-With a single OTLP endpoint for both signals, such as an OpenTelemetry Collector or Grafana Alloy, set `quarkus.otel.exporter.otlp.endpoint` alone.
+If you have a single OTLP endpoint for both signals (e.g. an OpenTelemetry Collector or Grafana Alloy), you only need to set `quarkus.otel.exporter.otlp.endpoint`.
 
-The export is over HTTP (`http/protobuf`), the protocol that Prometheus' and Loki's receivers accept. Set `quarkus.otel.exporter.otlp.protocol=grpc` for a gRPC receiver. Traces are not exported.
+The export goes over HTTP (`http/protobuf`), which is what the Prometheus and Loki receivers accept.
+For a gRPC receiver, set `quarkus.otel.exporter.otlp.protocol=grpc`.
 
-`/q/metrics` is still served with the export on: both can be used at once.
+> 💡 Only metrics and logs are exported, not traces.
 
 ## Telling the nodes apart
 
@@ -54,9 +58,12 @@ Each instance adds its identity to the OpenTelemetry resource of everything it e
 | `wombat.mode`         | `standalone`, `aggregator` or `worker`                  |
 | `wombat.worker.id`    | the worker's `wombat.worker.id`, on workers only        |
 
-Add your own attributes with `quarkus.otel.resource.attributes`, e.g. `cluster=paris`.
+You can add your own with `quarkus.otel.resource.attributes`, e.g. `cluster=paris`.
 
-**In Prometheus,** resource attributes go to the `target_info` series by default. To get them as labels on every series instead, promote them:
+### In Prometheus
+
+By default, resource attributes go to the `target_info` series.
+To get them as labels on every series instead, you need to promote them:
 
 ```yaml
 otlp:
@@ -65,15 +72,20 @@ otlp:
 
 With the Prometheus Operator, this is `spec.otlp.promoteResourceAttributes`.
 
-**In Loki,** `service.name` becomes a stream label by default. List `wombat.worker.id` in `limits_config.otlp_config.resource_attributes` to make it one too.
+### In Loki
+
+By default, `service.name` becomes a stream label.
+To do the same with `wombat.worker.id`, add it to `limits_config.otlp_config.resource_attributes`.
 
 ## Receivers
 
-- **Prometheus:** start it with `--web.enable-otlp-receiver`, or set `spec.enableOTLPReceiver: true` with the Prometheus Operator. Metrics are received on `/api/v1/otlp/v1/metrics`.
-- **Loki 3:** OTLP is on by default. Logs are received on `/otlp/v1/logs`.
-- Both receivers trust their callers. When they are exposed outside the cluster, put them behind an ingress with authentication, and set the matching `headers` on the instances.
+* **Prometheus**: start it with `--web.enable-otlp-receiver` (or `spec.enableOTLPReceiver: true` with the Prometheus Operator), metrics are received on `/api/v1/otlp/v1/metrics`
+* **Loki 3**: OTLP is on by default, logs are received on `/otlp/v1/logs`
+
+> 🚨 Both receivers trust their callers.
+> If you expose them outside the cluster, put them behind an ingress with authentication and set the matching `headers` on the instances.
 
 ## Limits
 
-- **Outages:** the exporter retries and buffers in memory only. Metrics and logs produced while the endpoint is unreachable for longer than its retries are lost, and so are those still buffered when the instance stops.
-- **Metric names:** metrics are converted by Micrometer's OpenTelemetry bridge, then translated by the receiver. Prometheus adds unit and `_total` suffixes, so names can differ slightly from those of `/q/metrics`.
+* **outages**: the exporter only retries and buffers in memory, so you will lose what was produced if the endpoint stays unreachable for longer than its retries, or if the instance stops before its buffer is sent
+* **metric names**: metrics go through Micrometer's OpenTelemetry bridge, then get translated by the receiver. Prometheus adds unit and `_total` suffixes for instance, so names can differ slightly from those of `/q/metrics`

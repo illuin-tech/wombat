@@ -1,8 +1,9 @@
 # Distributed setup
 
-A single Wombat can sample every environment it reaches. When environments live in networks it cannot reach (separate
-clusters, private VPCs), run a **worker** next to each of them and have them push their metrics to one **aggregator**,
-which serves the dashboard and the HTTP API for all of them.
+A single Wombat can sample every environment it can reach.
+
+But when some of your environments live in networks it can't reach (separate clusters, private VPCs), you can run a **worker** next to each of them.
+Workers push their metrics to one **aggregator**, which serves the dashboard and the HTTP API for everyone.
 
 ```mermaid
 flowchart LR
@@ -20,7 +21,7 @@ flowchart LR
     AGGREGATOR ==> DB
 ```
 
-Every instance runs the same image, in one of three modes set by `wombat.mode` (`WOMBAT_MODE`):
+Every instance runs the same image, in one of three modes set by `wombat.mode` (or `WOMBAT_MODE`):
 
 | Mode                   | Samples its environments | Writes metrics to   | Accepts `POST /api/workers/{worker}/metrics` |
 |------------------------|--------------------------|---------------------|-----------------------------|
@@ -30,7 +31,7 @@ Every instance runs the same image, in one of three modes set by `wombat.mode` (
 
 ### Features
 
-The mode also sets which functionalities an instance serves:
+The mode also determines what an instance serves:
 
 | Feature     | Serves                                                                         | `standalone` | `aggregator` | `worker` |
 |-------------|--------------------------------------------------------------------------------|--------------|--------------|----------|
@@ -39,15 +40,13 @@ The mode also sets which functionalities an instance serves:
 | `api-write` | `POST /api/workers/{worker}/metrics`, `PUT /api/workers/{worker}/environments` |              | ✓            |          |
 | `admin`     | `/api/users`, `/api/keys`, `/api/secrets`                                      | ✓            | ✓            |          |
 
-A worker whose environments are also [managed through its API](#environments-managed-through-the-api) serves
-`/api/environments` and `/api/assets`, and nothing else.
+A few things to note:
+* the endpoints of a disabled feature are not registered at all: they answer `404` and are left out of the OpenAPI document (`/api/openapi`)
+* `api-write` only covers what workers push, so only an aggregator serves it. Endpoints for managing an instance (users, API keys, secrets) fall under `admin`, so a standalone instance can still be administered
+* if a worker's environments are also [managed through its API](#environments-managed-through-the-api), it serves `/api/environments` and `/api/assets`, and nothing else
+* `/q/*` is always served. By default a worker serves nothing else, so it needs no authentication
 
-`api-write` only covers what workers push, so only an aggregator serves it. The endpoints managing an instance (users,
-API keys, secrets) write too, but fall under `admin`, so that a standalone instance can still be administered.
-
-The endpoints of a disabled feature are not registered: they answer `404` and are left out of the OpenAPI document
-(`/api/openapi`). `/q/*` is never gated: a worker serves nothing else, so it needs no authentication. The features are
-resolved once at startup and logged.
+Features are resolved once at startup, you will find them in the logs.
 
 ## Aggregator
 
@@ -55,70 +54,66 @@ resolved once at startup and logged.
 WOMBAT_MODE=aggregator
 ```
 
-An aggregator stores and serves what its workers send: the environments they declare, on
-`PUT /api/workers/{worker}/environments` with the profiles they infer (see [inferred profiles](#inferred-profiles)), and
-the metrics they sample, on `POST /api/workers/{worker}/metrics`. It samples nothing
-itself, not even the assets of its own environments file: to also sample environments next to the aggregator, run a
-worker there.
+An aggregator stores and serves what its workers send:
+* the environments they declare, on `PUT /api/workers/{worker}/environments` (with the [profiles they infer](#inferred-profiles))
+* the metrics they sample, on `POST /api/workers/{worker}/metrics`
 
-The endpoints require the `api.environment.write` and `api.metric.write` permissions: create an API key
-holding both for the workers, from the **API keys** page or `POST /api/keys`.
+These endpoints require the `api.environment.write` and `api.metric.write` permissions, so you'll need to create an API key with both for your workers, from the **API keys** page or `POST /api/keys`.
 
-A worker already aggregated its metrics over its own 5-minute sampling window, so the aggregator saves them to its
-database as soon as it receives them, as they are, at the start of the worker's window (`window.start`, on the worker's
-clock). They are then compacted like any other row (see [compaction](compaction.md)), including those of a window the
-aggregator already compacted.
+> 💡 An aggregator samples nothing itself, not even the assets of its own environments file.
+> If you want to sample environments next to it, run a worker there.
 
-The asset types must be ones the aggregator has an active module for: the metrics of an asset whose type has none are
-skipped and reported back to the worker in the response status, while the other metrics of the request are saved. A
-malformed request (e.g. an unknown metric family, a missing asset, a missing or reversed window) is still rejected with
-`400`, and nothing from it is saved.
+### Received metrics
 
-A module turned off on the aggregator, from **Settings > Modules**, applies to the next push: no core redeploy is needed
-for the metrics of its assets to be skipped. See [modules](modules.md).
+Workers aggregate their metrics over a 5-minute sampling window before sending them.
+The aggregator saves them as they are, as soon as it gets them, at the start of the worker's window (`window.start`, on the worker's clock).
+From there, they are [compacted](compaction.md) like any other row, even if the aggregator had already compacted that window.
+
+Not everything is accepted though:
+* if the aggregator has no active module for an asset's type, its metrics are skipped and reported in the response status, while the rest of the request is saved
+* if the request is malformed (e.g. an unknown metric family, a missing asset, a missing or reversed window), it is rejected with a `400` and nothing is saved
+
+When you turn off a module from **Settings > Modules**, the metrics of its assets are skipped from the next push on, without a core redeploy (more details [in the modules section](modules.md)).
 
 ### Declared environments
 
-Each provisioned asset belongs to the declaration it comes from: the aggregator's own `wombat.monitor.environments-file`, if
-it has one (see [provisioning](provisioning.md)), or one worker. The aggregator also holds the environments and assets
-created from its pages or its API, which no declaration touches.
-The aggregator identifies the assets of a worker as `workerId.assetId` (e.g. `east.cluster`): two workers declaring the
-same asset id declare two assets, listed apart on the dashboard, whose metrics stay apart. The metrics a worker pushes
-go to its own assets the same way.
-Declarations can share an environment: the aggregator's file typically holds the assets without a source, such as
-Anthropic, whose activity is queried from its usage API by the instance evaluating it, next to the clusters a worker
-declares in the same environment.
+An aggregator's environments and assets can come from:
+* its own environments file (`wombat.monitor.environments-file`), if it has one (see [provisioning](provisioning.md))
+* its workers, each of them making its own declaration
+* its pages or its API, which no declaration will touch
 
-* A worker's declaration replaces its previous one: the assets it no longer declares are deleted, the others created or
-  updated, with their history recorded like those of the file.
-* Declaring an asset whose `workerId.assetId` the aggregator's file already declares is rejected with `409`, and nothing
-  from that declaration is applied. The aggregator's file takes over such assets at its next startup instead.
-* A worker only declares assets it samples: each must have an asset type the aggregator has a module for, and be
-  monitorable. Anything else (an unknown type, an asset without a source such as Anthropic) is rejected with `400`, and
-  nothing from that declaration is applied. Assets without a source belong in the aggregator's file.
-* An asset whose module the aggregator disabled is still declared: its metrics are skipped when pushed, see above.
-* The aggregator does not check the secrets of declared assets: those of a sampled asset (e.g. a Prometheus password)
-  are used by its source, on the worker, and the aggregator does not need to know them.
-* An environment is disabled once no declaration holds it, nor any of its assets.
+Each provisioned asset belongs to the declaration it comes from.
+For workers, the aggregator identifies assets as `workerId.assetId` (e.g. `east.cluster`), so two workers can declare the same asset id: they will be listed apart on the dashboard, and their metrics stay apart.
+
+Declarations can share an environment.
+Typically, the aggregator's file holds the assets without a source, next to the clusters declared by a worker in the same environment. Anthropic is one of them: its activity is queried from its usage API by the instance evaluating it.
+
+When a worker sends a declaration:
+* it replaces the previous one: assets it no longer declares are deleted, the others are created or updated, with their history recorded like those of the file
+* assets of a disabled module are still declared, only their metrics are skipped
+* secrets are not checked: those of a sampled asset (e.g. a Prometheus password) are used on the worker, the aggregator doesn't need to know them
+* an environment is disabled once no declaration holds it, nor any of its assets
+
+A declaration can also be rejected, in which case nothing from it is applied:
+* with a `409` if the aggregator's file already declares one of its `workerId.assetId`
+* with a `400` if one of its assets has a type the aggregator has no module for, or can't be monitored (e.g. Anthropic). Assets without a source belong in the aggregator's file
+
+> 💡 If you add an asset that a worker already declares to the aggregator's file, the file takes over at the aggregator's next startup.
 
 ### Inferred profiles
 
-A cluster whose profile is left to infer has it inferred from its nodes, which only the worker sampling it reaches. So
-the worker infers it each time it samples the cluster, and sends the last one it inferred with each declaration; the
-aggregator records it under the worker's asset when it changed (see [provisioning](provisioning.md)).
+Some clusters have their profile inferred from their nodes, which only the worker sampling them can reach.
+So the worker infers the profile each time it samples the cluster, and sends the last one with each declaration. The aggregator then records it if it changed (see [provisioning](provisioning.md#inferred-profiles)).
 
-* A worker declares its environments every minute, with the last profiles it inferred, so a change in the cluster
-  reaches the aggregator within the cluster's `period` and a minute.
-* A profile sent for an asset the declaration does not hold is skipped.
-* Until the first profile of an asset is recorded, the aggregator cannot evaluate it: it never infers a profile itself,
-  and reports the asset's periods as not inferred. The first one recorded covers them.
-* A profile travels as its module writes it, along with its origin and warnings: the aggregator reads it with the same
-  module, and skips one its module cannot read.
+In practice:
+* workers declare their environments every minute, so a change in the cluster reaches the aggregator within the cluster's `period` plus a minute
+* the aggregator never infers a profile itself: until it gets the first one, the asset's periods are reported as not inferred. That first profile will cover them
+* a profile is sent as its module writes it, along with its origin and warnings, and is read by the same module on the aggregator
+* profiles are skipped if the module can't read them, or if the declaration doesn't hold their asset
 
 ## Workers
 
-A worker samples its environments as usual, declares them to the aggregator, and writes the metrics of each closed
-window to the aggregator instead of its database:
+A worker samples its environments as usual, but it declares them to the aggregator and sends its metrics there instead of its database:
 
 ```sh
 WOMBAT_MODE=worker
@@ -129,76 +124,93 @@ WOMBAT_WORKER_AGGREGATOR_TIMEOUT=30s  # optional, connect and read timeout of ea
 WOMBAT_WORKER_AGGREGATOR_PROXY_URL=http://proxy.example.com:3128  # optional, HTTP proxy to reach the aggregator through
 ```
 
-The aggregator cannot tell two workers sharing an id apart: each declaration replaces the other's assets, and their metrics are mixed. Give every worker its own id.
+> 🚨 Give every worker its own id, the aggregator can't tell apart two workers sharing one: each declaration would replace the other's assets, and their metrics would be mixed.
 
-A worker serves no page nor API, so its `wombat.monitor.environments-file` is what it samples, along with the
-environments [managed through its API](#environments-managed-through-the-api) if enabled.
-It declares them all within a minute of its startup, then again every minute: declaring unchanged environments changes nothing, and an aggregator started after its workers, or restored from a backup, catches up within a minute.
-A declaration that fails is logged, and the next one tries again. Removing an asset from the worker's file removes it from the aggregator at the worker's next startup.
+What a worker samples comes from its `wombat.monitor.environments-file`, along with the environments [managed through its API](#environments-managed-through-the-api) if you enabled it.
 
-No metric is written to the worker's database, so a worker always runs on an in-memory SQLite database, whatever its `persistence.backend.mode` setting.
+It declares them within a minute of its startup, then again every minute:
+* declaring unchanged environments changes nothing
+* an aggregator started after its workers, or restored from a backup, catches up within a minute
+* if a declaration fails, it is logged and the next one tries again
+* if you remove an asset from the worker's file, it is removed from the aggregator at the worker's next startup
 
-A worker enables every module it detects and currently cannot turn them off: it will only declare to the aggregator the assets it samples. The worker deploys its own core at startup, and does not take part in the [core deployments](modules.md#replicas) of the aggregator.
+Metrics are sent once per window, in at most one request per metric family.
+If a push fails (aggregator unreachable, rejected key), it is retried a few times on network errors, then logged and dropped: the worker does not buffer the windows it couldn't send.
 
-Each window is sent in at most one request per metric family. A push that fails (aggregator unreachable, rejected key) is retried a few times on network errors, then logged and dropped: the worker does not buffer windows it could not send.
+Some things also work differently on a worker:
+* nothing is written to its database, so it always runs on an in-memory SQLite, whatever its `persistence.backend.mode`
+* it enables every module it detects, and there is currently no way to turn them off
+* it deploys its own core at startup, and doesn't take part in the aggregator's [core deployments](modules.md#replicas)
 
 ### Environments managed through the API
 
-When some environments of a worker are only known at runtime, e.g. one per namespace of its cluster, a process next to
-it (a sidecar listing the namespaces) can manage them through the worker's `/api/environments` and `/api/assets`, on
-top of those of the environments file:
+Sometimes, the environments of a worker are only known at runtime, e.g. one per namespace of its cluster.
+In that case, a process next to the worker (like a sidecar listing the namespaces) can manage them through the worker's `/api/environments` and `/api/assets`, on top of those of the environments file:
 
 ```sh
 WOMBAT_WORKER_ENVIRONMENTS_API=true   # default: false
 ```
 
-* These are the same endpoints as on a standalone instance or an aggregator: e.g. `POST /api/environments`
-  (`{"id": "payments", "name": "payments"}`), then `POST /api/assets`:
-  ```json
-  {"id": "payments-cluster", "environmentId": "payments", "name": "payments", "type": "tech.illuin.wombat-module.kubernetes-api",
-   "properties": {"settings": {"auth": {"type": "kubeconfig", "key": "kubeconfig"}, "namespaces": ["payments"]},
-                  "profile": {"provider": "aws", "instanceType": "c5.xlarge", "location": "FRA", "lifespan": 43800}}}
-  ```
-  The worker samples a created asset from its next heartbeat, an updated or deleted one once its change is applied
-  (within a minute), and declares its environments to the aggregator within a minute.
-* The file's environments and assets are provisioned, so read-only through the API (`409`), but a file's environment
-  can hold assets created through the API. The assets created through the API are those with `provisioned: false` in
-  `GET /api/assets`.
-* Only create assets the worker samples (a monitorable type, with its secrets in a secret source of the worker): the
-  aggregator rejects a declaration holding an asset that is not monitorable, so the worker's declarations fail until it
-  is deleted.
-* The worker's database is in memory: after a restart, it only holds the file's environments until the managing process
-  creates its own again, and a declaration made meanwhile deletes them on the aggregator. The next declaration
-  restores them with their history and metrics, provided their ids are stable (e.g. derived from the namespace), so
-  have the managing process create them as soon as the worker is ready.
-* The endpoints require `api.environment.*` and `api.asset.*` permissions when authentication is on. API keys live in
-  the worker's in-memory database, which a worker cannot administer: run the worker without authentication, and
-  restrict who reaches its port (e.g. with a NetworkPolicy) when the process runs in the same pod.
+These are the same endpoints as on a standalone instance or an aggregator. First, create the environment with `POST /api/environments`:
+
+```json
+{"id": "payments", "name": "payments"}
+```
+
+Then, its assets with `POST /api/assets`:
+
+```json
+{"id": "payments-cluster", "environmentId": "payments", "name": "payments", "type": "tech.illuin.wombat-module.kubernetes-api",
+ "properties": {"settings": {"auth": {"type": "kubeconfig", "key": "kubeconfig"}, "namespaces": ["payments"]},
+                "profile": {"provider": "aws", "instanceType": "c5.xlarge", "location": "FRA", "lifespan": 43800}}}
+```
+
+The worker samples a new asset from its next heartbeat, takes updates and deletions into account within a minute, and declares everything to the aggregator within a minute.
+
+A few things to note:
+* what comes from the file is read-only through the API (`409`), but you can create assets in one of the file's environments
+* assets created through the API have `provisioned: false` in `GET /api/assets`
+* only create assets the worker can sample (a monitorable type, with its secrets in one of the worker's secret sources). If an asset can't be monitored, the aggregator rejects the worker's declarations until you delete it
+
+> 🚨 The worker's database is in memory, so after a restart it only knows the file's environments, and a declaration made at that point deletes the others on the aggregator.
+> They come back with their history and metrics on the next declaration, provided their ids are stable (e.g. derived from the namespace), so have your process create them again as soon as the worker is ready.
+
+When authentication is on, these endpoints require the `api.environment.*` and `api.asset.*` permissions.
+But API keys live in the database, and a worker has no way to administer them: run it without authentication, and restrict who can reach its port instead (e.g. with a NetworkPolicy, when your process runs in the same pod).
 
 ## Upgrading
 
-Run the same version of Wombat on the aggregator and its workers, and upgrade them together. A worker declares its assets
-in the layout of its own version, and an aggregator whose version has another layout rejects the declaration with `400`.
+Run the same version of Wombat on the aggregator and its workers, and upgrade them together.
+A worker declares its assets in the layout of its own version, if the aggregator's version has another one the declaration is rejected with a `400`.
 
-While it rejects them, the aggregator keeps the environments, assets and inferred profiles it last recorded, and saves the
-metrics it receives; the worker logs `Failed to declare environments to the aggregator` every minute. Either side can be
-upgraded first: once their versions match, the worker's next declaration is applied, within a minute.
+You can start with either side. In the meantime:
+* the aggregator keeps the environments, assets and inferred profiles it last recorded, and still saves the metrics it receives
+* the worker logs `Failed to declare environments to the aggregator` every minute
+
+Once their versions match, the worker's next declaration goes through within a minute.
 
 ## Replicas
 
 Instances sharing one database share their modules' state, and converge on the same [core deployment](modules.md#replicas) within a poll interval of a redeploy.
 
-Sampling orchestration is not shared between instances, though: so each `standalone` or `worker` instance samples every asset it is  given.
+Sampling orchestration is not shared between instances, though: each `standalone` or `worker` instance samples every asset it is given.
 
 > ⚠️ In the near future Wombat will gain an orchestration layer for accommodating multi-tenant standalone/aggregator instances ; for now this is only partially supported. If this is something you need please reach out to us.
 
 ## Monitoring the nodes
 
-Each instance serves its own metrics on `/q/metrics`. Workers usually run on other clusters, so it's easier for each node to push its metrics and logs to one backend next to the aggregator over OpenTelemetry. Every node tags them with its `wombat.mode` and `wombat.worker.id`: see [Telemetry](telemetry.md).
+Each instance serves its own metrics on `/q/metrics`.
+
+As workers usually run on other clusters, it's easier to have each node push its metrics and logs to a single backend next to the aggregator, over OpenTelemetry.
+Every node tags them with its `wombat.mode` and `wombat.worker.id` (more details [in the telemetry section](telemetry.md)).
 
 ## Running it locally
 
-[`compose/demo-distributed/compose.yaml`](../compose/demo-distributed/compose.yaml) runs a ready-made setup: an aggregator on port `8080` and two workers, `east` on `8081` and `west` on `8082`, next to the Boavizta and Ecologits APIs.
+You can find a ready-made setup in [`compose/demo-distributed/compose.yaml`](../compose/demo-distributed/compose.yaml). It will let you run:
+* an aggregator on port `8080`
+* two workers, `east` on `8081` and `west` on `8082`
+* local Boavizta & Ecologits APIs
+
 Each instance reads its `monitored-environments.yaml` from its own directory of `compose/demo-distributed`:
 
 | Instance      | Samples        | Declares                      |
@@ -207,41 +219,49 @@ Each instance reads its `monitored-environments.yaml` from its own directory of 
 | `worker-east` | `east-cluster` | `east.east-cluster` in `east` |
 | `worker-west` | `west-cluster` | `west.west-cluster` in `west` |
 
-The Anthropic asset has no source, so the aggregator declares it itself, and needs its admin key. Workers only need
-what their sources use.
+The Anthropic asset has no source, so the aggregator declares it itself and needs its admin key. Workers only need what their sources use.
 
-1. Create the environments of each instance from its template, then edit the clusters (`namespaces`, `profile`) and the
-   Anthropic asset to match yours. A cluster's `profile` may be left to infer: its worker infers it and sends it to the
-   aggregator, see [inferred profiles](#inferred-profiles).
-   ```sh
-   for node in aggregator worker-east worker-west; do
-     cp compose/demo-distributed/$node/monitored-environments.yaml.dist compose/demo-distributed/$node/monitored-environments.yaml
-   done
-   ```
-2. Give each worker the kubeconfig of its cluster, as the secret its asset names in `auth.key`:
-   `compose/demo-distributed/worker-east/secrets/kubeconfig-east` and
-   `compose/demo-distributed/worker-west/secrets/kubeconfig-west`. Each worker reads its `secrets` directory as a
-   secret source (`WOMBAT_SECRET_DIRECTORY_PATH` in `compose.yaml`). The aggregator never reads them.
-3. Start the setup, from the latest `illuin/wombat` image of Docker Hub:
-   ```sh
-   ANTHROPIC_ADMIN_KEY=<admin key> docker compose -f compose/demo-distributed/compose.yaml up
-   ```
-   The aggregator does not start without the admin key, since its environments file declares the Anthropic asset.
-   Its database lands in `compose/demo-distributed/aggregator/data`.
-4. Open the aggregator's dashboard at http://localhost:8080. The clusters are listed as soon as their worker started,
-   and show activity once a window went all the way through, about 10 to 15 minutes after the start:
-   * each worker samples every 10 seconds, and pushes each 5-minute window after it closes (Micrometer publishes at a
-     random point of the following window);
-   * the aggregator saves what it received right away, at the start of the worker's window;
-   * its compaction, set to 5-minute windows in `compose.yaml`, folds the rows a minute later.
+**1. Create the environments** of each instance from their templates:
 
-   Meanwhile, `http://localhost:8081/q/metrics` (or `8082`) shows what a worker sampled in its window in progress,
-   under `wombat_k8s_*`.
+```sh
+for node in aggregator worker-east worker-west; do
+  cp compose/demo-distributed/$node/monitored-environments.yaml.dist compose/demo-distributed/$node/monitored-environments.yaml
+done
+```
 
-The aggregator runs without authentication here, so the workers' API key is a placeholder. To try it with
-authentication, enable the `oidc` profile on the aggregator (see [access control](access-control.md)), create a key
-holding `api.metric.write` and `api.environment.write` on its **API keys** page, and start the setup with it as
-`WOMBAT_WORKER_API_KEY`.
+Then, edit the clusters (`namespaces`, `profile`) and the Anthropic asset to match yours.
+You can also set a cluster's profile to `type: inferred`, its worker will infer it and send it to the aggregator (see [inferred profiles](#inferred-profiles)).
+
+**2. Give each worker the kubeconfig** of its cluster, as the secret named by its asset in `auth.key`:
+* `compose/demo-distributed/worker-east/secrets/kubeconfig-east`
+* `compose/demo-distributed/worker-west/secrets/kubeconfig-west`
+
+Each worker uses its `secrets` directory as a secret source (`WOMBAT_SECRET_DIRECTORY_PATH` in `compose.yaml`), the aggregator never reads them.
+
+**3. Start everything up**, using the latest `illuin/wombat` image from Docker Hub:
+
+```sh
+ANTHROPIC_ADMIN_KEY=<admin key> docker compose -f compose/demo-distributed/compose.yaml up
+```
+
+The aggregator won't start without the admin key, since its environments file declares the Anthropic asset.
+Its database lands in `compose/demo-distributed/aggregator/data`.
+
+**4. Open the dashboard** of the aggregator at http://localhost:8080.
+
+The clusters are listed as soon as their worker has started, but you'll have to wait 10 to 15 minutes to see some activity, the time for a window to go all the way through:
+* each worker samples every 10 seconds, and pushes each 5-minute window after it closes (Micrometer publishes at a random point of the following window)
+* the aggregator saves what it received right away, at the start of the worker's window
+* its compaction (set to 5-minute windows in `compose.yaml`) folds the rows a minute later
+
+In the meantime, you can check what a worker sampled in its current window at `http://localhost:8081/q/metrics` (or `8082`), under `wombat_k8s_*`.
+
+### Running it with authentication
+
+The aggregator runs without authentication here, so the workers' API key is just a placeholder. To try it with authentication:
+1. enable the `oidc` profile on the aggregator (see [access control](access-control.md))
+2. create a key with `api.metric.write` and `api.environment.write` on its **API keys** page
+3. start the setup with that key as `WOMBAT_WORKER_API_KEY`
 
 ### Running the aggregator in dev mode
 

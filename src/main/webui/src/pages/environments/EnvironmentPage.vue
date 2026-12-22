@@ -157,6 +157,9 @@ async function load(): Promise<void> {
     modules.value = loadedModules
     live.value = liveEnvironments.some(candidate => candidate.id === environmentId)
     show(loaded)
+    /* `?asset=` leads to an asset, e.g. from the worker sampling it */
+    const linked = loaded.assets.find(asset => asset.id === route.query.asset)
+    if (linked) openAsset(linked)
   } catch (caught) {
     loadError.value = errorText(caught)
   } finally {

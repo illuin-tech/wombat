@@ -38,6 +38,14 @@ describe('settings menu links', () => {
     expect(settingsLinks({ permissions: ['ui.users.read', 'ui.apikeys.manage', 'ui.modules.read'] }).map(link => link.label)).toEqual(['Modules', 'API keys', 'Users'])
     expect(settingsLinks(null)).toEqual([])
   })
+
+  it('shows the workers link on an aggregator only, to those who may read them', () => {
+    const user = { permissions: ['ui.modules.read', 'ui.workers.read'] }
+    expect(settingsLinks(user, 'aggregator').map(link => link.label)).toEqual(['Modules', 'Workers'])
+    expect(settingsLinks(user, 'standalone').map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks(user).map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks({ permissions: ['ui.modules.read'] }, 'aggregator').map(link => link.label)).toEqual(['Modules'])
+  })
 })
 
 describe('permissions in workspaces', () => {

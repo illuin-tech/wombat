@@ -10,6 +10,7 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.quarkus.test.security.TestSecurity;
 import jakarta.inject.Inject;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.AfterEach;
@@ -54,12 +55,19 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.persistence.backend.push.AggregatorProperties;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.persistence.backend.push.WombatEnvironmentClient;
+import tech.illuin.wombat.persistence.backend.push.WombatWorkerClient;
+import tech.illuin.wombat.engine.worker.WorkerHealth;
+import tech.illuin.wombat.engine.worker.WorkerInfo;
+import tech.illuin.wombat.engine.worker.WorkerRegistry;
+import tech.illuin.wombat.engine.worker.WorkerStatus;
+import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.persistence.micrometer.MetricsConfig;
 import tech.illuin.wombat.persistence.model.KubernetesMetricEntity;
 import tech.illuin.wombat.persistence.model.LLMMetricEntity;
 import tech.illuin.wombat.persistence.micrometer.WombatStepMeterRegistry;
 import tech.illuin.wombat.security.Caller;
 import tech.illuin.wombat.security.Permission;
+import tech.illuin.wombat.security.PermissionAugmentor;
 import tech.illuin.wombat.security.Role;
 import tech.illuin.wombat.security.apikey.ApiKeyService;
 import tech.illuin.wombat.ui.AuthenticationEnabledTest;
@@ -70,6 +78,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -123,6 +135,9 @@ class DistributedSetupTest
 
     @Inject
     LLMModelMetricRepository llmMetrics;
+
+    @Inject
+    WorkerRegistry workerRegistry;
 
     private Worker east;
     private Worker west;
@@ -190,6 +205,59 @@ class DistributedSetupTest
         assertNull(this.asset("declared"));
         assertNull(this.environments.findById("east").deletedAt);
         assertNull(this.environments.findById("west").deletedAt);
+    }
+
+    /*
+     * With its API key: a module only active on the worker is told apart, its metrics would be skipped, and an asset not
+     * sampled yet is given the time to be.
+     */
+    @Test
+    void worker_reportsWhatItRuns_whichTheAggregatorListsAlongItsDeclaration()
+    {
+        WorkerInfo info = new WorkerInfo(
+            "1.2.3", "east-pod", Instant.parse("2026-01-01T00:00:00Z"), "10s", "monitored/monitored-environments.yaml", true,
+            List.of(new WorkerInfo.Module(KUBERNETES_TYPE, true), new WorkerInfo.Module("acme.unknown-module", true)),
+            List.of(new WorkerInfo.Sampling("east", "reported", KUBERNETES_TYPE, 10, null, null))
+        );
+        PushBackendConfig.createClient(WombatWorkerClient.class, this.aggregator(this.issueWorkerKey()), (JsonMapper) this.mapper).report("east", info);
+        this.east.declare(environment("east", cluster("east", "reported")));
+
+        WorkerStatus east = this.workerRegistry.list(type -> type.equals(KUBERNETES_TYPE)).stream()
+            .filter(worker -> worker.id().equals("east"))
+            .findFirst().orElseThrow();
+        assertEquals("1.2.3", east.info().version());
+        assertEquals("east-pod", east.info().instance());
+        assertEquals("10s", east.info().heartbeat());
+        assertEquals(List.of(new WorkerStatus.Module(KUBERNETES_TYPE, true, true), new WorkerStatus.Module("acme.unknown-module", true, false)), east.info().modules());
+        assertEquals(List.of(new WorkerStatus.DeclaredEnvironment("east", null)), east.declaration().environments());
+        assertEquals(Map.of(ServiceFamily.KUBERNETES_CONTAINER, 1), east.declaration().families());
+        assertEquals(List.of(new WorkerStatus.Sampling("east", "reported", KUBERNETES_TYPE, 10, null, null, false)), east.info().sampling());
+        assertEquals(WorkerHealth.HEALTHY, east.health());
+    }
+
+    /* They tell the environments and assets of every workspace, which a user or a member of one does not read. */
+    @Test
+    @TestSecurity(user = "someone", roles = "wombat-users", augmentors = PermissionAugmentor.class)
+    void workers_areNotListedToAUser()
+    {
+        given().when().get("/api/workers").then().statusCode(403);
+        given().when().get("/workers").then().statusCode(403);
+        given().when().get("/api/modules").then().statusCode(200);
+    }
+
+    @Test
+    @TestSecurity(user = "boss", roles = "wombat-admins", augmentors = PermissionAugmentor.class)
+    void workers_areListedToAnAdmin()
+    {
+        given().when().get("/api/workers").then().statusCode(200);
+        given().when().get("/workers").then().statusCode(not(anyOf(is(401), is(403))));
+    }
+
+    @Test
+    void workers_areListedToAKeyHoldingTheirPermissionOnly()
+    {
+        given().header("X-API-Key", this.issueKey(Permission.Names.API_WORKER_READ)).when().get("/api/workers").then().statusCode(200);
+        given().header("X-API-Key", this.issueWorkerKey()).when().get("/api/workers").then().statusCode(403);
     }
 
     @Test
@@ -333,8 +401,13 @@ class DistributedSetupTest
 
     private String issueWorkerKey()
     {
+        return this.issueKey(Permission.Names.API_METRIC_WRITE, Permission.Names.API_ENVIRONMENT_WRITE);
+    }
+
+    private String issueKey(String... permissions)
+    {
         Caller admin = new Caller("https://idp", UUID.randomUUID().toString(), "admin", "admin@example.com", EnumSet.of(Role.ADMIN), Role.ADMIN.permissions());
-        return this.keys.create(admin, "worker", List.of(Permission.Names.API_METRIC_WRITE, Permission.Names.API_ENVIRONMENT_WRITE), Instant.now().plus(Duration.ofDays(1))).token();
+        return this.keys.create(admin, "worker", List.of(permissions), Instant.now().plus(Duration.ofDays(1))).token();
     }
 
     private AggregatorProperties aggregator(String apiKey)

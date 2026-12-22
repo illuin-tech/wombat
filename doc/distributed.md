@@ -204,6 +204,38 @@ Each instance serves its own metrics on `/q/metrics`.
 As workers usually run on other clusters, it's easier to have each node push its metrics and logs to a single backend next to the aggregator, over OpenTelemetry.
 Every node tags them with its `wombat.mode` and `wombat.worker.id` (more details [in the telemetry section](telemetry.md)).
 
+### Workers seen by the aggregator
+
+Every minute, along its declaration, a worker tells the aggregator what it runs and how it is configured, on `PUT api/workers/{worker}` (with `api.environment.write`, which its key already holds). An aggregator older than the worker does not serve it: the worker samples and pushes all the same.
+
+The aggregator lists its workers in **Settings > Workers** (with `ui.workers.read`) and on `GET api/workers` (with `api.worker.read`). Both permissions are held by admins only, as the list tells the environments and assets of every workspace; the second can be granted to an API key.
+
+| Field                | What it tells                                                                                                                                        |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `health`             | `HEALTHY`, `FAILING` (its last declaration was rejected or none got through for 3 minutes though it calls, or one of its assets is stalled), `LATE` (no call for 3 minutes, though it declares every minute) or `SILENT` (no call for 15 minutes) |
+| `lastContactAt`      | its last call, accepted or not                                                                                                                       |
+| `info`               | what it last told of itself: its Wombat version, with whether the aggregator runs another one, its instance (`wombat.module.deployment.instance-id`, the host name by default), when it started, its `wombat.monitor.heartbeat`, `wombat.monitor.environments-file` and `wombat.worker.environments.api`, the modules it detects, with whether each is active on the aggregator too, and its `sampling` (below). `null` for a worker older than its aggregator |
+| `declaration`        | its last accepted declaration: when, its environments (with their workspace), and its assets, by family                                              |
+| `declarationError`   | why its last declaration was rejected (e.g. an asset id conflict, a non-monitorable asset), or that none got through for 3 minutes though it calls (e.g. the aggregator cannot read it), until one is accepted again                              |
+| `lastPushAt`         | its last push of metrics to get through                                                                                                              |
+| `pushes`             | the windows it pushed over the last 6 hours, oldest first: when, and how many series (each metric of an asset, e.g. the CPU of a container) were saved and lost |
+| `pushedAssets`       | the same by asset: how many series were saved and lost over the last 6 hours, when for the last time, and why they were lost                         |
+| `healthHistory`      | its changes of `health` over the last 6 hours, oldest first, the first one possibly older: the aggregator checks every minute, to catch a worker turning late or silent |
+
+The page charts the last 6 hours of each worker: its health as a band, and its pushes as bars, as high as their series, colored by whether some were lost; larger in its details, where hovering tells each push and change of health. It flags a worker running another version than the aggregator, and the modules active on a worker but not on the aggregator: their metrics are skipped when pushed. A worker only pushes when it sampled something, so an old push alone does not mean a worker is down: its declarations tell whether it is alive.
+
+A worker pushes a window in one call per service family (Kubernetes, then LLM), which the aggregator sums. A series is lost when:
+* it is skipped, e.g. as its module isn't active on the aggregator
+* the aggregator fails to save it, as the worker doesn't push a window again
+
+The page tells two classes of issues. The errors make a worker `FAILING`: its declarations don't get through, or an asset is stalled. The warnings don't, even when a worker loses everything it pushes: a module not active on the aggregator, or metrics lost at the last push of an asset.
+
+A source that fails, e.g. as its cluster can't be reached or its credentials expired, is only logged by the worker, which then has nothing to push. So the worker also tells, for each asset it samples, how often it samples it and when it last got its metrics (`info.sampling`, `null` from a worker older than its aggregator). The aggregator marks an asset `stalled` when the worker told no new sample of it for three of its intervals, and 2 minutes at least, and the worker `FAILING`. It times this with its own clock, from when the worker first told the asset: a worker whose clock is off is not failing, nor is one given a new asset. The worker's logs tell why: `Monitoring failed for asset …`.
+
+Each worker also gets two gauges on the aggregator's `/q/metrics`, tagged with its `worker` id, to alert on: `wombat_worker_declaration_age_seconds` and `wombat_worker_push_age_seconds` (`NaN` before the first one). A worker silent for 7 days is forgotten, with its gauges: until then, one renamed or removed is still listed, and keeps an alert on them firing.
+
+> This is kept in the aggregator's memory: after a restart, a worker shows up again at its next report or declaration, within a minute, and its push stats at its next push. With several aggregator replicas, each only knows the calls it served.
+
 ## Running it locally
 
 You can find a ready-made setup in [`compose/demo-distributed/compose.yaml`](../compose/demo-distributed/compose.yaml). It will let you run:

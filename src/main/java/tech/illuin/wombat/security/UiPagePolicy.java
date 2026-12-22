@@ -79,6 +79,8 @@ public class UiPagePolicy implements HttpSecurityPolicy
             return Permission.UI_ENVIRONMENTS_MANAGE;
         if (path.equals("/environments") || path.startsWith("/environments/"))
             return Permission.UI_ENVIRONMENTS_READ;
+        if (path.equals("/workers"))
+            return Permission.UI_WORKERS_READ;
         if (path.equals("/modules") || path.startsWith("/modules/"))
             return Permission.UI_MODULES_READ;
         if (path.equals("/simulations/new"))

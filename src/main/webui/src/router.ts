@@ -19,6 +19,7 @@ import SimulationsView from '@/pages/simulations/SimulationsPage.vue'
 import NewSimulationView from '@/pages/simulations/NewSimulationPage.vue'
 import SimulationView from '@/pages/simulations/SimulationPage.vue'
 import ModuleView from '@/pages/modules/ModulePage.vue'
+import WorkersView from '@/pages/workers/WorkersPage.vue'
 import EncyclopaediaView from '@/pages/encyclopaedia/EncyclopaediaPage.vue'
 import TermTypeView from '@/pages/encyclopaedia/TermTypePage.vue'
 import ReconciliationView from '@/pages/encyclopaedia/ReconciliationPage.vue'
@@ -133,6 +134,14 @@ export const routes: RouteRecordRaw[] = [
         name: 'module',
         component: ModuleView,
         meta: {permission: 'ui.modules.read'},
+    },
+    {
+        path: '/workers',
+        name: 'workers',
+        component: WorkersView,
+        meta: {permission: 'ui.workers.read'},
+        /* Only an aggregator hears from workers */
+        beforeEnter: async () => (await loadAppInfo()).mode === 'aggregator' || {name: 'home'},
     },
     {
         path: '/workspaces',

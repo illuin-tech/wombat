@@ -6,10 +6,12 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.feature.Feature;
@@ -24,12 +26,21 @@ public class AppController
     private final SecurityIdentity identity;
     private final AuthProperties authProperties;
     private final UIProperties uiProperties;
+    private final WombatProperties wombatProperties;
+    private final String version;
 
-    public AppController(SecurityIdentity identity, AuthProperties authProperties, UIProperties uiProperties)
-    {
+    public AppController(
+        SecurityIdentity identity,
+        AuthProperties authProperties,
+        UIProperties uiProperties,
+        WombatProperties wombatProperties,
+        @ConfigProperty(name = "quarkus.application.version", defaultValue = "unknown") String version
+    ) {
         this.identity = identity;
         this.authProperties = authProperties;
         this.uiProperties = uiProperties;
+        this.wombatProperties = wombatProperties;
+        this.version = version;
     }
 
     @GET
@@ -49,7 +60,10 @@ public class AppController
     public Response<AppInfo> get()
     {
         UIProperties.MaxDateRange maxDateRange = this.uiProperties.maxDateRange();
+        boolean anonymous = this.authProperties.enabled() && this.identity.isAnonymous();
         AppInfo info = new AppInfo(
+            anonymous ? null : this.version,
+            anonymous ? null : this.wombatProperties.mode(),
             new AppInfo.Auth(this.authProperties.enabled()),
             CurrentUser.from(this.identity, this.authProperties),
             new AppInfo.Ui(new AppInfo.MaxDateRange(

@@ -2,37 +2,40 @@
 
 Wombat is a multi-criteria environmental impact tracker for digital and AI services.
 
-Its goal is to streamline the use of astounding work being done by others on environmental footprint calculators, methodology and referential data (namely works from [Boavizta](https://boavizta.org/en), [SustainableAIGroup](https://reports.sustainableaigroup.com/CLEER-Tech-Report/), [Ecologits](https://ecologits.ai)..) and use it where it has the biggest impact:
+Its goal is to streamline the use of astounding work being done by others on environmental footprint calculators, methodology and referential data (namely works from [Boavizta](https://boavizta.org/en), [Ecologits](https://ecologits.ai), [SustainableAIGroup](https://reports.sustainableaigroup.com/CLEER-Tech-Report/)..) and use it where it has the biggest impact:
 * at the **_software design stage_**, so as to inform key solution sizing decisions
 * after launch, at the **_operations stage_**, so as to inform decision makers on the evolution of their solution's impact
 
 To do that, we focused on a few key ideas:
 * a tool that is adaptable regarding **_data sources_**, to make it easier to aggregate quality data, but also offer fallback strategies when that data isn't readily available
 * a tool that is **_easy to deploy_**, so as to be able to justify setting it up alongside a lone AI stack, just like it can aggregate data from dozens of different projects in a more centralized fashion
-* a tool that **_doesn't reinvent the wheel_**, there are many people working on other challenging parts of the estimation process, so we built a modular system with integrations for calculation engines like Boavizta, Ecologits (and soon CLEER), we also expect to encounter situations where methodology has to be tweaked in one way or another: we built wombat with that in mind
+* a tool that **_doesn't reinvent the wheel_**, there are many people working on other challenging parts of the estimation process, so we built a modular system with integrations for calculation engines like Boavizta, Ecologits (and hopefully soon CLEER), we also expect to encounter situations where methodology has to be tweaked in one way or another: we built wombat with that in mind
 * a tool that tries to **_contextualize ecological impact_** with financial and business metrics: these combined metrics can help paint a complete picture of how much your AI stack costs; _most often_ a large LLM that is costly to use also has a large environmental footprint
 
 In short, Wombat is:
-* a Java app (this repository) deployable as [a docker container](https://hub.docker.com/r/illuin/wombat) directly, or on K8S through a [pulumi resource or helm chart](https://github.com/illuin-tech/wombat-k8s)
-    * the app exposes a [dashboard](#dashboard) and [HTTP endpoints](#http-api)
+* a Java app deployable as [a docker container](https://hub.docker.com/r/illuin/wombat) directly, or on K8S through a [pulumi resource or helm chart](https://github.com/illuin-tech/wombat-k8s)
+  * the app exposes a [dashboard](https://github.com/illuin-tech/wombat#dashboard) and [HTTP endpoints](https://github.com/illuin-tech/wombat#http-api)
 * a Java SDK, [wombat-core](https://github.com/illuin-tech/wombat-core), for creating custom modules or directly integrating its core features into other systems
 
 More complete documentation can be found [over at GitHub](https://github.com/illuin-tech/wombat).
 
 ## How to run
 
-Wombat works out of the box: it needs no configuration file to start. Run it, open the dashboard at http://localhost:8080,
-and create your first environment and its assets from the **Environments** page:
+Wombat works out-of-the-box, without any configuration file:
 
 ```sh
 docker run -p 8080:8080 illuin/wombat:latest
 ```
 
-Its SQLite database then lives in the container. Here is a sample docker-compose local setup for:
+From there, open the dashboard at http://localhost:8080 and create your first environment and its assets from the **Environments** page.
 
-* Wombat app
-* local boavizta & ecologits APIs
-* temporary sqlite + periodic S3 backup (this is a demo ; on a local setup you would rather swap that out for an sqlite db file written to a docker volume and do away with the backup)
+This is fine for a first look, but the SQLite database lives in the container, and estimations go through the public Boavizta and Ecologits APIs.
+
+### Running with docker compose
+
+For anything longer lived, here is a sample `compose.yaml` for a basic local setup. It will let you run:
+* a Wombat app with an SQLite storage backend, written to `./data`
+* local Boavizta & Ecologits APIs
 
 ```yaml
 services:
@@ -54,7 +57,7 @@ services:
     image: ghcr.io/mlco2/ecologits-api:0.0.3
 ```
 
-With the following `application.yaml` file:
+Next to it, you will need this `application.yaml`, which has Wombat use the local APIs and the mounted SQLite file:
 
 ```yaml
 persistence:
@@ -73,11 +76,9 @@ wombat:
 
 ### Provisioning environments (optional)
 
-Environments can also be provisioned from a YAML file, read at every startup: those it declares are kept in sync with
-it, and read-only from the dashboard and the API. See
-[environments and provisioning](https://github.com/illuin-tech/wombat/blob/master/doc/provisioning.md).
+Environments can also be provisioned from a YAML file, which is kept in sync at every startup (more details [in the provisioning section](https://github.com/illuin-tech/wombat/blob/master/doc/provisioning.md)).
 
-Mount it at `/deployments/monitored/monitored-environments.yaml`, or point `WOMBAT_MONITOR_ENVIRONMENTS_FILE` at it:
+You can either mount it at `/deployments/monitored/monitored-environments.yaml`, or set `WOMBAT_MONITOR_ENVIRONMENTS_FILE` to its path:
 
 ```yaml
     volumes:
@@ -85,7 +86,7 @@ Mount it at `/deployments/monitored/monitored-environments.yaml`, or point `WOMB
       - ./secrets:/secrets:ro # optional: secrets referenced by assets, such as the kubeconfig of a live kubernetes-api asset
 ```
 
-For example, this `monitored-environments.yaml` file:
+The file itself can look something like this:
 
 ```yaml
 environments:
@@ -173,21 +174,42 @@ environments:
       #     lifespan: 5y
 ```
 
-Static modeling assets run out-of-the-box without requiring live cluster credentials. If you choose to monitor live clusters via `tech.illuin.wombat-module.kubernetes-api`, the asset names its kubeconfig in `settings.auth.key` (`settings.auth.type: kubeconfig`), a secret resolved like any other: see [secret management](https://github.com/illuin-tech/wombat/blob/master/doc/secret-management.md). For instance, save the kubeconfig as `secrets/my-kube`, uncomment the `./secrets:/secrets:ro` volume in `compose.yaml` and `secret.directory` in `application.yaml`. The kubeconfig is read in memory, so it must inline its certificates and keys (`certificate-authority-data`, `client-certificate-data`, `client-key-data`) rather than point at files.
+The static assets run out-of-the-box. To monitor a live cluster with a `kubernetes-api` asset, you will also need to provide its kubeconfig as a secret:
+1. save it as `secrets/my-kube`, the file name being the one used in the asset's `settings.auth.key`
+2. mount the directory with the `./secrets:/secrets:ro` volume above
+3. tell Wombat to read its secrets from there, in your `application.yaml`:
+
+```yaml
+wombat:
+  secret:
+    directory:
+      path: /secrets
+```
+
+> 🚨 The kubeconfig is read in memory, so it has to inline its certificates and keys (`certificate-authority-data`, `client-certificate-data`, `client-key-data`) rather than point at files.
+
+There are other ways to provide secrets (more details [in the secret management section](https://github.com/illuin-tech/wombat/blob/master/doc/secret-management.md)).
 
 ### Custom Extensions
 
-Wombat allows user to provide custom modules built with `wombat-core` (see [repository](https://github.com/illuin-tech/wombat-core)) to extend its functionality.
+Wombat allows users to provide custom modules built with `wombat-core` (see [repository](https://github.com/illuin-tech/wombat-core)) to extend its functionality.
 
-Custom modules (e.g. `wombat-simulator`) are loaded **_at startup_** from every JAR found in `module.extension.path`
-(defaults to `extensions`, relative to the working directory, i.e. `app/extensions` when running from `app/`). Override it
-with `-Dmodule.extension.path=...` or `MODULE_EXTENSION_PATH=...`.
+Custom modules are loaded **_at startup_** from every JAR found in `/deployments/extensions`, so you only need to mount yours there:
+
+```yaml
+    volumes:
+      - ./extensions:/deployments/extensions:ro
+```
+
+You can use another directory with `WOMBAT_MODULE_EXTENSION_PATH`.
 
 When starting up the app with a custom extension, you should see logs like these:
 
 ```
-2026-10-01 16:42:56,837 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Loading extensions from /path/to/extensions (1 jar(s))
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.k8s.KubernetesSimulatorModule for asset-type tech.illuin.wombat-simulator.kubernetes
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.llm.LLMSimulatorModule for asset-type tech.illuin.wombat-simulator.llm
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.WombatModuleConfig] (Quarkus Main Thread) Wiring 6 wombat module(s): [KubernetesSimulatedModule, LLMSimulatedModule, LLMStaticModule, KubernetesAPIModule, KubernetesSimulatorModule, LLMSimulatorModule]
+2026-10-01 16:42:56,837 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Loading extensions from /path/to/extensions (1 jar(s))
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.k8s.KubernetesSimulatorModule under tech.illuin.wombat-simulator.kubernetes
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.llm.LLMSimulatorModule under tech.illuin.wombat-simulator.llm
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.WombatModuleConfig] (Quarkus Main Thread) Wiring 21 wombat module(s): [KubernetesAPIModule, KubernetesStaticModule, KeplerModule, ..., KubernetesSimulatorModule, LLMSimulatorModule]
 ```
+
+You will find more about them [in the GitHub README](https://github.com/illuin-tech/wombat#custom-extensions).

@@ -68,9 +68,31 @@ function assetHistoryPath(environmentId: string, assetId: string): string {
   return `${environmentPath(environmentId)}/assets/${encodeURIComponent(assetId)}`
 }
 
-/** The changes to the definition of an asset, oldest first. */
-export function fetchAssetHistory(environmentId: string, assetId: string): Promise<AssetHistoryEntry[]> {
-  return request<AssetHistoryEntry[]>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
+/** The changes to the definition of an asset, newest first, a page at a time. */
+export function fetchAssetHistory(environmentId: string, assetId: string, { offset, limit }: ListSlice): Promise<Paged<AssetHistoryEntry>> {
+  return requestPage<AssetHistoryEntry>(`${assetHistoryPath(environmentId, assetId)}/history`, { offset, limit }, { messages: ENVIRONMENT_MESSAGES })
+}
+
+/** Where a resolved profile comes from, as its module tells it. */
+export interface ProfileOriginInfo {
+  name: string
+  label: string
+  description: string
+}
+
+/** A profile resolved for an asset from what it declared, as recorded: a gap, `profile` null, follows an edit of the declared profile. */
+export interface ResolvedProfileEntry {
+  validFrom: string
+  profile: unknown
+  origin: ProfileOriginInfo | null
+  warnings: string[]
+  /** What differs from the profile resolved before it, origin and warnings included: `null` when there is none to compare with, or for a gap. */
+  changes: AssetFieldChange[] | null
+}
+
+/** The profiles resolved for an asset, newest first, a page at a time. */
+export function fetchResolvedProfiles(environmentId: string, assetId: string, { offset, limit }: ListSlice): Promise<Paged<ResolvedProfileEntry>> {
+  return requestPage<ResolvedProfileEntry>(`${assetHistoryPath(environmentId, assetId)}/resolved-profiles`, { offset, limit }, { messages: ENVIRONMENT_MESSAGES })
 }
 
 export function createEnvironment(body: EnvironmentCreation): Promise<EnvironmentInfo> {

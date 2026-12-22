@@ -136,7 +136,9 @@ class AssetControllerTest
         given().when().get("/api/assets/" + ASSET).then().statusCode(404);
         given().when().get("/api/assets").then().statusCode(200).body("payload.id", not(hasItem(ASSET)));
         given().when().get("/api/environments/" + ENVIRONMENT + "/assets/" + ASSET + "/history")
-            .then().statusCode(200).body("payload.action", is(List.of("CREATE", "UPDATE", "DELETE")));
+            .then().statusCode(200).body("payload.action", is(List.of("DELETE", "UPDATE", "CREATE")));
+        given().queryParam("offset", 1).queryParam("limit", 1).when().get("/api/environments/" + ENVIRONMENT + "/assets/" + ASSET + "/history")
+            .then().statusCode(200).body("status.metadata.total", is(3)).body("payload.action", is(List.of("UPDATE")));
     }
 
     @Test

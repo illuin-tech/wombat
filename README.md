@@ -33,14 +33,17 @@ The Wombat dashboard is accessible at the root path and after running for some t
 Wombat exposes HTTP endpoints, it aims at the same feature coverage in both UI and API so as to enable integration with other tools.
 
 API hubs include:
-* `api/impact` is the equivalent of the dashboard but in JSON form, it makes it possible to query active environments and get impact estimations for their services; assets that could not be evaluated are listed with their reason in the response's `status.metadata.failures`
-* `api/simulation` is for getting estimates over entirely manufactured asset descriptions and service activity summary, and `api/simulation/sandbox` for the simulations kept by Wombat: see [simulations](doc/simulations.md)
-* `api/modules` is for listing, ordering and managing registered `WombatModules` and their asset types: see [modules](doc/modules.md)
-* `api/environments` is for getting information about active environments
-* `api/workspaces` is for managing the workspaces that organize environments and simulations. `api/impact`, `api/environments`, `api/assets` and `api/simulation/sandbox` act in the workspace named by their `workspace` parameter, the default one when it is absent
-* `api/metrics` is for pushing sampled metrics from worker instances to an aggregator, see [distributed setup](doc/distributed.md)
-* `api/secrets` provides admin-only management of the optional encrypted database secret store; see [secret management](doc/secret-management.md)
-* `api/terms` is for browsing the terms the modules know, e.g. models and providers, and how other vocabularies name them: see [term reconciliation](doc/term-reconciliation.md)
+* `api/impact` is the equivalent of the dashboard but in JSON form, it makes it possible to query active environments and get impact estimations for their services (assets that couldn't be evaluated are listed with the reason in `status.metadata.failures`)
+* `api/simulation` is for getting estimates over entirely manufactured asset descriptions and service activity summary
+  * `api/simulation/sandbox` is for managing the [simulations](doc/simulations.md) kept by Wombat
+* `api/environments` and `api/assets` are for managing environments and their assets
+* `api/workspaces` is for managing the workspaces in which environments and simulations are organized
+* `api/modules` is for listing, ordering and managing registered [`WombatModules`](doc/modules.md) and their asset types
+* `api/terms` is for browsing the terms known by the modules (e.g. models and providers), and [how other vocabularies name them](doc/term-reconciliation.md)
+* `api/secrets` is for managing [secrets](doc/secret-management.md), it is admin-only and requires a writable secret store (encrypted database or Vault)
+* `api/workers` is for worker instances to push their environments and sampled metrics to an aggregator, see [distributed setup](doc/distributed.md)
+
+> 💡 `api/impact`, `api/environments`, `api/assets` and `api/simulation/sandbox` accept a `workspace` parameter, the default workspace is used when it is absent.
 
 Wombat exposes an OpenAPI and Swagger at the following paths:
 
@@ -50,7 +53,7 @@ Wombat exposes an OpenAPI and Swagger at the following paths:
 ## How It Works
 
 Wombat works by doing a few things:
-1. **Configuration**: the user declares the environments and assets that define the scope of the activity to be measured, from the dashboard, the API or an optional provisioning file: either through actual data-source connectors (e.g. querying a K8S cluster's metrics API) or through declarative hypothesis
+1. **Configuration**: the user declares the environments and assets that define the scope of the activity to be measured, either through actual data-source connectors (e.g. querying a K8S cluster's metrics API) or through declarative hypothesis ; this can be done from the dashboard, the API or an optional [provisioning file](doc/provisioning.md)
 2. **Activity sourcing**: for each of these configurations, if needed, wombat will orchestrate the activation of sources and compile activity metrics into a database
 3. **Activity resolving**: when an estimation is requested, it will gather observed and modeled activity metrics for a given time period
 4. **Evaluation**: activity data is then submitted to a modular evaluation engine, which will return a standardized multi-criteria impact estimate
@@ -103,7 +106,7 @@ flowchart LR
 
 Each compartment of the engine is modular so as to be extensible. So you can add new ways to:
 
-* source activity data: either for other OSS projects (for which we'll work on expanding in the [core modules](https://github.com/illuin-tech/wombat-core#core-modules) or your own custom-made platform
+* source activity data: either from other OSS projects (we'll work on expanding those in the [core modules](https://github.com/illuin-tech/wombat-core#core-modules)) or your own custom-made platform
 * estimate activity: this can be done for simulation purposes but also if you need to source data without persisting it into wombat (e.g. this can be a custom DB or API call)
 * estimate environmental (or cost) impact: we'll try to have all the main OSS calculators in the core modules, but you can also have your own custom one
 
@@ -201,67 +204,90 @@ flowchart LR
     class FINOPS_RESULT finopsStyle
 ```
 
-Here is a list of the current integrations shipped as core modules. Asset-type modules each define a kind of asset, family modules serve every asset of their family:
+Here is a list of the current integrations shipped as core modules, they come in two flavours:
+* asset-type modules, each defining a kind of asset
+* family modules, for what is shared by a whole family of assets (impact estimation, metrics, model catalogs, etc.)
 
-| Module                                                  | Family        | Description                                                                                                                                   |
-|---------------------------------------------------------|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| `tech.illuin.wombat-module.kubernetes-api`              | K8S Container | Connects to Kubernetes cluster APIs to poll CPU and memory resource metrics.                                                                  |
-| `tech.illuin.wombat-module.kubernetes-static`           | K8S Container | Models static Kubernetes container workloads using node counts and superposed temporal scenarios.                                             |
-| `tech.illuin.wombat-module.kepler`                      | K8S Container | Polls the CPU usage and electric power Kepler measures per container, from Prometheus.                                                        |
-| `tech.illuin.wombat-module.scaphandre`                  | K8S Container | Polls the CPU usage and electric power Scaphandre attributes per container, from Prometheus.                                                  |
-| `tech.illuin.wombat-module.llm-openrouter`              | LLM Service   | Queries OpenRouter for per-model token usage and reported cost over the evaluated time range.                                                 |
-| `tech.illuin.wombat-module.llm-prometheus`              | LLM Service   | Queries Prometheus via PromQL for LLM inference telemetry.                                                                                    |
-| `tech.illuin.wombat-module.llm-static`                  | LLM Service   | Models static LLM workloads from a yearly request volume per model, shaped by temporal scenarios.                                             |
-| `tech.illuin.wombat-module.llm-anthropic`               | LLM Service   | Queries the Anthropic Admin usage report for per-model token usage over the evaluated time range.                                             |
-| `tech.illuin.wombat-module.llm-vertexai`                | LLM Service   | Queries the VertexAI metrics API for per-model token usage over the evaluated time range.                                                     |
-| `tech.illuin.wombat-module.boavizta` (family)           | K8S Container | Estimates multi-criteria environmental impacts (GHG emissions, primary energy, abiotic depletion) for server workloads using the Boavizta API |
-| `tech.illuin.wombat-module.ecologits` (family)          | LLM Service   | Estimates multi-criteria environmental footprints for AI/LLM inferences using EcoLogits                                                       |
-| `tech.illuin.wombat-module.kubernetes-metrics` (family) | K8S Container | Aggregates the container and node activity metrics sourced into the metric store (SQLite, Postgres, Micrometer..)                             |
-| `tech.illuin.wombat-module.llm-metrics` (family)        | LLM Service   | Aggregates the LLM service activity metrics sourced into the metric store (SQLite, Postgres, Micrometer..)                                    |
+| Module                                                   | Family        | Description                                                                                                                                   |
+|----------------------------------------------------------|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `tech.illuin.wombat-module.kubernetes-api`               | K8S Container | Connects to Kubernetes cluster APIs to poll CPU and memory resource metrics.                                                                  |
+| `tech.illuin.wombat-module.kubernetes-static`            | K8S Container | Models static Kubernetes container workloads using node counts and superposed temporal scenarios.                                             |
+| `tech.illuin.wombat-module.kepler`                       | K8S Container | Polls the CPU usage and electric power Kepler measures per container, from Prometheus.                                                        |
+| `tech.illuin.wombat-module.scaphandre`                   | K8S Container | Polls the CPU usage and electric power Scaphandre attributes per container, from Prometheus.                                                  |
+| `tech.illuin.wombat-module.llm-openrouter`               | LLM Service   | Queries OpenRouter for per-model token usage and reported cost over the evaluated time range.                                                 |
+| `tech.illuin.wombat-module.llm-prometheus`               | LLM Service   | Queries Prometheus via PromQL for LLM inference telemetry.                                                                                    |
+| `tech.illuin.wombat-module.llm-static`                   | LLM Service   | Models static LLM workloads from a yearly request volume per model, shaped by temporal scenarios.                                             |
+| `tech.illuin.wombat-module.llm-anthropic`                | LLM Service   | Queries the Anthropic Admin usage report for per-model token usage over the evaluated time range.                                             |
+| `tech.illuin.wombat-module.llm-vertexai`                 | LLM Service   | Queries the VertexAI metrics API for per-model token usage over the evaluated time range.                                                     |
+| `tech.illuin.wombat-module.boavizta` (family)            | K8S Container | Estimates multi-criteria environmental impacts (GHG emissions, primary energy, abiotic depletion) for server workloads using the Boavizta API |
+| `tech.illuin.wombat-module.ecologits` (family)           | LLM Service   | Estimates multi-criteria environmental footprints for AI/LLM inferences using EcoLogits                                                       |
+| `tech.illuin.wombat-module.kubernetes-metrics` (family)  | K8S Container | Aggregates the container and node activity metrics sourced into the metric store (SQLite, Postgres, Micrometer..)                             |
+| `tech.illuin.wombat-module.llm-metrics` (family)         | LLM Service   | Aggregates the LLM service activity metrics sourced into the metric store (SQLite, Postgres, Micrometer..)                                    |
+| `tech.illuin.wombat-module.llm-openrouter-cost` (family) | LLM Service   | Prices LLM services from their reported spend, or from their tokens and the OpenRouter catalog                                                |
+| `tech.illuin.wombat-module.models-dev` (family)          | LLM Service   | Lists the labs and models of the models.dev catalog, for users to pick from                                                                   |
+| `tech.illuin.wombat-module.huggingface` (family)         | LLM Service   | Lists the open-weight models of the main labs on the Hugging Face Hub, for users to pick from                                                 |
+| `tech.illuin.wombat-module.openmodels` (family)          | LLM Service   | Lists the models and inference providers of the OpenModels registry, along with their prices                                                  |
 
 More information on each of these modules can be found [in the `wombat-core` documentation](https://github.com/illuin-tech/wombat-core#core-modules).
 
 ## Documentation
 
-* [Environments and provisioning](doc/provisioning.md): creating environments from the dashboard or the API, and optionally provisioning them from a YAML file
+* [Environments and provisioning](doc/provisioning.md): creating environments from the dashboard or the API, or provisioning them from a YAML file
 * [Access control (OpenID Connect)](doc/access-control.md): how to configure access control on the app through user credentials and API keys
 * [Secret management](doc/secret-management.md): how to provide necessary credentials to Wombat connectors
 * [Metric compaction](doc/compaction.md): how sourced metrics are folded before being served, and the effects of tuning the compaction window
-* [Term reconciliation](doc/term-reconciliation.md): how Wombat links the vocabularies of the modules through one of its own, and how modules use it to translate terms
-* [Distributed setup](doc/distributed.md): the standalone, aggregator and worker modes, for workers sampling remote environments and pushing their metrics to an aggregator
-* [Telemetry](doc/telemetry.md): Wombat's own metrics and logs, scraped on `/q/metrics` or pushed over OpenTelemetry (OTLP), e.g. from every node of a distributed setup to one backend
-* [Modules and core deployments](doc/modules.md): enabling modules from Settings > Modules, redeploying the core, and how replicas converge on it
-* [Simulations](doc/simulations.md): what-if copies of real assets or definitions from scratch, how they are evaluated over a reference window and scaled to a period, and their permissions
+* [Term reconciliation](doc/term-reconciliation.md): how Wombat links the vocabularies of its modules (e.g. model names) through one of its own, and how modules use it to translate terms
+* [Distributed setup](doc/distributed.md): the standalone, aggregator and worker modes, for having workers sample remote environments and push their metrics to an aggregator
+* [Telemetry](doc/telemetry.md): how to collect Wombat's own metrics and logs, through `/q/metrics` or OpenTelemetry (e.g. from every node of a distributed setup to one backend)
+* [Modules and core deployments](doc/modules.md): how to enable modules and redeploy the core, and how replicas converge on it
+* [Simulations](doc/simulations.md): how to create what-if copies of real assets (or start from scratch), how they are evaluated over a reference window and scaled to a period, and their permissions
 
 ## How to run
 
-Wombat works out of the box: it needs no configuration file to start. Run its image, open the dashboard, and create
-your first environment and its assets from the **Environments** page:
+Wombat works out-of-the-box, without any configuration file:
 
 ```bash
 docker run -p 8080:8080 illuin/wombat:latest
 ```
 
-This keeps its SQLite database in the container and uses the public Boavizta and Ecologits APIs, which suits a first
-look. For anything longer lived, the sample docker compose file for a basic local setup [here](compose/demo-standalone/compose.yaml) runs:
+From there, open the dashboard at http://localhost:8080 and create your first environment and its assets from the **Environments** page.
 
+This is fine for a first look, but the SQLite database lives in the container, and estimations go through the public Boavizta and Ecologits APIs.
+
+### Running with docker compose
+
+For anything longer lived, you can find a sample docker compose file for a basic local setup [here](compose/demo-standalone/compose.yaml).
+
+It will let you run:
 * a Wombat app with an SQLite storage backend
 * local Boavizta & Ecologits APIs
 
-Create its `application.yaml` from [`application.yaml.dist`](compose/demo-standalone/application.yaml.dist), which can
-be used as is: it points the connectors to the local Boavizta and Ecologits APIs, and enables the SQLite backend. Then
-run `docker compose -f compose/demo-standalone/compose.yaml up`.
+First, create your `application.yaml` from the [`application.yaml.dist`](compose/demo-standalone/application.yaml.dist) template.
+It can be used as is, it simply has the connectors use the local Boavizta and Ecologits APIs, and enables the SQLite backend.
 
-Optionally, environments can also be provisioned from a YAML file, kept in sync at every startup: see
-[environments and provisioning](doc/provisioning.md). To try it, create `monitored-environments.yaml` from
-[`monitored-environments.yaml.dist`](compose/demo-standalone/monitored-environments.yaml.dist), whose comments tell what
-to adapt, and uncomment its volume in `compose.yaml`. A live `kubernetes-api` asset also needs a kubeconfig, which it names
-by its secret key: see the template's comments and [secret management](doc/secret-management.md). Its `profile` can be
-left out, the cluster's hardware then being inferred from its nodes, quotas or containers: see the
-[module's documentation](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/kubernetes-api.md#inferred)
-for the permissions this needs.
+```bash
+cp compose/demo-standalone/application.yaml.dist compose/demo-standalone/application.yaml
+```
+
+Then, start everything up:
+
+```bash
+docker compose -f compose/demo-standalone/compose.yaml up
+```
 
 For a distributed setup (an aggregator and two workers), see [running it locally](doc/distributed.md#running-it-locally).
+
+### Provisioning environments
+
+Environments can also be provisioned from a YAML file, which is kept in sync at every startup (more details [in the provisioning section](doc/provisioning.md)).
+
+To try it out with the docker compose setup:
+1. create a `monitored-environments.yaml` from the [`monitored-environments.yaml.dist`](compose/demo-standalone/monitored-environments.yaml.dist) template, you will find comments on the parts requiring your input
+2. uncomment its volume in `compose.yaml`
+
+Monitoring a live cluster with a `kubernetes-api` asset requires a bit more setup:
+* it needs a kubeconfig, referenced by its secret key (see the template's comments and [secret management](doc/secret-management.md))
+* its `profile` describes the cluster's hardware, you can set it to `type: inferred` and Wombat will work it out from the cluster's nodes, quotas or containers (see the [module's documentation](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/kubernetes-api.md#inferred) for the permissions this needs)
 
 ### Running in dev mode
 
@@ -273,61 +299,47 @@ If you want to run it in dev mode:
 
 This will require you to have a functional Java 25+ JDK installed on your machine.
 
-The UI is a Vue 3 + TypeScript SPA in [`src/main/webui`](src/main/webui), integrated with [Quarkus Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/): dev mode starts the Vite dev server with hot reload behind the Quarkus port, and `./mvnw package` type-checks, runs tests (Vitest) and bundles it into the application.
+The UI is a Vue 3 + TypeScript SPA in [`src/main/webui`](src/main/webui), its pages load their data from the REST API.
 
-Quinoa installs Node.js `22.22.2`, so no local Node is required. Pages load their data from the REST API.
+It is integrated with [Quarkus Quinoa](https://docs.quarkiverse.io/quarkus-quinoa/dev/), which will:
+* install Node.js `22.22.2`, so you don't need a local one
+* start the Vite dev server with hot reload behind the Quarkus port (in dev mode)
+* type-check, run tests (Vitest) and bundle the UI into the application (on `./mvnw package`)
 
 When running in dev-mode, you'll have access to the Quarkus dev-ui at `/q/dev-ui/`.
 
 ### Custom Extensions
 
-Wombat allows user to provide custom modules built with `wombat-core` (see [repository](https://github.com/illuin-tech/wombat-core)) to extend its functionality.
+Wombat allows users to provide custom modules built with `wombat-core` (see [repository](https://github.com/illuin-tech/wombat-core)) to extend its functionality.
 
-Custom modules are loaded **_at startup_** from every JAR found in `wombat.module.extension.path`
-(defaults to `extensions`, relative to the working directory). Override it with `-Dwombat.module.extension.path=...` or `WOMBAT_MODULE_EXTENSION_PATH=...`.
-A JAR added later is only loaded after a restart. Once loaded, a module is enabled; it is turned off, and the core
-redeployed, from **Settings > Modules**: see [modules](doc/modules.md). A module seen for the first time goes live at
-that startup, unless `wombat.module.extension.auto-deploy` is `false` (`WOMBAT_MODULE_EXTENSION_AUTO_DEPLOY=false`): it
-then waits for a redeploy. The modules of the JARs come after those Wombat ships, in the order of the JAR file names: a
-family module of an extension is only tried after those of Wombat, until moved up from Settings > Modules, see
-[the order of the modules](doc/modules.md#the-order-of-the-modules). A module taking settings is given them under
-`wombat.module.settings`, by its full name: see [module settings](doc/modules.md#module-settings).
+Custom modules are loaded **_at startup_** from every JAR found in the `extensions` directory (relative to the working directory).
+You can use another one with `-Dwombat.module.extension.path=...` or `WOMBAT_MODULE_EXTENSION_PATH=...`.
+
+A few things to note:
+* a JAR added later is only loaded after a restart
+* a new module is enabled and goes live as soon as it is loaded, if you'd rather have it wait for a redeploy, set `wombat.module.extension.auto-deploy` to `false` (or `WOMBAT_MODULE_EXTENSION_AUTO_DEPLOY=false`)
+* modules can be turned off, and the core redeployed, from **Settings > Modules** (more details [in the modules section](doc/modules.md))
+* custom modules come after those shipped with Wombat, in the order of the JAR file names, so a custom family module is only tried after Wombat's own until you [move it up](doc/modules.md#the-order-of-the-modules)
+* if a module takes settings, they go under `wombat.module.settings`, by module full name (more details [in the module settings section](doc/modules.md#module-settings))
 
 When starting up the app with a custom extension, you should see logs like these:
 
 ```
-2026-10-01 16:42:56,837 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Loading extensions from /path/to/extensions (1 jar(s))
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.k8s.KubernetesSimulatorModule under tech.illuin.wombat-simulator.kubernetes
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.llm.LLMSimulatorModule under tech.illuin.wombat-simulator.llm
-2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.module.WombatModuleConfig] (Quarkus Main Thread) Wiring 6 wombat module(s): [KubernetesSimulatedModule, LLMSimulatedModule, LLMStaticModule, KubernetesAPIModule, KubernetesSimulatorModule, LLMSimulatorModule]
+2026-10-01 16:42:56,837 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Loading extensions from /path/to/extensions (1 jar(s))
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.k8s.KubernetesSimulatorModule under tech.illuin.wombat-simulator.kubernetes
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.extension.DynamicExtensionLoader] (Quarkus Main Thread) Discovered extension module tech.illuin.wombat.module.simulator.llm.LLMSimulatorModule under tech.illuin.wombat-simulator.llm
+2026-10-01 16:42:56,839 INFO  [tech.illuin.wombat.engine.module.WombatModuleConfig] (Quarkus Main Thread) Wiring 21 wombat module(s): [KubernetesAPIModule, KubernetesStaticModule, KeplerModule, ..., KubernetesSimulatorModule, LLMSimulatorModule]
 ```
 
 ## How to build
 
 Building the project requires a Java 25+ JDK. You can use the Maven wrapper (`./mvnw`) to compile, test, and package the application:
 
-Compile it:
-
 ```bash
-./mvnw compile
-```
-
-Run all tests:
-
-```bash
-./mvnw test
-```
-
-Package it (as a .jar in `target/`):
-
-```bash
-./mvnw package
-```
-
-To package it without running tests, append `-DskipTests`:
-
-```bash
-./mvnw package -DskipTests
+./mvnw compile              # compile it
+./mvnw test                 # run all tests
+./mvnw package              # package it (as a .jar in target/)
+./mvnw package -DskipTests  # package it without running tests
 ```
 
 ## License

@@ -7,9 +7,7 @@ For this purpose, Wombat uses a `SecretResolver` abstraction for providing crede
 
 ## Secret Resolver Chain
 
-The `SecretResolver` is a composite structure that checks the elected providers in priority order. The first provider that returns a value for a key supplies it; a missing key falls through to the next provider. In `database` or `vault` write-mode, the selected writable resolver is first. It is followed by Vault in read-only mode when it is enabled, then the configured keystore, the configured directory, and the environment.
-
-Only the selected writable resolver is included; both are omitted in `disabled` mode. Vault is consulted only when `wombat.secret.vault.enabled` is `true`, and once, in one role: read-write when it is the write mode, read-only otherwise. Changing write mode requires a restart.
+The `SecretResolver` tries several providers one after the other, and the first one to have a value for the key wins:
 
 ```mermaid
 graph LR
@@ -20,20 +18,20 @@ graph LR
         DATABASE[Database - optional]
         VAULT[Vault - optional]
     end
-    
+
     subgraph READ_ONLY[Read-only SecretResolver]
         direction LR
-        
+
         VAULT_READ[Vault - optional]
         KEYSTORE[Keystore - optional]
         DIRECTORY[Directory - optional]
         ENVIRONMENT[Environment]
-        
+
         VAULT_READ --> KEYSTORE
         KEYSTORE --> DIRECTORY
         DIRECTORY --> ENVIRONMENT
     end
-    
+
     REQUEST -.-> DATABASE
     REQUEST -.-> VAULT
     REQUEST -.-> VAULT_READ
@@ -41,18 +39,22 @@ graph LR
     VAULT -.-> KEYSTORE
 ```
 
-The arrows indicate trying the next source when a key is missing, not when a resolver fails. Database and Vault errors (such as an unavailable service, denied access, malformed entries, or a secret-integrity error) propagate; they do not silently fall back to another source.
+In order, these are:
+1. the **writable** resolver, if you enabled one with `wombat.secret.write-mode`: either the [database](#database-backed-secretresolver) or [Vault](#vault-backed-secretresolver)
+2. **Vault** in read-only mode, if it is enabled and isn't already the writable resolver
+3. the [**keystore**](#keystore-backed-secretresolver), if it is configured
+4. the [**directory**](#directory-backed-secretresolver), if it is configured
+5. the [**environment**](#environment-backed-secretresolver), always
 
-- **Database:** Included only when `wombat.secret.write-mode` is `database`. It has the highest lookup priority.
-- **Vault (read-write):** Included only when `wombat.secret.vault.enabled` is `true` and `wombat.secret.write-mode` is `vault`. It has the highest lookup priority.
-- **Vault (read-only):** Included when `wombat.secret.vault.enabled` is `true` and the write mode is not `vault`. It comes after the writable resolver, if any, and before the keystore.
-- **Keystore:** Optional; configure `wombat.secret.keystore.path`. The optional `wombat.secret.keystore.password` is used to load the keystore and as the default key password. `wombat.secret.keystore.type` selects the Java keystore type and defaults to `PKCS12`. An absent or blank path disables this resolver. Entry support depends on the selected keystore type and provider; not every type supports secret-key entries.
-- **Directory:** Optional; configure `wombat.secret.directory.path` to a directory containing one UTF-8 file per secret, named with the requested key. An absent or blank path disables this resolver. A missing file or blank file content is treated as a missing key.
-- **Environment:** Resolves from the process variables prefixed with `WOMBAT_ASSET_SECRET_`, and requires no provider-specific `wombat.secret.*` configuration.
+The default write mode is `disabled`, in which case there is no writable resolver. Changing it requires a restart.
+
+> 🚨 The next provider is only tried when a key is missing, not when a provider fails.
+> Database and Vault errors (unavailable service, denied access, malformed entry, secret-integrity error, etc.) are propagated, they never silently fall back to another source.
 
 ### Caching
 
-The whole chain sits behind an in-memory cache, so a secret fetched on every poll does not query the database or Vault each time. A resolved value is kept for `wombat.secret.cache.ttl` (default `10m`) after it was read, then read again from the chain.
+The whole chain sits behind an in-memory cache, so that a secret needed on every poll doesn't query the database or Vault each time.
+A value is kept for `wombat.secret.cache.ttl` after it was read:
 
 ```yaml
 wombat:
@@ -61,41 +63,56 @@ wombat:
       ttl: 10m  # optional (default: 10m) - 0 disables the cache
 ```
 
-- Only values are cached. A missing key is looked up again on every call, so a newly provisioned secret is seen at once. Errors, such as an unreachable Vault, are not cached either.
-- A write or delete through `/api/secrets` drops the key from the cache of the instance that served it, so the change applies at once there. Other replicas see it within the TTL.
-- A change made outside Wombat (Vault tooling, a rotated file in the directory or keystore) is seen within the TTL.
-- Cached values stay in memory, in plaintext, for up to the TTL. Set the TTL to `0` to keep them only for as long as a client needs them.
+How long you'll wait for a change to be seen depends on how it was made:
+* a write or a delete through `/api/secrets` applies at once on the instance that served it, and within the TTL on other replicas
+* a change made outside Wombat (Vault tooling, a rotated file in the directory or keystore) is seen within the TTL
+* a newly provisioned secret is seen at once, since missing keys are not cached (and neither are errors, such as an unreachable Vault)
+
+Cached values stay in memory in plaintext, for up to the TTL. Set it to `0` if you'd rather only keep them for as long as a client needs them.
 
 ## Secret administration
 
-The secret-management API uses the selected `SecretWriter`. These operations affect that writable backend only; they do not update every configured resolver or make read-only sources such as Vault in read-only mode, the environment, directory, or keystore manageable through the API.
+With a writable resolver, you can manage its secrets through the API:
 
-| Method and path | Operation |
-|---|---|
-| `GET /api/secrets` | List writer metadata for each key: the key and its creation and update timestamps. Values are not returned. |
-| `PUT /api/secrets` | Create or replace a value with JSON `{"key":"...","value":"..."}`. Keys and values must not be blank. |
-| `DELETE /api/secrets?key=...` | Delete the key from the selected writer. A blank key is rejected; a key that is not found returns `404`. |
+| Method and path               | Operation                                                                                         |
+|-------------------------------|---------------------------------------------------------------------------------------------------|
+| `GET /api/secrets`            | Lists the keys, with their creation and update timestamps. Values are not returned                |
+| `PUT /api/secrets`            | Creates or replaces a value with `{"key":"...","value":"..."}`. Keys and values must not be blank |
+| `DELETE /api/secrets?key=...` | Deletes a key. A blank key is rejected, and a key that is not found returns a `404`               |
 
-Use TLS for clients and protect any connection between a TLS-terminating proxy and Wombat. Secret management comes with APIs and is visible to anyone who can reach the service, so keep authentication enabled on reachable deployments.
-OpenAPI shows the common operations in `database` and `vault` modes, regardless of authentication state, and omits them when writes are disabled.
+This only affects the writable resolver: read-only sources (the environment, directory, keystore, or Vault in read-only mode) can't be managed that way.
+
+These endpoints are there in `database` and `vault` modes, whether or not authentication is on, and you will find them in the OpenAPI document. They are left out when writes are disabled.
+
+> 🚨 Without authentication, anyone who can reach Wombat can manage its secrets, so keep it enabled on reachable deployments.
+> Also use TLS for clients, and protect the connection between Wombat and a TLS-terminating proxy if you have one.
+
+No endpoint ever returns a value in plaintext, but you still have to be careful when sending one: use a trusted client, and don't leave it in shell history, process arguments, proxy request-body logs or other telemetry.
+
+These endpoints are turned on or off at startup, which Quarkus doesn't support in native builds (`@EndpointDisabled`). Use the JVM distribution if you need to choose a write mode.
 
 ### Checking a key
 
-`GET /api/secret-keys/check?key=...` tells whether a key resolves through the configured resolvers (all of them, not only the writer), returning `{"key":"...","exists":true|false}`; the asset forms of the UI use it to flag unknown keys. It never returns the value, it is available whatever the write mode, and it requires `api.secret.read`. Keys must match `^[A-Za-z0-9_-]+$`, otherwise it returns `400`.
+`GET /api/secret-keys/check?key=...` tells whether a key can be resolved, by any of the configured resolvers:
 
-No management endpoint returns plaintext values. Send write bodies using a trusted client without exposing them in shell history, process arguments, proxy request-body logs, or other telemetry.
+```json
+{"key": "...", "exists": true}
+```
 
-Quarkus does not support runtime changes to `@EndpointDisabled` in native builds. Use the JVM distribution when selecting write mode at startup; do not rely on native images to switch secret-controller availability at runtime.
+This is what the asset forms use to flag unknown keys. It never returns the value, and it's available whatever the write mode.
+
+It requires `api.secret.read`, and keys must match `^[A-Za-z0-9_-]+$` (you'll get a `400` otherwise).
 
 ## Environment-backed `SecretResolver`
 
-The process environment is enabled automatically and requires no Wombat resolver property. It only reads variables prefixed with `WOMBAT_ASSET_SECRET_`: the key `PROM_PASSWORD` reads `WOMBAT_ASSET_SECRET_PROM_PASSWORD`. Asset configuration names its keys, so the prefix keeps an asset from reading the other variables of the process, such as the database credentials.
+This one is always enabled, there is nothing to configure.
 
-The environment resolver is consulted when no earlier enabled provider supplies the requested secret.
+It only reads variables prefixed with `WOMBAT_ASSET_SECRET_`: for instance, the key `PROM_PASSWORD` reads `WOMBAT_ASSET_SECRET_PROM_PASSWORD`.
+Since assets name the keys they want, the prefix keeps them from reading the other variables of the process (like the database credentials).
 
 ## Directory-backed `SecretResolver`
 
-Set `wombat.secret.directory.path` to the directory containing secret files. The property is optional (default: not configured); an absent or blank path disables this resolver.
+This one reads secrets from a directory containing one file per secret, named after its key:
 
 ```yaml
 wombat:
@@ -104,11 +121,11 @@ wombat:
       path: "/run/secrets" # optional (default: not configured; resolver disabled) - directory containing one file per secret.
 ```
 
-Each secret is stored as UTF-8 text in a regular file named for its key. A missing file or blank value allows lookup to continue to the next resolver.
+Files are read as UTF-8 text. If a file is missing or blank, the next resolver is tried.
 
 ## Keystore-backed `SecretResolver`
 
-Set `wombat.secret.keystore.path` to the keystore file to enable this resolver. The path is optional (default: not configured); an absent or blank path disables the resolver. The optional password has no default and is used to load the keystore and as the default key password. The optional keystore type defaults to `PKCS12`.
+This one reads secrets from a Java keystore:
 
 ```yaml
 wombat:
@@ -119,21 +136,28 @@ wombat:
       type: "PKCS12" # optional (default: PKCS12) - Java keystore type.
 ```
 
-Supply the password through external configuration rather than committing it. The resolver can read only entries supported by the selected keystore type and provider, so do not assume every type supports secret-key entries. A missing alias/value allows lookup to continue to the next resolver.
+The password is used both for loading the keystore and as the default key password. Provide it through external configuration, rather than committing it.
+
+If an alias or its value is missing, the next resolver is tried.
+
+Note that what can be read depends on the keystore type and provider: not every type supports secret-key entries.
 
 ## Database-backed `SecretResolver`
 
-The `database` resolver is a read/write resolver that can be enabled with the `wombat.secret.write-mode: database` option (default value is `disabled`). When `database` is selected, the database resolver is enabled and is consulted before the keystore, directory, and environment resolvers.
+The `database` resolver is a read/write resolver that can be enabled with the `wombat.secret.write-mode: database` option (default value is `disabled`).
 
 > ⚠️ We want to stress that the `database` mode is intended for "simple" setups where no other secret management is available. For a typical production setup we highly recommend using a dedicated key-store like hashicorp/vault: it will be simpler to manage in the long run and you can trust their robustness with regards to security. That being said, if this is not something you can count on, the `database` module is designed to be resilient enough for production use.
 
 > ⚠️ If you do use a third-party key-store but it does not have a Wombat integration, don't hesitate to reach out to us so we can figure out a way to add support for it.
 
-Required secrets are checked early in `disabled` mode, and after database restore and migration but before environment reconciliation in `database` mode. An initially empty database cannot supply credentials needed to start its own configured assets: first provide them through a lower-priority source, or start with no assets requiring them, then populate the database before enabling those assets. Database resolution still works when authentication is disabled.
+Secrets are stored using envelope encryption: each value is encrypted with its own data key, which is itself encrypted ("wrapped") with a key-encryption key (KEK) that you provide.
+* the database only contains ciphertext and wrapped data keys, never plaintext values nor KEKs
+* each write uses a fresh AES-256-GCM data key and independent nonces
+* deleting a key removes its row, but its ciphertext can remain in database backups until they expire (without the KEKs needed to decrypt it)
 
-Wombat stores secrets in the database using envelope encryption. The database contains ciphertext and wrapped data-encryption keys, not plaintext values or key-encryption keys (KEKs). Each write uses a fresh AES-256-GCM data key and independent nonces. Deleting a key removes its live database row, but ciphertext for that row can remain in database backups until those backups expire; backups do not contain the KEKs needed to decrypt the stored data.
+### Configuration
 
-When database mode is enabled, `wombat.secret.database.active-kek-id` (default: not configured) must name a configured key in `wombat.secret.database.kek` (default: empty). Supply each KEK as Base64-encoded 32-byte key material from an external secret manager or environment variable. The example uses placeholders so that key material is supplied outside the configuration file:
+You need at least one KEK, and to tell which one is active:
 
 ```yaml
 wombat:
@@ -146,33 +170,67 @@ wombat:
         old: "${WOMBAT_SECRET_KEK_OLD}" # required only while stored rows or retained backups depend on this key.
 ```
 
-Obtain KEKs from your organization's approved secret-management service, or generate cryptographically random key material on a trusted machine and import it directly into that service. For example, `openssl rand -base64 32` generates standard Base64 for 32 random bytes (256 bits), which is the format Wombat expects. Wombat needs the actual key material, not a KMS key ID or alias; a non-exportable KMS key cannot be used directly. Keep each key stable under its configured ID across all instances and retain it securely for as long as live data or backups depend on it. Inject it at runtime through your secret manager or environment rather than putting it in configuration files.
+Each KEK is 32 random bytes in Base64, for instance:
 
-> ⚠️ Do not commit KEK material or put it in the database, database backups, application logs, or request bodies. Protect the external key store and retain the key identifiers and their associated material consistently across instances. Only the active key is necessary for a new store; previous keys must also be configured while rows or retained backups still depend on them.
+```sh
+openssl rand -base64 32
+```
+
+Get them from your organization's secret-management service, or generate them on a trusted machine and import them directly into that service. From there:
+* inject them at runtime, through your secret manager or the environment
+* keep each key under the same id on all instances
+* hold on to them for as long as live data or backups depend on them
+
+A new store only needs the active key. Previous ones have to stay configured as long as rows or retained backups depend on them.
+
+> 🚨 Never commit a KEK, nor put it in the database, its backups, application logs or request bodies.
+
+Note that Wombat needs the actual key, not a KMS key id or alias, so a non-exportable KMS key can't be used directly.
+
+### Secrets needed at startup
+
+Wombat checks that the secrets required by its configured assets exist when it starts:
+* in `disabled` mode, this is done early on
+* in `database` mode, this is done after the database is restored and migrated, but before environments are reconciled
+
+This means an empty database can't provide the credentials for the assets of its own instance. To get around this, you can either:
+* provide them through a lower-priority source first
+* start without the assets requiring them, populate the database, then enable these assets
+
+Resolving secrets from the database also works when authentication is disabled.
 
 ### KEK rotation and backups
 
-1. Generate a new 256-bit KEK externally. Distribute both old and new KEKs, under consistent IDs, to **every** instance before changing the active ID.
-2. Roll out the new active ID to every instance while retaining the old KEKs. Wait for the rollout to finish before rewrapping, so an old instance cannot keep writing under the previous active key.
-3. Call the database-specific `POST /api/secrets/database/rewrap` endpoint repeatedly. Each request processes at most ten batches of 100 rows in separate transactions; committed batches survive interruption. The response reports scanned, rewrapped, failure, conflict, and remaining counts. Retry until `remaining` is zero, and investigate failures or conflicts; missing old KEKs and corrupted wrapped keys remain unmodified. Persistent failures are revisited on each request and can occupy the bounded scan, so resolve them before expecting progress through later rows. Keep old KEKs available until all live rows are rewrapped.
-4. Retain every old KEK outside the database and backups for as long as any retained backup might need it. Restoring an older backup requires its KEKs even after all live rows have been rewrapped. Retire a key only after dependent backups have expired and no instance or live row needs it.
+**1. Generate a new KEK**, then distribute both the old and new ones to **every** instance, under consistent ids, before changing the active id.
 
-Rewrapping changes only the wrapped data key, its wrapping nonce, KEK identifier, and concurrency revision; it does not decrypt or rewrite the secret payload. Failed or interrupted operations can be retried safely.
+**2. Roll out the new active id** to every instance, while keeping the old KEKs.
+Wait for the rollout to finish before going further, otherwise an old instance could keep writing with the previous key.
+
+**3. Rewrap the existing rows** by calling `POST /api/secrets/database/rewrap` until `remaining` is zero.
+
+Each call goes through at most ten batches of 100 rows, in separate transactions, so you can safely retry after a failure or an interruption.
+The response gives you the number of rows scanned, rewrapped, failed, in conflict, and remaining:
+* look into failures and conflicts: rows with a missing KEK or a corrupted wrapped key are left as they are
+* failing rows are tried again on each call and count towards its limit, so fix them if you want the next ones to go through
+
+**4. Retire the old KEKs**, once no instance, live row or retained backup needs them.
+Restoring an older backup requires its KEKs even after everything has been rewrapped, so keep them somewhere safe (outside the database and its backups) until those backups have expired.
+
+Rewrapping only changes the wrapped data key, its nonce, the KEK id and the concurrency revision. The secret itself is neither decrypted nor rewritten.
 
 ## Vault-backed `SecretResolver`
 
-HashiCorp Vault KV v2 is used once `wombat.secret.vault.enabled` is `true` (default: `false`), in one of two modes:
+Wombat supports HashiCorp Vault KV v2, once you set `wombat.secret.vault.enabled` to `true` (default is `false`). It has two modes:
+* **read-only**, by default: Vault only resolves keys that are provisioned with Vault tooling, and the management API doesn't see it. It works along with any other write mode, e.g. next to the `database` writer (which takes precedence for keys present in both)
+* **read-write**, if you also set `wombat.secret.write-mode: vault`: Vault is then the writer behind the management API, and the first resolver to be tried
 
-- **Read-only**, the default: with any other write mode. Vault only resolves keys that are provisioned with Vault tooling, and the management API does not see it. It works with any write mode, e.g. next to the `database` writer, which then takes precedence for keys present in both.
-- **Read-write**: also set `wombat.secret.write-mode: vault`. Vault is then the writer behind the management API and the highest-priority resolver. Without `enabled`, Vault is not used at all and no writer is selected, so calls to the management API fail.
+The startup logs will tell you which mode is in use.
 
-The startup logs say which mode is in use. Both modes share the path prefix, the paths format and the Quarkus Vault client configuration below.
+Note that if you set the write mode to `vault` without `enabled`, Vault is not used at all and there is no writer, so calls to the management API fail.
 
-### Read-write mode
+### Configuration
 
-Set `wombat.secret.vault.enabled: true` and `wombat.secret.write-mode: vault` to select HashiCorp Vault KV v2 as the writer and the highest-priority resolver. Required secrets are validated after persistence setup and before environment reconciliation. A missing or soft-deleted current version falls through to the read-only resolvers; authentication, permission, recognizable invalid-route, malformed-response, and transport failures do not. Some Vault 404 responses, including an empty error list, cannot distinguish a missing key from every possible mount or route problem and are treated as missing; verify the mount independently. Existing database secrets are not migrated automatically.
-
-Configure the Vault URL, KV v2 mount and application authentication through the [Quarkiverse Vault extension](https://docs.quarkiverse.io/quarkus-vault/dev/index.html).
+The Vault URL, KV v2 mount and authentication are configured through the [Quarkiverse Vault extension](https://docs.quarkiverse.io/quarkus-vault/dev/index.html), in both modes:
 
 ```yaml
 wombat:
@@ -199,19 +257,41 @@ quarkus:
 
 ### Paths and manual provisioning
 
-Each Wombat key maps to one KV v2 entry at `<mount>/<prefix>/<key>` and the entry contains a single string field named `value`. Reserve the prefix for this format: Wombat writes replace the entry's data, and an absent, non-string, or blank `value` is an error rather than a fallback. For example, provision `team/service` outside Wombat with a protected file containing the value:
+Each key maps to one KV v2 entry at `<mount>/<prefix>/<key>`, with a single string field named `value`.
+
+For instance, here is how to provision `team/service` outside Wombat, from a protected file containing the value:
 
 ```bash
 vault kv put -mount=secret wombat/team/service value=@/run/secrets/service-token
 ```
 
-The prefix, mount path, and key must be relative paths made of nonempty segments containing only ASCII letters, digits, `.`, `_`, `~`, and `-`, separated by single `/` characters. Segments `.` and `..`, leading or trailing slashes, repeated slashes, control characters, backslashes, and URI metacharacters are rejected. Key names are visible in Vault paths and metadata and must not contain secret material. Invalid Vault keys submitted to the management API return a client error.
+Keep the prefix for Wombat only:
+* when it writes a key, it replaces all of the entry's data
+* an entry whose `value` is missing, blank or not a string is an error, the next resolver isn't tried
+
+The prefix, mount path and key have to be relative paths, i.e. non-empty segments separated by a single `/`:
+* segments can contain ASCII letters, digits, `.`, `_`, `~` and `-`
+* anything else is rejected: `.` and `..` segments, leading, trailing or repeated slashes, control characters, backslashes and URI metacharacters
+
+The management API returns a client error for invalid keys.
+
+Also, key names are visible in Vault paths and metadata, so don't put anything secret in there.
+
+### Missing keys and failures
+
+In both modes, the next resolver is tried if the key is missing, or if its current version was soft-deleted.
+Failures are propagated, whether they come from authentication, permissions, an invalid route, a malformed response or the network.
+
+> 💡 Some Vault `404` responses (like an empty error list) don't tell a missing key from a wrong mount or route. They are treated as missing keys, so check your mount separately.
+
+The secrets required at startup are checked when the write mode says so: early on with `disabled`, after persistence is set up (and before environments are reconciled) with `database` or `vault`.
 
 ### Read-only mode
 
-Set `wombat.secret.vault.enabled: true` and keep another write mode (`disabled` or `database`). Wombat reads keys under the prefix and never writes, deletes, or lists them. Lookups behave as in read-write mode: a missing or soft-deleted current version falls through to the next resolver, and Vault failures propagate. Required secrets are checked at the time the write mode sets: early with `disabled`, after persistence setup with `database`.
+Set `wombat.secret.vault.enabled: true` and keep another write mode (`disabled` or `database`).
+Wombat reads the keys under the prefix, and never writes, deletes or lists them.
 
-The application identity only needs to read data and metadata. For a `secret` KV v2 mount and the `wombat` prefix:
+It only needs to read data and metadata, e.g. for a `secret` mount and the `wombat` prefix:
 
 ```hcl
 path "secret/data/wombat/*" {
@@ -222,12 +302,19 @@ path "secret/metadata/wombat/*" {
 }
 ```
 
-Wombat reads the metadata first so that a soft-deleted current version counts as missing, instead of resolving an older version.
+Metadata is read first, so that a soft-deleted current version counts as missing instead of resolving an older one.
+
+### Read-write mode
+
+Set both `wombat.secret.vault.enabled: true` and `wombat.secret.write-mode: vault`.
+
+If you were using the database before, its secrets are not migrated automatically.
 
 ### Scoped Vault policy
 
-In read-write mode, for a `secret` KV v2 mount and the `wombat` prefix, an application identity needs data-path read/create/update, version-specific delete, and metadata read/list capabilities.
-Adjust the paths to match the configured mount and prefix:
+In read-write mode, Wombat needs to read, create and update data, delete specific versions, and read and list metadata.
+
+For a `secret` mount and the `wombat` prefix, the policy looks like this:
 
 ```hcl
 path "secret/data/wombat/*" {
@@ -244,11 +331,16 @@ path "secret/metadata/wombat/*" {
 }
 ```
 
-The listing operation reads metadata for each leaf; it does not read values. Large hierarchies therefore require multiple Vault requests.
-The API lists only active current versions, sorted by key, with the key's Vault creation time and current version's creation time. A missing metadata-list permission or other Vault failure is an error, not an empty result.
+When listing secrets, the API only returns active current versions, sorted by key, with the creation times of the key and of its current version.
+This reads the metadata of each entry (never its value), so expect many Vault requests if you have a lot of them.
+If the metadata-list permission is missing, or if Vault fails in any other way, you get an error rather than an empty list.
 
 ### Deletion and retention
 
-Deleting through Wombat will result in a soft-delete of the latest observed version, not all versions or metadata.
-Prior and deleted versions remain subject to Vault's retention and recovery policies and may be recovered with Vault tooling; Wombat has no version-management endpoints or automatic rotation. A deleted current version is absent to Wombat even if older versions remain.
-The metadata read and version-specific delete are not atomic: concurrent writes or deletes can affect the reported result, but the version-specific operation does not delete a newer version written after the metadata read.
+Deleting through Wombat is a soft-delete of the latest version it has seen, other versions and the metadata are left as they are.
+
+From there, the key is missing as far as Wombat is concerned, even if older versions remain.
+These versions still follow Vault's retention and recovery policies, and you may recover them with Vault tooling: Wombat has no endpoint for managing versions, nor automatic rotation.
+
+Reading the metadata and deleting the version are two separate calls, so concurrent writes or deletes can affect the reported result.
+A newer version written in between is never deleted, though.

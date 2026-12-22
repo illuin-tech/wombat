@@ -7,7 +7,7 @@ import KubernetesDetails from './KubernetesDetails.vue'
 
 const type: AssetType = { namespace: 'tech.illuin.wombat-module', localName: 'kubernetes-api', name: 'tech.illuin.wombat-module.kubernetes-api', regime: 'MEASURED', family: 'KUBERNETES_CONTAINER' }
 const zero = { value: 0, unit: 'kgCO2eq' }
-const declared: ProfileOrigin = { name: 'DECLARED', label: 'Declared', description: 'The server profile is the one declared on the asset' }
+const declared: ProfileOrigin = { name: 'DECLARED', label: 'Declared', description: 'The profile is the one declared on the asset' }
 
 function panel(overrides: Partial<KubernetesPanel>): KubernetesPanel {
   return {

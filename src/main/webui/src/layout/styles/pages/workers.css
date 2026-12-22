@@ -1,0 +1,94 @@
+/*
+ * Settings > Workers: a row per worker, and its details in a modal.
+ * The tracks of a row are ratios of its width, never of its content, and only hold text of a known length: an id is cut,
+ * an error message goes in the details. The layouts follow the width of the list, not of the screen.
+ */
+.worker-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.worker-summary .status-chip { font-family: var(--sans); cursor: pointer; }
+.worker-summary .status-chip:hover { border-color: currentColor; }
+/* While some are picked, the others fade */
+.worker-summary:has([aria-pressed="true"]) [aria-pressed="false"]:not(:hover) { opacity: 0.45; }
+
+.worker-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px 32px; margin: 0; padding: 0 26px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.worker-notes dt { font-weight: 600; color: var(--text); }
+.worker-notes dd { margin: 0; overflow-wrap: anywhere; }
+
+.worker-rows { container: workers / inline-size; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.worker-row {
+  display: grid; grid-template: 'identity activity history open' auto / minmax(0, 5fr) minmax(0, 6fr) minmax(0, 5fr) 52px;
+  gap: 14px 28px; align-items: center; padding: 20px 26px;
+}
+.worker-row + .worker-row { border-top: 1px solid var(--border); }
+/* Its status keeps its colour: a silent worker is what the list is read for */
+.worker-row.inactive > :is(.worker-activity, .worker-history) { opacity: 0.6; }
+.worker-scale { font-size: 12px; color: var(--text-muted); }
+
+.worker-identity { grid-area: identity; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; }
+.worker-identity .pill-hint { min-width: 0; max-width: 100%; }
+.worker-identity .worker-chip { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 12px; }
+.worker-identity .worker-chip svg { vertical-align: -1px; margin-right: 4px; }
+.worker-states { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.worker-issue-count { padding: 0; background: none; border: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent-orange); cursor: pointer; }
+.worker-issue-count:hover { text-decoration: underline; }
+.worker-runs { display: flex; align-items: center; gap: 8px; max-width: 100%; font-size: 12px; color: var(--text-muted); }
+.worker-instance { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.worker-activity { grid-area: activity; display: grid; grid-template-columns: 56px 104px minmax(0, 1fr); gap: 4px 12px; align-items: center; margin: 0; }
+.worker-activity dt { grid-column: 1; font-size: 12px; color: var(--text-muted); }
+.worker-activity dd { margin: 0; }
+.worker-activity .worker-what { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--text-muted); }
+.worker-activity .worker-never { grid-column: 2 / -1; color: var(--text-muted); }
+
+/* The health above the pushes, on the same six hours */
+.worker-history { grid-area: history; display: grid; gap: 6px; }
+.worker-open { grid-area: open; justify-self: end; }
+
+.worker-late, .worker-lost { color: var(--accent-orange); }
+.worker-lost::before { content: ' · '; color: var(--text-dim); }
+
+.asset-modal:has(.worker-details) { width: min(960px, 100%); }
+.worker-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: 13px; overflow-wrap: anywhere; }
+.worker-details h4 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.worker-details :is(dl, ul, p, dd) { margin: 0; }
+.worker-details ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.worker-modules li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* A table scrolls sideways rather than breaking its ids */
+.worker-details table { min-width: 0; }
+.worker-details td { white-space: nowrap; }
+.worker-details a { text-decoration: none; }
+.worker-details a .tech-name { color: var(--accent-green); }
+.worker-details a:hover .tech-name { border-color: var(--accent-green); }
+.worker-sampled { display: flex; align-items: center; gap: 8px; }
+.worker-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; }
+.worker-details :is(dt, p) { color: var(--text-muted); }
+.worker-issues { padding: 12px 16px; border: 1px solid var(--danger-border); border-radius: var(--radius-sm); }
+.worker-issues dl { gap: 8px 16px; line-height: 1.5; }
+.worker-issues dt { font-weight: 600; color: var(--accent-orange); }
+.worker-issues dd ul { gap: 2px; margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+.worker-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 20px 28px; }
+
+/* The history charts, as wide as their box */
+.health-band, .push-bars { position: relative; }
+.health-band.large, .push-bars.large { padding-bottom: 16px; }
+.health-band svg, .push-bars svg { display: block; width: 100%; cursor: crosshair; }
+.health-band svg { border-radius: 2px; }
+.health-band .track { fill: var(--surface2); }
+.push-bars .hit { fill: transparent; }
+.push-bars .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.push-bars .baseline { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.history-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; font-size: 10px; color: var(--text-dim); }
+.history-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.push-bars-max { display: block; margin-bottom: 2px; font-size: 10px; color: var(--text-dim); }
+:is(.health-band, .push-bars) :is(.segment, .bar) { opacity: 0.85; }
+:is(.health-band, .push-bars) .active { opacity: 1; }
+:is(.health-band, .push-bars) .good { fill: var(--accent-green); }
+:is(.health-band, .push-bars) .warn { fill: var(--accent-yellow); }
+:is(.health-band, .push-bars) .bad { fill: var(--accent-orange); }
+.health-band .critical { fill: var(--accent-red); }
+
+@container workers (max-width: 960px) {
+  .worker-row { grid-template: 'identity open' auto 'activity history' auto / minmax(0, 3fr) minmax(0, 2fr); }
+}
+@container workers (max-width: 600px) {
+  .worker-row { grid-template: 'identity open' auto 'activity activity' auto 'history history' auto / minmax(0, 1fr) 52px; padding-inline: 16px; }
+}

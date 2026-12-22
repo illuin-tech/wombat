@@ -22,7 +22,7 @@ const segments = computed(() => healthSegments(props.worker, line.value.now).map
   tone: HEALTH_TONES[segment.health],
 })))
 
-const hovered = ref<{ index: number; left: number; top: number } | null>(null)
+const hovered = ref<{ index: number; at: ReturnType<typeof tooltipAt> } | null>(null)
 const active = computed(() => (hovered.value ? segments.value[hovered.value.index] : null))
 
 function hover(event: MouseEvent): void {
@@ -30,7 +30,7 @@ function hover(event: MouseEvent): void {
   const offset = event.clientX - box.left
   const at = instantAt(line.value, offset, box.width)
   const index = segments.value.findIndex(segment => at >= segment.start && at <= segment.end)
-  hovered.value = index < 0 ? null : { index, ...tooltipAt(event.clientX, box.bottom) }
+  hovered.value = index < 0 ? null : { index, at: tooltipAt(event.clientX, box) }
 }
 
 const summary = computed(() => {
@@ -54,23 +54,11 @@ const summary = computed(() => {
     <div v-if="large" class="history-axis">
       <span v-for="tick in hourTicks(line)" :key="tick.at" :style="{ left: `${(tick.x / WIDTH) * 100}%` }">{{ tick.label }}</span>
     </div>
-    <div v-if="active && hovered" class="history-tooltip" role="tooltip" :style="{ left: `${hovered.left}px`, top: `${hovered.top}px` }">
+    <div v-if="active && hovered" class="floating-tip" role="tooltip" :style="hovered.at">
       <strong>{{ HEALTH_LABELS[active.health] }}</strong>
       <span>from {{ asUserDate(new Date(active.start).toISOString()) }}</span>
       <span>to {{ active.end === line.now ? 'now' : asUserDate(new Date(active.end).toISOString()) }}</span>
-      <span v-if="large" class="history-tooltip-hint">{{ HEALTH_HINTS[active.health] }}</span>
+      <span v-if="large" class="page-desc">{{ HEALTH_HINTS[active.health] }}</span>
     </div>
   </div>
 </template>
-
-<style scoped>
-.health-band { position: relative; width: 120px; }
-.health-band.large { width: 100%; padding-bottom: 16px; }
-.health-band svg { display: block; width: 100%; border-radius: 2px; cursor: crosshair; }
-.track { fill: var(--surface2); }
-.segment { opacity: 0.85; }
-.segment.active { opacity: 1; }
-.segment.good { fill: var(--accent-green); }
-.segment.warn { fill: var(--accent-yellow); }
-.segment.bad { fill: var(--accent-orange); }
-</style>

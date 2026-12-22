@@ -136,6 +136,17 @@ describe('EnvironmentPage', () => {
     expect(wrapper.find('.asset-card .tech-name').text()).toBe('tech.illuin.wombat-module.llm-anthropic')
   })
 
+  it('opens the asset its address names, and none for an unknown one', async () => {
+    const editor = () => document.querySelector('.asset-editor')?.closest<HTMLElement>('.asset-modal-overlay')
+    await render('/environments/lab?asset=claude', READER)
+    expect(editor()?.hidden).toBe(false)
+    expect(editor()?.querySelector('.asset-modal-title')?.textContent).toBe('Claude usage')
+    wrapper.unmount()
+
+    await render('/environments/lab?asset=gone', READER)
+    expect(editor()?.hidden).toBe(true)
+  })
+
   it('opens the history of an asset from its card, without opening the asset', async () => {
     const snapshot = (location: string) => ({ id: 'claude', name: null, type: anthropic.type.name, data: { profile: { location } } })
     vi.mocked(fetchAssetHistory).mockResolvedValue({ rows: [

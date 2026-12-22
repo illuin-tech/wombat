@@ -1,79 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { mount, RouterLinkStub } from '@vue/test-utils'
-import type { WorkerStatus } from '@/domain/worker'
+import { mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
+import type { WorkerHealth, WorkerStatus } from '@/domain/worker'
+import { failing, healthy } from '@/pages/workers/model/workers.fixture'
 import HealthBand from './HealthBand.vue'
 import PushBars from './PushBars.vue'
 import WorkerTable from './WorkerTable.vue'
 
-const healthy: WorkerStatus = {
-  id: 'east',
-  health: 'HEALTHY',
-  lastContactAt: '2026-01-01T00:00:00Z',
-  info: {
-    at: '2026-01-01T00:00:00Z',
-    version: '1.2.3',
-    instance: 'east-pod-0',
-    startedAt: '2025-12-31T00:00:00Z',
-    heartbeat: '10s',
-    environmentsFile: 'monitored/monitored-environments.yaml',
-    environmentsApi: true,
-    modules: [
-      { type: 'tech.illuin.wombat-module.kubernetes-api', active: true, activeHere: true },
-      { type: 'tech.illuin.wombat-module.llm-static', active: false, activeHere: true },
-    ],
-    sampling: [
-      { environment: 'prod', asset: 'cluster', type: 'tech.illuin.wombat-module.kubernetes-api', every: 10, lastAt: '2026-01-01T00:00:00Z', lastMetrics: 42, stalled: false },
-    ],
-  },
-  declaration: {
-    at: '2026-01-01T00:00:00Z',
-    environments: [{ id: 'prod', workspace: null }, { id: 'lab', workspace: 'research' }],
-    assets: 3,
-    families: { KUBERNETES_CONTAINER: 2, LLM: 1 },
-  },
-  declarationError: null,
-  push: { at: '2026-01-01T00:00:00Z', saved: 12, skipped: 0, errors: [] },
-  pushes: [{ at: '2026-01-01T00:00:00Z', saved: 12, skipped: 0 }],
-  healthHistory: [{ since: '2025-12-31T00:00:00Z', health: 'HEALTHY' }],
+function mountTable(workers: WorkerStatus[], props: { loading?: boolean; only?: WorkerHealth[] } = {}) {
+  return mount(WorkerTable, { props: { workers, aggregatorVersion: '1.2.3', ...props }, global: { stubs: { RouterLink: RouterLinkStub, teleport: true } } })
 }
 
-const failing: WorkerStatus = {
-  id: 'west',
-  health: 'FAILING',
-  lastContactAt: '2026-01-01T00:00:00Z',
-  info: {
-    ...healthy.info!,
-    version: '1.1.0',
-    modules: [{ type: 'tech.illuin.wombat-module.llm-metrics', active: true, activeHere: false }],
-    sampling: [
-      { environment: 'aws', asset: 'eks', type: 'tech.illuin.wombat-module.kubernetes-api', every: 60, lastAt: null, lastMetrics: null, stalled: true },
-    ],
-  },
-  declaration: null,
-  declarationError: { at: '2026-01-01T00:00:00Z', message: 'Asset a of type t is not monitorable' },
-  push: {
-    at: '2026-01-01T00:00:00Z',
-    saved: 1,
-    skipped: 3,
-    errors: [{ assetId: 'llm', assetType: 'tech.illuin.wombat-module.llm-metrics', reason: 'No active module for asset type tech.illuin.wombat-module.llm-metrics', count: 3 }],
-  },
-  pushes: [{ at: '2026-01-01T00:00:00Z', saved: 1, skipped: 3 }],
-  healthHistory: [{ since: '2026-01-01T00:00:00Z', health: 'FAILING' }],
-}
-
-const unreported: WorkerStatus = { ...healthy, id: 'old', info: null }
-const older: WorkerStatus = { ...healthy, id: 'older', info: { ...healthy.info!, sampling: null } }
-const idle: WorkerStatus = { ...healthy, id: 'idle', info: { ...healthy.info!, sampling: [] } }
-
-function mountTable(workers: WorkerStatus[], loading = false) {
-  return mount(WorkerTable, { props: { workers, loading, aggregatorVersion: '1.2.3' }, global: { stubs: { RouterLink: RouterLinkStub } } })
+function shown(wrapper: VueWrapper): string[] {
+  return wrapper.findAll('.worker-row .worker-chip').map(chip => chip.text().replace(/^Worker\s*/, ''))
 }
 
 describe('WorkerTable', () => {
   it('renders placeholder rows while the workers load', () => {
-    const wrapper = mountTable([], true)
+    const wrapper = mountTable([], { loading: true })
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+    expect(wrapper.findAll('.worker-row')).toHaveLength(3)
     expect(wrapper.find('.table-empty').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -85,108 +30,67 @@ describe('WorkerTable', () => {
     wrapper.unmount()
   })
 
-  it('shows the instance, version, status, declaration and push of each worker', () => {
+  it('shows the instance, version, status, declaration, push and history of each worker', () => {
     const wrapper = mountTable([healthy])
-    const cells = wrapper.findAll('tbody tr.worker-row td')
+    const row = wrapper.get('.worker-row')
 
-    expect(cells[0].text()).toContain('east')
-    expect(cells[0].text()).toContain('east-pod-0')
-    expect(cells[1].text()).toBe('1.2.3')
-    expect(cells[0].get('.worker-status').classes()).toContain('good')
-    expect(cells[0].get('.worker-status').text()).toBe('Healthy')
-    expect(cells[2].findComponent(HealthBand).props('large')).toBeFalsy()
-    expect(cells[4].text()).toContain('2 environments')
-    expect(cells[4].findAll('.asset-type-tag').map(tag => tag.text())).toEqual(['2', '1'])
-    expect(cells[5].get('.push-series').text()).toBe('12 series saved')
-    expect(cells[5].text()).not.toContain('skipped')
-    expect(cells[6].findComponent(PushBars).exists()).toBe(true)
-    expect(cells[7].text()).toBe('—')
+    expect(row.get('.worker-runs').text()).toBe('1.2.3east-pod-0')
+    expect(row.get('.worker-states').text()).toBe('Healthy')
+    expect(row.get('.worker-states .status-chip').classes()).toContain('good')
+    expect(row.get('.worker-activity').text()).toContain('2 environments')
+    expect(row.findAll('.asset-type-tag').map(tag => tag.text())).toEqual(['2', '1'])
+    expect(row.get('.worker-activity').text()).toContain('12 series saved')
+    expect(row.get('.worker-activity').text()).not.toContain('skipped')
+    expect(row.getComponent(HealthBand).props('large')).toBeFalsy()
+    expect(row.findComponent(PushBars).exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it('flags another version, the rejected declaration, the modules the aggregator lacks and the skipped metrics', () => {
+  it('counts the issues of a worker in its row, and leaves their messages to its details', () => {
     const wrapper = mountTable([failing])
-    const cells = wrapper.findAll('tbody tr.worker-row td')
+    const row = wrapper.get('.worker-row')
 
-    expect(cells[1].text()).toContain('1.1.0')
-    expect(cells[1].text()).toContain('Differs')
-    expect(cells[0].get('.worker-status').classes()).toContain('bad')
-    expect(cells[4].text()).toContain('None accepted yet')
-    expect(cells[5].text()).toContain('4 series: 1 saved, 3 skipped')
-    expect(cells[7].text()).toContain('Declaration rejected')
-    expect(cells[7].text()).toContain('is not monitorable')
-    expect(cells[7].text()).toContain('1 module not active on the aggregator')
-    expect(cells[7].text()).toContain('llm: No active module for asset type tech.illuin.wombat-module.llm-metrics (3 metrics)')
-    expect(cells[7].get('.stalled-issue').text()).toBe('1 asset not sampled lately: eks')
+    expect(row.get('.worker-states .status-chip').classes()).toContain('critical')
+    expect(row.get('.worker-issue-count').text()).toBe('4 issues')
+    expect(row.get('.worker-runs').text()).toContain('Differs')
+    expect(row.get('.worker-activity').text()).toContain('None accepted yet')
+    expect(row.get('.worker-activity').text()).toContain('3 skipped')
+    expect(row.text()).not.toContain('is not monitorable')
     wrapper.unmount()
   })
 
-  it('folds the environments, sampled assets and modules, opening those with something to fix', async () => {
-    const wrapper = mountTable([healthy, failing])
-    const toggles = wrapper.findAll('.worker-toggle')
-    await toggles[0].trigger('click')
-    await toggles[1].trigger('click')
-    const [east, west] = wrapper.findAll('.worker-details')
+  it('tells a worker which did not report its info yet', () => {
+    const wrapper = mountTable([{ ...healthy, info: null }])
 
-    expect(east.get('.environments-list summary').text()).toBe('2 environments')
-    expect(east.get('.environments-list').attributes('open')).toBeUndefined()
-    expect(east.get('.modules-list summary').text()).toBe('2 modules, 1 active')
-    expect(east.get('.modules-list').attributes('open')).toBeUndefined()
-    expect(east.get('.sampling-list summary').text()).toBe('1 asset')
-    expect(east.get('.sampling-list').attributes('open')).toBeUndefined()
-    expect(east.get('.sampling-list li').text()).toMatch(/cluster\s*in prod, every 10s:\s*sampled .*, 42 metrics/)
-
-    expect(west.find('.environments-list').exists()).toBe(false)
-    expect(west.get('.modules-list summary').text()).toBe('1 module, 1 active, 1 not on the aggregator')
-    expect(west.get('.modules-list').attributes('open')).toBeDefined()
-    expect(west.get('.sampling-list summary').text()).toBe('1 asset, 1 not sampled lately')
-    expect(west.get('.sampling-list').attributes('open')).toBeDefined()
-    expect(west.get('.sampling-list li').text()).toContain('not sampled since the worker started')
+    expect(wrapper.get('.worker-runs').text()).toBe('Unknown version')
     wrapper.unmount()
   })
 
-  it('shows the configuration, environments and modules of a worker once expanded', async () => {
-    const wrapper = mountTable([healthy])
+  it('keeps the workers of the statuses asked for, or all when none is', async () => {
+    const wrapper = mountTable([healthy, failing], { only: ['FAILING'] })
+    expect(shown(wrapper)).toEqual(['west'])
+
+    await wrapper.setProps({ only: [] })
+    expect(shown(wrapper)).toEqual(['east', 'west'])
+    wrapper.unmount()
+  })
+
+  it('opens the details from the button or the issue count, and keeps them open when the worker leaves the filter', async () => {
+    const wrapper = mountTable([healthy, failing], { only: ['FAILING'] })
     expect(wrapper.find('.worker-details').exists()).toBe(false)
 
-    await wrapper.get('.worker-toggle').trigger('click')
-    const details = wrapper.get('.worker-details')
+    await wrapper.get('.worker-issue-count').trigger('click')
+    expect(wrapper.get('.asset-modal-title').text()).toBe('west')
 
-    expect(details.getComponent(HealthBand).props('large')).toBe(true)
-    expect(details.getComponent(PushBars).props('large')).toBe(true)
+    await wrapper.setProps({ workers: [healthy, { ...failing, health: 'HEALTHY' }] })
+    expect(shown(wrapper)).toEqual([])
+    expect(wrapper.get('.asset-modal-title').text()).toBe('west')
 
-    expect(details.text()).toContain('10s')
-    expect(details.text()).toContain('monitored/monitored-environments.yaml, and its API')
-    const links = details.findAllComponents(RouterLinkStub)
-    expect(links.map((link: { text(): string }) => link.text())).toEqual(['prod', 'lab'])
-    expect(links[0].props('to')).toEqual({ name: 'environment', params: { id: 'prod' } })
-    expect(links[1].props('to')).toEqual({ name: 'w-environment', params: { id: 'lab', workspace: 'research' } })
-    expect(details.text()).toContain('kubernetes-api')
-    expect(details.text()).toMatch(/llm-static\s*\(disabled\)/)
-
-    await wrapper.get('.worker-toggle').trigger('click')
+    await wrapper.get('.asset-modal-close').trigger('click')
     expect(wrapper.find('.worker-details').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('tells a worker which did not report its info yet', async () => {
-    const wrapper = mountTable([unreported])
-
-    expect(wrapper.findAll('tbody tr.worker-row td')[1].text()).toBe('Unknown')
-    await wrapper.get('.worker-toggle').trigger('click')
-    expect(wrapper.get('.worker-details').text()).toContain('did not tell its configuration yet')
-    expect(wrapper.find('.sampling-unknown').exists()).toBe(true)
-    wrapper.unmount()
-  })
-
-  it('tells a worker which samples no asset from one which does not tell what it samples', async () => {
-    const wrapper = mountTable([older, idle])
-    for (const toggle of wrapper.findAll('.worker-toggle')) await toggle.trigger('click')
-    const [olderDetails, idleDetails] = wrapper.findAll('.worker-details')
-
-    expect(olderDetails.get('.sampling-unknown').text()).toContain('older than the aggregator')
-    expect(idleDetails.text()).toContain('It samples no asset.')
-    expect(idleDetails.find('.sampling-unknown').exists()).toBe(false)
+    await wrapper.setProps({ only: [] })
+    await wrapper.get('.worker-open').trigger('click')
+    expect(wrapper.get('.asset-modal-title').text()).toBe('east')
     wrapper.unmount()
   })
 })

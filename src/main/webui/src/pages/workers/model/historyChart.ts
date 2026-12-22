@@ -36,15 +36,16 @@ export function hourTicks(line: Timeline): { at: number; x: number; label: strin
   return ticks
 }
 
-/** Half the widest tooltip, to keep it on screen. */
-const TOOLTIP_HALF_WIDTH = 140
+/** The width of a chart's tooltip, a `floating-tip`. */
+const TIP_WIDTH = 260
+const TIP_HEIGHT = 130
 
 /**
- * Where the tooltip of a chart goes, in viewport pixels: under the chart, centered on the pointer, kept on screen. It is
- * placed in the viewport, so that it never overflows (and scrolls) the table the chart is in.
+ * Where the tooltip of a chart goes, in the window: beside the pointer, under the chart or above it when there is no room
+ * left below, and kept within the window.
  */
-export function tooltipAt(clientX: number, chartBottom: number): { left: number; top: number } {
-  const viewport = typeof window === 'undefined' ? 0 : window.innerWidth
-  const left = viewport > 2 * TOOLTIP_HALF_WIDTH ? Math.min(Math.max(clientX, TOOLTIP_HALF_WIDTH), viewport - TOOLTIP_HALF_WIDTH) : clientX
-  return { left, top: chartBottom + 6 }
+export function tooltipAt(clientX: number, chart: { top: number; bottom: number }): { left: string; top: string; width: string } {
+  const left = Math.max(8, Math.min(clientX + 14, window.innerWidth - TIP_WIDTH - 8))
+  const top = chart.bottom + 6 + TIP_HEIGHT > window.innerHeight ? Math.max(8, chart.top - TIP_HEIGHT) : chart.bottom + 6
+  return { left: `${left}px`, top: `${top}px`, width: `${TIP_WIDTH}px` }
 }

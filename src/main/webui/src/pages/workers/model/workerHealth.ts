@@ -8,9 +8,9 @@ export const HEALTH_LABELS: Record<WorkerHealth, string> = {
 }
 
 /** The `status-chip` tone of each health. */
-export const HEALTH_TONES: Record<WorkerHealth, 'good' | 'warn' | 'bad'> = {
+export const HEALTH_TONES: Record<WorkerHealth, 'good' | 'warn' | 'bad' | 'critical'> = {
   HEALTHY: 'good',
-  FAILING: 'bad',
+  FAILING: 'critical',
   LATE: 'warn',
   SILENT: 'bad',
 }

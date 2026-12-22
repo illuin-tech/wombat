@@ -44,6 +44,25 @@ describe('WorkersPage', () => {
     expect(wrapper.text()).toContain('No worker called this aggregator')
   })
 
+  it('filters the workers by the statuses picked, and shows them all once none of those is left', async () => {
+    const west: WorkerStatus = { ...EAST, id: 'west', health: 'FAILING' }
+    fetchWorkersMock.mockResolvedValueOnce([EAST, west]).mockResolvedValueOnce([EAST])
+    await mountPage()
+    const pill = (label: string) => wrapper.findAll('.worker-summary button').find(button => button.text() === label)!
+    expect(wrapper.findAll('.worker-row')).toHaveLength(2)
+
+    await pill('1 failing').trigger('click')
+    expect(pill('1 failing').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('.worker-row')).toHaveLength(1)
+    await pill('1 healthy').trigger('click')
+    expect(wrapper.findAll('.worker-row')).toHaveLength(2)
+    await pill('1 healthy').trigger('click')
+    expect(wrapper.get('.worker-row').text()).toContain('west')
+
+    await nextRefresh()
+    expect(wrapper.get('.worker-row').text()).toContain('east')
+  })
+
   it('does not tell that no worker called when it could not load them', async () => {
     fetchWorkersMock.mockRejectedValueOnce(new Error('Bad gateway'))
     await mountPage()

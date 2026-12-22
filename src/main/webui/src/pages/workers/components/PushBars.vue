@@ -38,7 +38,7 @@ const bars = computed(() => props.worker.pushes
   })
   .filter(bar => bar.center >= 0))
 
-const hovered = ref<{ index: number; left: number; top: number } | null>(null)
+const hovered = ref<{ index: number; at: ReturnType<typeof tooltipAt> } | null>(null)
 const active = computed(() => (hovered.value ? bars.value[hovered.value.index] : null))
 
 function hover(event: MouseEvent): void {
@@ -50,7 +50,7 @@ function hover(event: MouseEvent): void {
     if (Math.abs(bar.center - x) <= REACH && (index < 0 || Math.abs(bar.center - x) < Math.abs(bars.value[index].center - x)))
       index = candidate
   })
-  hovered.value = index < 0 ? null : { index, ...tooltipAt(event.clientX, box.bottom) }
+  hovered.value = index < 0 ? null : { index, at: tooltipAt(event.clientX, box) }
 }
 
 const summary = computed(() => {
@@ -81,26 +81,10 @@ const summary = computed(() => {
     <div v-if="large" class="history-axis">
       <span v-for="tick in hourTicks(line)" :key="tick.at" :style="{ left: `${(tick.x / WIDTH) * 100}%` }">{{ tick.label }}</span>
     </div>
-    <div v-if="active && hovered" class="history-tooltip" role="tooltip" :style="{ left: `${hovered.left}px`, top: `${hovered.top}px` }">
+    <div v-if="active && hovered" class="floating-tip" role="tooltip" :style="hovered.at">
       <strong>{{ asUserDate(active.push.at) }}</strong>
       <span>{{ active.series }} series</span>
-      <span>{{ active.push.saved }} saved<template v-if="active.push.skipped > 0">, <span class="worker-warning">{{ active.push.skipped }} skipped</span></template></span>
+      <span>{{ active.push.saved }} saved<template v-if="active.push.skipped > 0">, <span class="worker-late">{{ active.push.skipped }} skipped</span></template></span>
     </div>
   </div>
 </template>
-
-<style scoped>
-.push-bars { position: relative; width: 160px; }
-.push-bars.large { width: 100%; padding-bottom: 16px; }
-.push-bars svg { display: block; width: 100%; cursor: crosshair; }
-.push-bars-max { display: block; font-size: 10px; color: var(--text-dim); margin-bottom: 2px; }
-.hit { fill: transparent; }
-.grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
-.baseline { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.bar { opacity: 0.85; }
-.bar.active { opacity: 1; stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.bar.good { fill: var(--accent-green); }
-.bar.warn { fill: var(--accent-yellow); }
-.bar.bad { fill: var(--accent-orange); }
-.worker-warning { color: var(--accent-orange); }
-</style>

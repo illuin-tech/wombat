@@ -1,5 +1,6 @@
 package tech.illuin.wombat.distributed;
 
+import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import feign.FeignException;
@@ -34,7 +35,6 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
@@ -45,11 +45,11 @@ import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.engine.impact.llm.LLMModelMetricRepository;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.persistence.backend.push.AggregatorProperties;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
@@ -287,31 +287,19 @@ class DistributedSetupTest
         return new MonitoredEnvironments(Map.of(id, new MonitoredEnvironment(id, null, List.of(assets))));
     }
 
-    private static KubernetesAPIAsset cluster(String environment, String id)
+    private static Asset cluster(String environment, String id)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE),
-            new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO,
-            new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5))
-        );
+        return Asset.of(AssetIdentity.of(id, environment, KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.large"), FRANCE, Lifetime.ofYears(5), 1), new KubernetesAPISettings(new SecretKey("kubeconfig-" + environment), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 
-    private static LLMAnthropicAsset anthropic(String environment, String id, String adminKey)
+    private static Asset anthropic(String environment, String id, String adminKey)
     {
-        return new LLMAnthropicAsset(
-            AssetIdentity.of(id, environment, LLMAnthropicModule.TYPE),
-            null, null, SecretKey.of(adminKey),
-            new LLMAnthropicProfile(FRANCE, 500, List.of(), List.of(), List.of())
-        );
+        return Asset.of(AssetIdentity.of(id, environment, LLMAnthropicModule.TYPE), LLMAnthropicModule.TYPE, new LLMAnthropicProfile(FRANCE, 500, List.of(), List.of(), List.of()), new LLMAnthropicSettings(null, null, SecretKey.of(adminKey)));
     }
 
-    private static LLMPrometheusAsset prometheus(String environment, String id, String passwordKey)
+    private static Asset prometheus(String environment, String id, String passwordKey)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of(id, environment, LLMPrometheusModule.TYPE),
-            "http://prometheus", null, "user", SecretKey.of(passwordKey), Period.ZERO,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of(id, environment, LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, "user", SecretKey.of(passwordKey), Period.ZERO));
     }
 
     private void assertSaved(AssetIdentity asset, String type, long instantMs, double cpu, double ram)
@@ -414,7 +402,7 @@ class DistributedSetupTest
 
         void declare(MonitoredEnvironments environments)
         {
-            this.declarations.declare(this.id, environments);
+            this.declarations.declare(this.id, new WorkerDeclaration(environments.environments(), List.of()));
         }
 
         /** @return the start of the window closed, on this worker's clock */

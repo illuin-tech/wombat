@@ -125,7 +125,7 @@ class DbModuleRegistryTest
 
         assertEquals(ModuleMetadata.Kind.family, boavizta.kind());
         assertTrue(boavizta.active());
-        assertNull(boavizta.assetClass());
+        assertNull(boavizta.profileClass());
         assertFalse(boavizta.creatable());
     }
 
@@ -165,7 +165,7 @@ class DbModuleRegistryTest
         assertFalse(missing.enabled());
         assertFalse(missing.active());
         assertFalse(missing.creatable());
-        assertNull(missing.assetClass());
+        assertNull(missing.profileClass());
         assertNull(missing.source());
     }
 

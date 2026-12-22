@@ -1,9 +1,7 @@
 package tech.illuin.wombat.engine.module.extension;
 
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
@@ -25,7 +23,7 @@ class ExtensionContractCheckTest
     @Test
     void check_validModule_passes()
     {
-        assertTrue(ExtensionContractCheck.check(new TestModule(VALID_TYPE, Optional.of(TestAsset.class))).isEmpty());
+        assertTrue(ExtensionContractCheck.check(new TestModule(VALID_TYPE, Optional.of(TestProfile.class))).isEmpty());
     }
 
     @Test
@@ -33,7 +31,7 @@ class ExtensionContractCheckTest
     {
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> ExtensionContractCheck.check(new TestModule(null, Optional.of(TestAsset.class)))
+            () -> ExtensionContractCheck.check(new TestModule(null, Optional.of(TestProfile.class)))
         );
         assertTrue(exception.getMessage().contains("has invalid type"));
     }
@@ -46,7 +44,7 @@ class ExtensionContractCheckTest
 
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
-            () -> ExtensionContractCheck.check(new TestModule(blankType, Optional.of(TestAsset.class)))
+            () -> ExtensionContractCheck.check(new TestModule(blankType, Optional.of(TestProfile.class)))
         );
         assertTrue(exception.getMessage().contains("has invalid type"));
     }
@@ -59,20 +57,18 @@ class ExtensionContractCheckTest
     }
 
     @Test
-    void check_nullAssetClass_throwsIllegalArgumentException()
+    void check_nullProfileClass_throwsIllegalArgumentException()
     {
         IllegalArgumentException exception = assertThrows(
             IllegalArgumentException.class,
             () -> ExtensionContractCheck.check(new TestModule(VALID_TYPE, null))
         );
-        assertTrue(exception.getMessage().contains("has null assetClass"));
+        assertTrue(exception.getMessage().contains("has null profileClass"));
     }
 
-    private record TestModule(ModuleType type, Optional<Class<? extends Asset>> assetClass) implements WombatModule
+    private record TestModule(ModuleType type, Optional<Class<? extends Profile>> profileClass) implements WombatModule
     {
     }
 
-    public record TestAsset(AssetIdentity identity, AssetType type, AssetProfile profile) implements Asset
-    {
-    }
+    public record TestProfile() implements Profile {}
 }

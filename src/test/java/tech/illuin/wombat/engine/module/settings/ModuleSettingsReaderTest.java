@@ -11,10 +11,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.engine.module.WombatModuleConfig;
@@ -34,7 +37,8 @@ class ModuleSettingsReaderTest
 {
     private static final ModuleType PROBE = FamilyType.of("test", "dashed-probe", ServiceFamily.KUBERNETES_CONTAINER);
     private static final ModuleType BARE = FamilyType.of("test", "bare", ServiceFamily.KUBERNETES_CONTAINER);
-    private static final List<WombatModule> MODULES = List.of(new ProbeModule(), new BareModule());
+    private static final AssetType API = AssetType.of("test", "api", ActivityRegime.MEASURED, ServiceFamily.LLM);
+    private static final List<WombatModule> MODULES = List.of(new ProbeModule(), new BareModule(), new ApiModule());
 
     @Test
     void readsTheSettingsOfAModuleFromYaml()
@@ -181,6 +185,20 @@ class ModuleSettingsReaderTest
     }
 
     @Test
+    void readsThePartialSettingsOfAnAssetModule_whichItsAssetsComplete()
+    {
+        Config config = config("""
+            wombat:
+              module:
+                settings:
+                  test.api:
+                    api-url: "http://api:8080/"
+            """, Map.of());
+
+        assertEquals(List.of(new ApiSettings("http://api:8080/", null)), read(config));
+    }
+
+    @Test
     void failsOnABrokenConstraint()
     {
         Config config = config("""
@@ -208,14 +226,14 @@ class ModuleSettingsReaderTest
         );
     }
 
-    private static List<ModuleSettings> read(Config config)
+    private static List<Settings> read(Config config)
     {
         return new ModuleSettingsReader(
             config.unwrap(SmallRyeConfig.class).getConfigMapping(WombatModuleProperties.class, "wombat.module").settings(),
             MODULES,
             new WombatModuleConfig().provideYAMLMapper(MODULES),
             Validation.buildDefaultValidatorFactory().getValidator()
-        ).read();
+        ).read().values().stream().toList();
     }
 
     /**
@@ -252,17 +270,11 @@ class ModuleSettingsReaderTest
         List<String> tags,
         List<@Valid Endpoint> mirrors,
         SecretKey token
-    ) implements ModuleSettings
+    ) implements Settings
     {
         ProbeSettings
         {
             Objects.requireNonNull(uri, "uri cannot be null");
-        }
-
-        @Override
-        public ModuleType type()
-        {
-            return PROBE;
         }
     }
 
@@ -279,9 +291,35 @@ class ModuleSettingsReaderTest
         }
 
         @Override
-        public Optional<Class<? extends ModuleSettings>> settingsClass()
+        public Optional<Class<? extends Settings>> settingsClass()
         {
             return Optional.of(ProbeSettings.class);
+        }
+    }
+
+    /* An asset module, whose required settings each asset may set instead */
+    private record ApiSettings(@NotBlank String apiUrl, @NotBlank String key) implements Settings {}
+
+    private record ApiProfile() implements Profile {}
+
+    private record ApiModule() implements WombatModule
+    {
+        @Override
+        public ModuleType type()
+        {
+            return API;
+        }
+
+        @Override
+        public Optional<Class<? extends Profile>> profileClass()
+        {
+            return Optional.of(ApiProfile.class);
+        }
+
+        @Override
+        public Optional<Class<? extends Settings>> settingsClass()
+        {
+            return Optional.of(ApiSettings.class);
         }
     }
 

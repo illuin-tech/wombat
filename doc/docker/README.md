@@ -158,12 +158,13 @@ environments:
       # - type: tech.illuin.wombat-module.kubernetes-api
       #   id: prod-cluster
       #   environment-id: demo
-      #   namespaces: # the namespaces you deployed your applications to, all of them when omitted
-      #     - my-project-namespace
-      #   auth:
-      #     type: kubeconfig
-      #     key: my-kube # the secret holding your kubeconfig, e.g. the file secrets/my-kube mounted in compose.yaml
-      #   # Omit the profile to infer the hardware from the cluster, provided the kubeconfig can read its nodes, or else the
+      #   settings:
+      #     namespaces: # the namespaces you deployed your applications to, all of them when omitted
+      #       - my-project-namespace
+      #     auth:
+      #       type: kubeconfig
+      #       key: my-kube # the secret holding your kubeconfig, e.g. the file secrets/my-kube mounted in compose.yaml
+      #   # `type: inferred` infers the hardware from the cluster, provided the kubeconfig can read its nodes, or else the
       #   # namespace's quotas or pods
       #   profile:
       #     provider: aws
@@ -172,7 +173,7 @@ environments:
       #     lifespan: 5y
 ```
 
-Static modeling assets run out-of-the-box without requiring live cluster credentials. If you choose to monitor live clusters via `tech.illuin.wombat-module.kubernetes-api`, the asset names its kubeconfig in `auth.key` (`auth.type: kubeconfig`), a secret resolved like any other: see [secret management](https://github.com/illuin-tech/wombat/blob/master/doc/secret-management.md). For instance, save the kubeconfig as `secrets/my-kube`, uncomment the `./secrets:/secrets:ro` volume in `compose.yaml` and `secret.directory` in `application.yaml`. The kubeconfig is read in memory, so it must inline its certificates and keys (`certificate-authority-data`, `client-certificate-data`, `client-key-data`) rather than point at files.
+Static modeling assets run out-of-the-box without requiring live cluster credentials. If you choose to monitor live clusters via `tech.illuin.wombat-module.kubernetes-api`, the asset names its kubeconfig in `settings.auth.key` (`settings.auth.type: kubeconfig`), a secret resolved like any other: see [secret management](https://github.com/illuin-tech/wombat/blob/master/doc/secret-management.md). For instance, save the kubeconfig as `secrets/my-kube`, uncomment the `./secrets:/secrets:ro` volume in `compose.yaml` and `secret.directory` in `application.yaml`. The kubeconfig is read in memory, so it must inline its certificates and keys (`certificate-authority-data`, `client-certificate-data`, `client-key-data`) rather than point at files.
 
 ### Custom Extensions
 

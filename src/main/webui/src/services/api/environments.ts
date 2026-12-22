@@ -45,6 +45,34 @@ export function fetchEnvironment(id: string): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>(environmentPath(id), { messages: ENVIRONMENT_MESSAGES })
 }
 
+/** A field of an asset that a change set otherwise than the one before it. */
+export interface AssetFieldChange {
+  /** Its path in the asset, e.g. `settings.namespaces`. */
+  path: string
+  /** `null` for a field the asset did not have. */
+  before: unknown
+  /** `null` for a field the change removed. */
+  after: unknown
+}
+
+/** A change to the definition of an asset, with the asset it left. */
+export interface AssetHistoryEntry {
+  action: 'CREATE' | 'UPDATE' | 'DELETE'
+  changedAt: string
+  snapshot: { id: string; name: string | null; type: string; data: unknown }
+  /** What differs from the change before: none for the first one, and for a deletion. */
+  changes: AssetFieldChange[]
+}
+
+function assetHistoryPath(environmentId: string, assetId: string): string {
+  return `${environmentPath(environmentId)}/assets/${encodeURIComponent(assetId)}`
+}
+
+/** The changes to the definition of an asset, oldest first. */
+export function fetchAssetHistory(environmentId: string, assetId: string): Promise<AssetHistoryEntry[]> {
+  return request<AssetHistoryEntry[]>(`${assetHistoryPath(environmentId, assetId)}/history`, { messages: ENVIRONMENT_MESSAGES })
+}
+
 export function createEnvironment(body: EnvironmentCreation): Promise<EnvironmentInfo> {
   return request<EnvironmentInfo>('/api/environments', {
     method: 'POST',

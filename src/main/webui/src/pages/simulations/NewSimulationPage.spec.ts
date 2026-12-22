@@ -16,12 +16,12 @@ vi.mock('@/services/api/simulations', () => ({ createSimulation: vi.fn() }))
 const llmStatic: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'n', localName: 'llm-static', name: 'n.llm-static', regime: 'MODELED', family: 'LLM' },
-  assetClass: 'LLMStaticAsset', enabled: true, creatable: true, description: null,
+  profileClass: 'LLMStaticProfile', enabled: true, creatable: true, description: null,
 }
 const vertex: ModuleMetadata = {
   kind: 'asset',
   type: { namespace: 'n', localName: 'llm-vertexai', name: 'n.llm-vertexai', regime: 'MEASURED', family: 'LLM' },
-  assetClass: 'LLMVertexAIAsset', enabled: false, creatable: true, description: null,
+  profileClass: 'LLMVertexAIProfile', enabled: false, creatable: true, description: null,
 }
 const production: EnvironmentInfo = {
   id: 'prod', name: 'Production', assets: [

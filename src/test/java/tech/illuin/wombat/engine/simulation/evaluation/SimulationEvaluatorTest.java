@@ -1,5 +1,7 @@
 package tech.illuin.wombat.engine.simulation.evaluation;
 
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
+import tech.illuin.wombat.core.module.Settings;
 import tools.jackson.databind.json.JsonMapper;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +15,7 @@ import tech.illuin.wombat.core.activity.kubernetes.NoCPUUsageException;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -48,7 +50,6 @@ import tech.illuin.wombat.engine.simulation.evaluation.SimulationEvaluation.Scal
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetEntity;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationAssetRepository;
 import tech.illuin.wombat.engine.simulation.persistence.SimulationRepository;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -372,10 +373,7 @@ class SimulationEvaluatorTest
         entity.id = id;
         entity.name = id;
         entity.type = TYPE;
-        entity.properties = new LLMStaticAsset(
-            SimulationAssetService.identity(SIMULATION, id, TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario()))
-        );
+        entity.properties = Asset.of(SimulationAssetService.identity(SIMULATION, id, TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, 1000, 500, List.of(new ConstantScenario())), Settings.NONE);
         return entity;
     }
 
@@ -384,7 +382,8 @@ class SimulationEvaluatorTest
         return new AssetDefinitionReader(
             new AssetValidator(ModuleRegistries.enabled(List.of(new LLMStaticModule()))),
             Validation.buildDefaultValidatorFactory().getValidator(),
-            MAPPER
+            MAPPER,
+            SettingsDefaults.NONE
         );
     }
 
@@ -397,7 +396,7 @@ class SimulationEvaluatorTest
         }
 
         @Override
-        public AssetProfile profile()
+        public Profile profile()
         {
             return null;
         }

@@ -7,12 +7,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.SimulatedAsset;
+import tech.illuin.wombat.engine.module.library.SimulatedProfile;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.AssetDefinitionReader;
 import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
 import tech.illuin.wombat.engine.context.asset.UnknownAssetException;
-import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetEntity;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.persistence.EnvironmentEntity;
@@ -306,7 +305,7 @@ public class SimulationAssetService
     private Asset readValid(String simulationId, String id, String type, ObjectNode properties)
     {
         Asset asset = this.reader.readValid(identity(simulationId, id, type), properties);
-        if (asset instanceof SimulatedAsset)
+        if (asset.profile() instanceof SimulatedProfile)
             throw new InvalidAssetException("Asset type " + type + " only serves stateless simulations, and cannot be held by one");
         return asset;
     }
@@ -333,14 +332,11 @@ public class SimulationAssetService
             : SourceStatus.DIVERGED;
     }
 
-    /* The definition without its identity, so that a copy and its source compare equal; an unrecognized asset only
-       keeps it as raw JSON */
+    /* The definition without its identity, so that a copy and its source compare equal */
     private ObjectNode definition(Asset asset)
     {
         try {
-            ObjectNode node = asset instanceof UnrecognizedAsset unrecognized && unrecognized.rawJson() != null
-                ? (ObjectNode) this.mapper.readTree(unrecognized.rawJson())
-                : this.mapper.valueToTree(asset);
+            ObjectNode node = this.mapper.valueToTree(asset);
             node.remove(IDENTITY_FIELDS);
             return node;
         }

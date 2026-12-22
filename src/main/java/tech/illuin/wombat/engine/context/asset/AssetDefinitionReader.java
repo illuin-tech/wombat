@@ -1,6 +1,7 @@
 package tech.illuin.wombat.engine.context.asset;
 
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -8,7 +9,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -23,21 +24,23 @@ public class AssetDefinitionReader
     private final AssetValidator assetValidator;
     private final Validator validator;
     private final JsonMapper assetMapper;
+    private final SettingsDefaults defaults;
 
-    public AssetDefinitionReader(AssetValidator assetValidator, Validator validator, JsonMapper assetMapper)
+    public AssetDefinitionReader(AssetValidator assetValidator, Validator validator, JsonMapper assetMapper, SettingsDefaults defaults)
     {
         this.assetValidator = assetValidator;
         this.validator = validator;
         this.assetMapper = assetMapper;
+        this.defaults = defaults;
     }
 
     /**
      * Reads then validates the asset, for a definition received through the API: its type must have a module here,
-     * and the asset must meet its constraints.
+     * and the asset must meet its constraints, the settings it leaves out taken from its module's.
      */
     public Asset readValid(AssetIdentity identity, ObjectNode properties) throws InvalidAssetException
     {
-        Asset asset = this.read(identity, properties);
+        Asset asset = this.read(this.defaults.reader(this.assetMapper, Asset.class), identity, properties);
         this.validate(identity, asset);
         return asset;
     }
@@ -48,6 +51,11 @@ public class AssetDefinitionReader
      */
     public Asset read(AssetIdentity identity, ObjectNode properties) throws InvalidAssetException
     {
+        return this.read(this.assetMapper.readerFor(Asset.class), identity, properties);
+    }
+
+    private Asset read(ObjectReader reader, AssetIdentity identity, ObjectNode properties) throws InvalidAssetException
+    {
         ObjectNode node = properties.deepCopy();
         /* Under its JSON name only: given both the name and its kebab-case alias, the mapper fails on the duplicate */
         node.remove("environment-id");
@@ -56,11 +64,7 @@ public class AssetDefinitionReader
         node.put("type", identity.assetType());
 
         try {
-            Asset asset = this.assetMapper.treeToValue(node, Asset.class);
-            /* Its raw JSON is all that is left of the definition, kept so that it is stored again as is */
-            if (asset instanceof UnrecognizedAsset unrecognized && unrecognized.rawJson() == null)
-                return new UnrecognizedAsset(unrecognized.identity(), node.toString());
-            return asset;
+            return reader.readValue(node);
         }
         catch (JacksonException e) {
             throw new InvalidAssetException("Invalid properties for asset " + identity.id() + " of type " + identity.assetType() + ": " + e.getOriginalMessage());

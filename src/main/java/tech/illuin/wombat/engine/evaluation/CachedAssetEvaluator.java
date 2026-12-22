@@ -10,13 +10,14 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.evaluation.EvaluationReport;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.engine.evaluation.CachedAssetEvaluatorProperties.ResolverCacheProperties;
 
@@ -65,7 +66,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetActivity> computeActivity(Asset asset, TimeRange timeRange, AssetFilter filter) throws WombatActivityException
     {
         return this.activityCache.get(
-            new ActivityCacheKey(asset.identity(), timeRange, filter),
+            new ActivityCacheKey(asset.identity(), asset.profile(), asset.settings(), timeRange, filter),
             uncheck(k -> this.delegate.computeActivity(asset, timeRange, filter))
         );
     }
@@ -74,7 +75,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetEvaluation> computeImpact(Asset asset, ActivityData data) throws WombatEvaluationException
     {
         return this.impactCache.get(
-            new ImpactCacheKey(asset.identity(), data),
+            new ImpactCacheKey(asset.identity(), asset.profile(), asset.settings(), data),
             uncheck(k -> this.delegate.computeImpact(asset, data))
         );
     }
@@ -83,7 +84,7 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public Optional<AssetEvaluation> computeCost(Asset asset, ActivityData data) throws WombatEvaluationException
     {
         return this.costCache.get(
-            new CostCacheKey(asset.identity(), data),
+            new CostCacheKey(asset.identity(), asset.profile(), asset.settings(), data),
             uncheck(k -> this.delegate.computeCost(asset, data))
         );
     }
@@ -109,13 +110,6 @@ public class CachedAssetEvaluator extends AssetEvaluator
     public AssetEvaluator registerImpactResolver(ModuleType type, ProcessorFactory<WombatEvaluationResolver> factory)
     {
         this.delegate.registerImpactResolver(type, factory);
-        return this;
-    }
-
-    @Override
-    public AssetEvaluator registerProfileResolver(ModuleType type, ProcessorFactory<WombatProfileResolver> factory)
-    {
-        this.delegate.registerProfileResolver(type, factory);
         return this;
     }
 
@@ -150,9 +144,11 @@ public class CachedAssetEvaluator extends AssetEvaluator
 
     public record EvaluateCacheKey(TimeRange timeRange, AssetFilter filter) {}
 
-    public record ActivityCacheKey(AssetIdentity identity, TimeRange timeRange, AssetFilter filter) {}
+    /* Keyed by the profile and the settings too: an asset evaluated outside of its context is handed as it is */
 
-    public record ImpactCacheKey(AssetIdentity identity, ActivityData data) {}
+    public record ActivityCacheKey(AssetIdentity identity, Profile profile, Settings settings, TimeRange timeRange, AssetFilter filter) {}
 
-    public record CostCacheKey(AssetIdentity identity, ActivityData data) {}
+    public record ImpactCacheKey(AssetIdentity identity, Profile profile, Settings settings, ActivityData data) {}
+
+    public record CostCacheKey(AssetIdentity identity, Profile profile, Settings settings, ActivityData data) {}
 }

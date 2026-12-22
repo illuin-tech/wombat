@@ -18,6 +18,7 @@ import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
+import tech.illuin.wombat.engine.module.settings.SettingsDefaults;
 import tech.illuin.wombat.engine.term.TermFormat;
 
 import java.time.ZoneId;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.StreamSupport;
 
@@ -43,19 +43,27 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     public static final String SECRET_KEY_PATTERN = "^[A-Za-z0-9_-]+$";
     private static final String LIFETIME_PATTERN = "^\\d+\\s*[dmyhDMYH]?$";
     private static final String PERIOD_PATTERN = "^\\d+\\s*[smhSMH]$";
-    private static final Set<String> IDENTITY_PROPERTIES = Set.of("id", "environmentId", "type");
     /** Common to every asset, and the most detailed of its properties: always listed last */
     private static final String PROFILE_PROPERTY = "profile";
+    private static final String SETTINGS_PROPERTY = "settings";
+    private static final String DEFINITIONS = "$defs";
 
     private final ModuleRegistry moduleRegistry;
     private final SchemaGenerator schemaGenerator;
     private final Map<ModuleType, JsonNode> cache;
+    private final ObjectMapper objectMapper;
+    private final SettingsDefaults defaults;
 
-    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper)
+    /**
+     * @param defaults the settings of the modules, which a new asset's settings start from
+     */
+    public DefaultSchemaRegistry(ModuleRegistry moduleRegistry, ObjectMapper objectMapper, SettingsDefaults defaults)
     {
         this.moduleRegistry = moduleRegistry;
         this.schemaGenerator = createGenerator(objectMapper);
         this.cache = new ConcurrentHashMap<>();
+        this.objectMapper = objectMapper;
+        this.defaults = defaults;
     }
 
     @Override
@@ -63,8 +71,8 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     {
         JsonNode node = this.cache.computeIfAbsent(type, k -> this.moduleRegistry.getModule(k)
             /* A module not detected here has no class to describe, and a family module defines no asset */
-            .filter(mm -> mm.assetClass() != null)
-            .map(mm -> withoutIdentity(this.schemaGenerator.generateSchema(mm.assetClass())))
+            .filter(mm -> mm.profileClass() != null)
+            .map(mm -> this.assetSchema(mm.type().name(), mm.profileClass(), mm.settingsClass()))
             .orElse(null)
         );
         return Optional.ofNullable(node);
@@ -161,32 +169,53 @@ public class DefaultSchemaRegistry implements AssetSchemaRegistry
     }
 
     /**
-     * Merges every {@code allOf} into its parent, and removes the identity properties, which the generator inlined
-     * from {@code @JsonUnwrapped} into the root.
-     * <p>
-     * The generator splits a property into {@code allOf} parts when its type and the property itself both carry a
-     * description (or the root, when unwrapping the identity); the parts later in the list are the more specific
-     * ones, so their attributes win. A flat schema is what form generators expect.
+     * The schema of an asset's definition, without its identity: its settings when its module has some, then its
+     * profile. The definitions each part refers to are gathered at the root, where their references point.
+     *
+     * @param settingsClass null when the module has no settings
      */
-    private static JsonNode withoutIdentity(ObjectNode schema)
+    private JsonNode assetSchema(String type, Class<?> profileClass, Class<?> settingsClass)
     {
+        ObjectNode definitions = this.schemaGenerator.getConfig().createObjectNode();
+        ObjectNode profile = this.part(profileClass, definitions);
+        ObjectNode schema = this.schemaGenerator.getConfig().createObjectNode();
+        schema.set("$schema", profile.remove("$schema"));
+        schema.put("type", "object");
+        ObjectNode properties = schema.putObject("properties");
+        ArrayNode required = schema.putArray("required");
+        if (settingsClass != null)
+        {
+            ObjectNode settings = this.part(settingsClass, definitions);
+            settings.remove("$schema");
+            /* The module's settings are the defaults a new asset starts from */
+            this.defaults.of(type, this.objectMapper).forEachEntry((name, value) -> {
+                if (settings.path("properties").get(name) instanceof ObjectNode property)
+                    property.set("default", value);
+            });
+            properties.set(SETTINGS_PROPERTY, settings);
+            /* Settings with required properties of their own cannot be left out */
+            if (!settings.path("required").isEmpty())
+                required.add(SETTINGS_PROPERTY);
+        }
+        properties.set(PROFILE_PROPERTY, profile);
+        required.add(PROFILE_PROPERTY);
+        if (!definitions.isEmpty())
+            schema.set(DEFINITIONS, definitions);
+        return schema;
+    }
+
+    /**
+     * Merges every {@code allOf} into its parent: the generator splits a property into {@code allOf} parts when its
+     * type and the property itself both carry a description; the parts later in the list are the more specific ones,
+     * so their attributes win. A flat schema is what form generators expect.
+     */
+    private ObjectNode part(Class<?> type, ObjectNode definitions)
+    {
+        ObjectNode schema = this.schemaGenerator.generateSchema(type);
         flattenAllOf(schema);
         discriminateUnions(schema);
-        if (schema.get("properties") instanceof ObjectNode properties)
-        {
-            properties.remove(IDENTITY_PROPERTIES);
-            JsonNode profile = properties.remove(PROFILE_PROPERTY);
-            if (profile != null)
-                properties.set(PROFILE_PROPERTY, profile);
-        }
-        if (schema.get("required") instanceof ArrayNode required)
-        {
-            for (int i = required.size() - 1; i >= 0; i--)
-                if (IDENTITY_PROPERTIES.contains(required.get(i).asText()))
-                    required.remove(i);
-            if (required.isEmpty())
-                schema.remove("required");
-        }
+        if (schema.remove(DEFINITIONS) instanceof ObjectNode own)
+            definitions.setAll(own);
         return schema;
     }
 

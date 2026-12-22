@@ -20,9 +20,9 @@ import java.util.stream.Collectors;
 
 /**
  * Builds a {@link CoreDeployment} out of the beans the app provides: the context to resolve, the services modules draw
- * on (the secrets they read credentials from, the metric store sourced metrics are read back from, and their own
- * settings), the persister sourced metrics are written through, and the requested modules among those detected on this
- * instance.
+ * on (the secrets they read credentials from, the metric store sourced metrics are read back from, their own settings,
+ * and the history of the assets), the persister sourced metrics are written through, and the requested modules among
+ * those detected on this instance.
  */
 public class CoreDeploymentFactory
 {
@@ -66,18 +66,14 @@ public class CoreDeploymentFactory
 
         /* The core holds nothing but the modules, which every deployment shares: it is only kept to build evaluators,
            and never closed */
-        WombatCore core = this.createCore(deployed);
+        WombatCore core = new WombatCore(this.contextProvider, this.services, this.persister, deployed);
         AssetMonitor monitor = core.createMonitor();
         AssetEvaluator uncached = core.createEvaluator();
         AssetEvaluator evaluator = this.cacheProperties.enabled()
             ? new CachedAssetEvaluator(uncached, this.cacheProperties)
             : uncached;
 
+        /* Evaluators for asset definitions (simulations) evaluate them as defined, through calls reading no history */
         return new CoreDeployment(version, id, deployed, missing, monitor, evaluator, core::createEvaluator, Instant.now());
-    }
-
-    private WombatCore createCore(List<WombatModule> deployed)
-    {
-        return new WombatCore(this.contextProvider, this.services, this.persister, deployed);
     }
 }

@@ -1,5 +1,8 @@
 package tech.illuin.wombat.engine.context;
 
+import tools.jackson.databind.ObjectMapper;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.engine.context.asset.model.UnrecognizedAsset;
@@ -12,7 +15,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.WombatContext;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
 
@@ -37,16 +40,12 @@ class RepositoryContextProviderTest
 
         when(this.environmentRepository.findActive()).thenReturn(List.of(envEntity));
 
-        LLMStaticAsset validAsset = new LLMStaticAsset(
-            AssetIdentity.of("valid-1", "env-1", LLMStaticModule.TYPE),
-            new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-tiny"), FRANCE, 200, 100, List.of(
+        Asset validAsset = Asset.of(AssetIdentity.of("valid-1", "env-1", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ModelProviderId.of("mistralai"), ModelId.of("mistral-tiny"), FRANCE, 200, 100, List.of(
                 new ConstantScenario()
-            ))
-        );
+            )), Settings.NONE);
         AssetEntity validEntity = AssetEntity.from("env-1", validAsset);
 
-        UnrecognizedAsset unrecognizedAsset = new UnrecognizedAsset(AssetIdentity.of("unrec-1", "env-1", "tech.illuin.dropped.Asset"), "{\"id\":\"unrec-1\"}"
-        );
+        Asset unrecognizedAsset = UnrecognizedAsset.of(AssetIdentity.of("unrec-1", "env-1", "tech.illuin.dropped.Asset"), new ObjectMapper().readTree("{\"id\":\"unrec-1\"}"));
         AssetEntity unrecognizedEntity = new AssetEntity();
         unrecognizedEntity.id = "unrec-1";
         unrecognizedEntity.environmentId = "env-1";

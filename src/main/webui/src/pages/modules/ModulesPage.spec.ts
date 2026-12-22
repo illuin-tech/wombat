@@ -26,7 +26,7 @@ function module(localName: string, overrides: Partial<Omit<ModuleInfo, 'kind' | 
   return {
     kind: 'asset',
     type: { namespace: 'tech.illuin', localName, name: `tech.illuin.${localName}`, regime: 'MEASURED', family: 'LLM' },
-    assetClass: 'Asset', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
+    profileClass: 'Profile', enabled: true, creatable: true, description: null, deployed: true, pending: false, missing: false, source: 'core',
     ordering: null, provides: ['source', 'activity'], vocabulary: null, assetCount: 2,
     ...overrides,
   }
@@ -34,7 +34,7 @@ function module(localName: string, overrides: Partial<Omit<ModuleInfo, 'kind' | 
 
 const anthropic = module('llm-anthropic')
 const vertex = module('llm-vertexai', { enabled: false, pending: true })
-const removed = module('acme-removed', { missing: true, assetClass: null, source: null, deployed: false, provides: [], assetCount: 0 })
+const removed = module('acme-removed', { missing: true, profileClass: null, source: null, deployed: false, provides: [], assetCount: 0 })
 
 function deployment(version: number, overrides: Partial<CoreDeploymentStatus> = {}): CoreDeploymentStatus {
   return {
@@ -108,7 +108,7 @@ describe('ModulesPage', () => {
     const boavizta: ModuleInfo = {
       kind: 'family',
       type: { namespace: 'tech.illuin', localName: 'boavizta', name: 'tech.illuin.boavizta', family: 'KUBERNETES_CONTAINER' },
-      assetClass: null, enabled: true, creatable: false, description: null, deployed: true, pending: false, missing: false, source: 'core',
+      profileClass: null, enabled: true, creatable: false, description: null, deployed: true, pending: false, missing: false, source: 'core',
       ordering: null, provides: ['impact'], vocabulary: null, assetCount: 0,
     }
     vi.mocked(fetchModuleInfos).mockResolvedValue([anthropic, boavizta])

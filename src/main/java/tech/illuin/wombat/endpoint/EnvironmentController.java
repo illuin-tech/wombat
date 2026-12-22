@@ -1,5 +1,6 @@
 package tech.illuin.wombat.endpoint;
 
+import java.util.ArrayList;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -22,6 +23,7 @@ import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
 import tech.illuin.wombat.engine.context.SlugHelper;
 import tech.illuin.wombat.engine.context.asset.model.AssetHistoryInfo;
+import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistory;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetConfigHistoryRepository;
 import tech.illuin.wombat.engine.context.asset.persistence.AssetRepository;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
@@ -42,7 +44,7 @@ import java.util.List;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 
 /**
- * The environments, with their assets and the per-asset change history. Those declared by the monitored-environments
+ * The environments, with their assets, and per asset its history. Those declared by the monitored-environments
  * file or a worker are provisioned, kept in sync by the {@link tech.illuin.wombat.engine.context.EnvironmentReconciler}
  * and read-only here; the others are managed through this API. Soft-deleted environments are unknown.
  * <p>
@@ -220,6 +222,11 @@ public class EnvironmentController
         }
     }
 
+    /**
+     * The history of the asset, even deleted: each change with the asset as it was then, and the fields it changed.
+     * Impacts and costs are resolved and evaluated with the profile and the settings the asset had over the period they
+     * fall into.
+     */
     @GET
     @Path("/{id}/assets/{assetId}/history")
     @Produces(MediaType.APPLICATION_JSON)
@@ -242,11 +249,10 @@ public class EnvironmentController
             /* Asset ids are global: only this environment's assets, deleted ones included */
             if (this.assetRepository.findByIdOptional(assetId).filter(asset -> id.equals(asset.environmentId)).isEmpty())
                 throw new NotFoundException("Unknown asset " + assetId + " in environment " + id);
-            return Response.success(
-                this.historyRepository.findByAsset(assetId).stream()
-                    .map(AssetHistoryInfo::from)
-                    .toList()
-            );
+            List<AssetHistoryInfo> history = new ArrayList<>();
+            for (AssetConfigHistory change : this.historyRepository.findByAsset(assetId))
+                history.add(AssetHistoryInfo.from(change, history.isEmpty() ? null : history.getLast()));
+            return Response.success(history);
         }
         catch (UnknownEnvironmentException e) {
             throw new NotFoundException(e.getMessage());

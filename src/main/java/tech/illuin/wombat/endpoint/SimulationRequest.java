@@ -1,5 +1,6 @@
 package tech.illuin.wombat.endpoint;
 
+import tech.illuin.wombat.core.module.Settings;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
@@ -16,9 +17,9 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
-import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedAsset;
+import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedModule;
 import tech.illuin.wombat.engine.module.library.kubernetes_simulated.KubernetesSimulatedProfile;
-import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedAsset;
+import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedModule;
 import tech.illuin.wombat.engine.module.library.llm_simulated.LLMSimulatedProfile;
 
 import java.util.List;
@@ -61,9 +62,9 @@ public record SimulationRequest(
         @NotNull @Valid @JsonProperty("activity") Activity activity
     ) implements SimulatedAsset {
         @Override
-        public LLMSimulatedAsset toSimulatedAsset()
+        public tech.illuin.wombat.core.asset.SimulatedAsset toSimulatedAsset()
         {
-            return new LLMSimulatedAsset(this.activity.toActivityData(this.profile), this.profile);
+            return tech.illuin.wombat.core.asset.SimulatedAsset.of(LLMSimulatedModule.TYPE, this.profile, Settings.NONE, this.activity.toActivityData(this.profile));
         }
 
         public record Activity(
@@ -96,9 +97,9 @@ public record SimulationRequest(
         @NotNull @Valid @JsonProperty("activity") Activity activity
     ) implements SimulatedAsset {
         @Override
-        public KubernetesSimulatedAsset toSimulatedAsset()
+        public tech.illuin.wombat.core.asset.SimulatedAsset toSimulatedAsset()
         {
-            return new KubernetesSimulatedAsset(this.activity.toActivityData(), this.profile);
+            return tech.illuin.wombat.core.asset.SimulatedAsset.of(KubernetesSimulatedModule.TYPE, this.profile, Settings.NONE, this.activity.toActivityData());
         }
 
         public record Activity(

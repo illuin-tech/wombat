@@ -173,8 +173,16 @@ A module given no settings applies its own defaults. Wombat's `application.yaml`
 | `tech.illuin.wombat-module.openmodels` | `uri` (default `https://api.openmodels.run/`), `proxy-url`: [openmodels](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/openmodels.md) |
 | `tech.illuin.wombat-module.huggingface` | `uri` (default `https://huggingface.co/`), `proxy-url`, `authors` (default the main open-weight labs): [huggingface](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/huggingface.md) |
 
+The settings of a module defining an asset-type are defaults for its assets, e.g. a proxy every Prometheus asset goes
+through. A new asset's form starts from them, and when an asset is created or edited, through the pages, the API or the
+environments file, each setting it leaves out takes the module's, or its own default when the module has none; a setting
+it gives is kept, even one equal to that default. The asset then keeps what it was given:
+changing the module's settings later reaches an asset only when it is written again, which the environments file does at
+every startup. Such settings may leave out what each asset sets, e.g. its credentials.
+
 The settings are read once, at startup, and checked: a property the module does not have, a value of the wrong type, a
-missing required one or a constraint broken fails the startup, the message naming the key of each. Settings naming a
+missing required one or a constraint broken fails the startup, the message naming the key of each. Those of a module
+defining an asset-type are only checked within each asset. Settings naming a
 module that is not detected, e.g. once the jar of an extension is removed, are only logged as a warning.
 
 Outside YAML, the module's name is quoted: `-Dwombat.module.settings."tech.illuin.wombat-module.boavizta".uri=…`, or

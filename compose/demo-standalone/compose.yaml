@@ -1,4 +1,4 @@
-name: wombat-distributed
+name: wombat-standalone
 
 services:
   wombat:

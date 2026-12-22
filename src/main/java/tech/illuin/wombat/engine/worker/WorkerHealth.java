@@ -8,8 +8,8 @@ public enum WorkerHealth
     /** No call for {@link WorkerRegistry#LATE_AFTER}, though it declares its environments every minute. */
     LATE,
     /**
-     * Its last declaration was rejected, the aggregator still evaluating the assets of the last accepted one, or it
-     * failed to sample one of its assets for long: see {@link WorkerStatus.Sampling#stalled()}.
+     * Its last declaration was rejected or none got through lately, the aggregator still evaluating the assets of the last
+     * accepted one, or it failed to sample one of its assets for long: see {@link WorkerStatus.Sampling#stalled()}.
      */
     FAILING,
     HEALTHY,

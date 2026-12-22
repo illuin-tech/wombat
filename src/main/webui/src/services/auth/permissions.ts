@@ -45,7 +45,7 @@ export interface MenuLink {
 
 const SETTINGS_LINKS: MenuLink[] = [
   { label: 'Modules', to: '/modules', permission: 'ui.modules.read', icon: 'modules' },
-  { label: 'Workers', to: '/workers', permission: 'ui.modules.read', icon: 'workers', mode: 'aggregator' },
+  { label: 'Workers', to: '/workers', permission: 'ui.workers.read', icon: 'workers', mode: 'aggregator' },
   { label: 'API keys', to: '/api-keys', permission: 'ui.apikeys.manage', icon: 'key' },
   { label: 'Users', to: '/users', permission: 'ui.users.read', icon: 'users' },
   { label: 'Workspaces', to: '/workspaces', permission: 'ui.workspaces.manage', icon: 'workspaces' },

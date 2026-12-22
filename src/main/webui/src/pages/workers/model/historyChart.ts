@@ -25,13 +25,13 @@ export function instantAt(line: Timeline, offsetX: number, boxWidth: number): nu
   return line.from + (Math.min(Math.max(offsetX, 0), width) / width) * HISTORY_MS
 }
 
-/** The hours of the window, oldest first, to label the time axis of a large chart: `HH:mm` at each full hour. */
+/** The hours of the window, oldest first, to label the time axis of a large chart: `HH:mm` in UTC, at each full hour. */
 export function hourTicks(line: Timeline): { at: number; x: number; label: string }[] {
   const ticks = []
   const first = Math.ceil(line.from / 3600_000) * 3600_000
   for (let at = first; at <= line.now; at += 3600_000) {
     const date = new Date(at)
-    ticks.push({ at, x: xOf(line, at), label: `${String(date.getHours()).padStart(2, '0')}:00` })
+    ticks.push({ at, x: xOf(line, at), label: `${String(date.getUTCHours()).padStart(2, '0')}:00` })
   }
   return ticks
 }

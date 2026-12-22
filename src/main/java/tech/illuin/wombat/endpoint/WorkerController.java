@@ -88,10 +88,11 @@ public class WorkerController
 
     /**
      * The workers which called this instance since it started, by id, with how they fare: kept in memory, so after a
-     * restart a worker only shows up again at its next declaration, every minute.
+     * restart a worker only shows up again at its next declaration, every minute. For admins: it tells the environments
+     * and assets of every workspace.
      */
     @GET
-    @PermissionsAllowed(Permission.Names.API_MODULE_READ)
+    @PermissionsAllowed(Permission.Names.API_WORKER_READ)
     @Produces(MediaType.APPLICATION_JSON)
     @APIResponse(
         responseCode = "200",

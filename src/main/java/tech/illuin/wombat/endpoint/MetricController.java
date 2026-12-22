@@ -1,8 +1,8 @@
 package tech.illuin.wombat.endpoint;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.resteasy.reactive.server.EndpointDisabled;
 import io.quarkus.security.PermissionsAllowed;
-import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -77,11 +77,22 @@ public class MetricController
             )
         )
     )
-    @Transactional
     public Response<Integer> push(
         @PathParam("worker") @Pattern(regexp = PushBackendConfig.WORKER_ID_PATTERN) String worker,
         @NotNull @Valid List<@NotNull @Valid MetricSample<MetricData>> samples
     ) {
+        Stored stored = QuarkusTransaction.requiringNew().call(() -> this.store(worker, samples));
+        /* Once committed: a commit that fails saves nothing */
+        this.workers.pushed(worker, stored.saved(), stored.errors());
+        if (stored.errors().isEmpty())
+            return Response.success(stored.saved());
+
+        stored.errors().forEach(error -> logger.trace("Skipped {} metric(s) pushed for asset {}: {}", error.count(), error.assetId(), error.reason()));
+        return Response.success("Saved " + stored.saved() + " metric(s), skipped " + (samples.size() - stored.saved()), stored.saved()).set(SkippedMetrics.STATUS_KEY, stored.errors());
+    }
+
+    private Stored store(String worker, List<MetricSample<MetricData>> samples)
+    {
         List<MetricSample<MetricData>> accepted = new ArrayList<>();
         Map<SkipKey, Integer> skipped = new LinkedHashMap<>();
 
@@ -106,16 +117,10 @@ public class MetricController
 
         this.stores.save(accepted);
 
-        int saved = accepted.size();
         List<SkippedMetrics> errors = skipped.entrySet().stream()
             .map(entry -> new SkippedMetrics(entry.getKey().asset().id(), entry.getKey().asset().assetType(), entry.getKey().reason(), entry.getValue()))
             .toList();
-        this.workers.pushed(worker, saved, errors);
-        if (errors.isEmpty())
-            return Response.success(saved);
-
-        errors.forEach(error -> logger.trace("Skipped {} metric(s) pushed for asset {}: {}", error.count(), error.assetId(), error.reason()));
-        return Response.success("Saved " + saved + " metric(s), skipped " + (samples.size() - saved), saved).set(SkippedMetrics.STATUS_KEY, errors);
+        return new Stored(accepted.size(), errors);
     }
 
     private boolean hasActiveModule(AssetIdentity asset)
@@ -126,4 +131,6 @@ public class MetricController
     }
 
     private record SkipKey(AssetIdentity asset, String reason) {}
+
+    private record Stored(int saved, List<SkippedMetrics> errors) {}
 }

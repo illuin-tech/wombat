@@ -13,7 +13,8 @@ import java.util.Map;
  * @param lastContactAt      the last call of the worker, accepted or not
  * @param info               what it last told of itself, {@code null} before it did: e.g. from a worker older than its aggregator
  * @param declaration        its last accepted declaration of environments, {@code null} before the first one
- * @param declarationError   why its last declaration was rejected, {@code null} once one is accepted again
+ * @param declarationError   why its last declaration was rejected, or that none got through lately though it calls,
+ *                           {@code null} once one is accepted again
  * @param push               its last push of metrics, {@code null} before the first one: a worker only pushes when it sampled something
  * @param pushes             its pushes of the last {@link WorkerRegistry#HISTORY}, oldest first
  * @param healthHistory      its changes of health over the last {@link WorkerRegistry#HISTORY}, oldest first: the first
@@ -55,8 +56,8 @@ public record WorkerStatus(
     public record Module(String type, boolean active, boolean activeHere) {}
 
     /**
-     * A {@link WorkerInfo.Sampling}, with whether it is stalled: not sampled for {@link WorkerRegistry#stallAfter(long)} when
-     * the worker told, e.g. as its source fails. The worker's logs tell why.
+     * A {@link WorkerInfo.Sampling}, with whether it is stalled: no new sample for {@link WorkerRegistry#stallAfter(long)}
+     * when the worker told, e.g. as its source fails. The worker's logs tell why.
      */
     public record Sampling(String environment, String asset, String type, long every, Instant lastAt, Integer lastMetrics, boolean stalled) {}
 

@@ -201,11 +201,11 @@ function differs(worker: WorkerStatus): boolean {
                 </div>
                 <section class="worker-charts">
                   <div>
-                    <h4>Health, last 6 hours</h4>
+                    <h4>Health, last 6 hours (UTC)</h4>
                     <HealthBand :worker="worker" :now="now" large />
                   </div>
                   <div>
-                    <h4>Pushes, last 6 hours</h4>
+                    <h4>Pushes, last 6 hours (UTC)</h4>
                     <PushBars :worker="worker" :now="now" large />
                   </div>
                 </section>

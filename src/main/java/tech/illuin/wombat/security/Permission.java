@@ -16,6 +16,7 @@ public enum Permission
     UI_SIMULATIONS_MANAGE(Names.UI_SIMULATIONS_MANAGE, false),
     UI_ENCYCLOPAEDIA_READ(Names.UI_ENCYCLOPAEDIA_READ, false),
     UI_WORKSPACES_MANAGE(Names.UI_WORKSPACES_MANAGE, false),
+    UI_WORKERS_READ(Names.UI_WORKERS_READ, false),
     API_IMPACT_READ(Names.API_IMPACT_READ, true),
     API_SIMULATION_READ(Names.API_SIMULATION_READ, true),
     API_SIMULATION_WRITE(Names.API_SIMULATION_WRITE, true),
@@ -29,6 +30,7 @@ public enum Permission
     API_TERM_READ(Names.API_TERM_READ, true),
     API_WORKSPACE_READ(Names.API_WORKSPACE_READ, true),
     API_WORKSPACE_MANAGE(Names.API_WORKSPACE_MANAGE, false),
+    API_WORKER_READ(Names.API_WORKER_READ, true),
     API_APIKEY_MANAGE(Names.API_APIKEY_MANAGE, false),
     API_APIKEY_ADMIN(Names.API_APIKEY_ADMIN, false),
     API_USER_MANAGE(Names.API_USER_MANAGE, false),
@@ -76,6 +78,7 @@ public enum Permission
         public static final String UI_SIMULATIONS_MANAGE = "ui.simulations.manage";
         public static final String UI_ENCYCLOPAEDIA_READ = "ui.encyclopaedia.read";
         public static final String UI_WORKSPACES_MANAGE = "ui.workspaces.manage";
+        public static final String UI_WORKERS_READ = "ui.workers.read";
         public static final String API_IMPACT_READ = "api.impact.read";
         public static final String API_SIMULATION_READ = "api.simulation.read";
         public static final String API_SIMULATION_WRITE = "api.simulation.write";
@@ -84,6 +87,7 @@ public enum Permission
         public static final String API_TERM_READ = "api.term.read";
         public static final String API_WORKSPACE_READ = "api.workspace.read";
         public static final String API_WORKSPACE_MANAGE = "api.workspace.manage";
+        public static final String API_WORKER_READ = "api.worker.read";
         public static final String API_ENVIRONMENT_READ = "api.environment.read";
         public static final String API_ENVIRONMENT_WRITE = "api.environment.write";
         public static final String API_ASSET_READ = "api.asset.read";

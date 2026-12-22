@@ -59,7 +59,7 @@ describe('PushBars', () => {
   it('labels the hours and the highest series count when large', () => {
     const wrapper = mount(PushBars, { props: { now: NOW, worker: worker({ pushes: PUSHES }), large: true } })
 
-    expect(wrapper.findAll('.history-axis span')).toHaveLength(7)
+    expect(wrapper.findAll('.history-axis span').map(tick => tick.text())).toEqual(['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00'])
     expect(wrapper.get('.push-bars-max').text()).toBe('40 series')
   })
 

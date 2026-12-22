@@ -44,7 +44,7 @@ export interface AssetSampling {
   /** `null` if it was not sampled since the worker started. */
   lastAt: string | null
   lastMetrics: number | null
-  /** Not sampled for three intervals, and two minutes at least. */
+  /** No new sample for three intervals, and two minutes at least. */
   stalled: boolean
 }
 
@@ -63,7 +63,7 @@ export interface WorkerStatus {
     assets: number
     families: Partial<Record<ServiceFamily, number>>
   } | null
-  /** Why its last declaration was rejected, `null` once one is accepted again. */
+  /** Why its last declaration was rejected, or that none got through lately though it calls, `null` once one is accepted again. */
   declarationError: { at: string; message: string } | null
   /** Its last push, `null` before the first one: a worker only pushes when it sampled something. */
   push: { at: string; saved: number; skipped: number; errors: SkippedMetrics[] } | null

@@ -95,6 +95,31 @@ class WorkerRegistryTest
         assertNull(healthy.declarationError());
     }
 
+    /* E.g. a declaration the aggregator cannot read, refused before it gets to the registry, while the reports go through. */
+    @Test
+    void health_fails_whenTheWorkerCallsButItsDeclarationsDoNotGetThrough()
+    {
+        this.registry.declared("east", ENVIRONMENTS, 5, Map.of(ServiceFamily.LLM, 5));
+        this.registry.reported("new", this.sampling());
+        for (int minute = 1; minute <= 4; minute++)
+        {
+            this.clock.advance(Duration.ofMinutes(1));
+            this.registry.reported("east", this.sampling());
+            this.registry.reported("new", this.sampling());
+        }
+
+        for (WorkerStatus status : this.registry.list(type -> true))
+        {
+            assertEquals(WorkerHealth.FAILING, status.health(), status.id());
+            assertEquals(START.plus(WorkerRegistry.LATE_AFTER), status.declarationError().at(), status.id());
+        }
+
+        this.registry.declared("east", ENVIRONMENTS, 5, Map.of(ServiceFamily.LLM, 5));
+        WorkerStatus healthy = this.registry.list(type -> true).getFirst();
+        assertEquals(WorkerHealth.HEALTHY, healthy.health());
+        assertNull(healthy.declarationError());
+    }
+
     @Test
     void pushed_recordsTheSavedAndSkippedMetrics()
     {
@@ -132,17 +157,18 @@ class WorkerRegistryTest
     @Test
     void reported_stallsTheAssetsNotSampledForThreeIntervals_andFailsTheWorker()
     {
-        this.registry.reported("east", this.sampling(
-            new WorkerInfo.Sampling("prod", "fresh", "k8s", 60, START.minusSeconds(60), 12),
-            new WorkerInfo.Sampling("prod", "stale", "k8s", 60, START.minusSeconds(181), 3)
-        ));
+        WorkerInfo.Sampling stale = new WorkerInfo.Sampling("prod", "stale", "k8s", 60, START, 3);
+        this.registry.reported("east", this.sampling(new WorkerInfo.Sampling("prod", "fresh", "k8s", 60, START, 12), stale));
+        this.clock.advance(Duration.ofSeconds(181));
+        this.registry.declared("east", List.of(), 0, Map.of());
+        this.registry.reported("east", this.sampling(new WorkerInfo.Sampling("prod", "fresh", "k8s", 60, START.plusSeconds(180), 12), stale));
 
         WorkerStatus status = this.registry.list(type -> true).getFirst();
         assertEquals(WorkerHealth.FAILING, status.health());
         assertEquals(
             List.of(
-                new WorkerStatus.Sampling("prod", "fresh", "k8s", 60, START.minusSeconds(60), 12, false),
-                new WorkerStatus.Sampling("prod", "stale", "k8s", 60, START.minusSeconds(181), 3, true)
+                new WorkerStatus.Sampling("prod", "fresh", "k8s", 60, START.plusSeconds(180), 12, false),
+                new WorkerStatus.Sampling("prod", "stale", "k8s", 60, START, 3, true)
             ),
             status.info().sampling()
         );
@@ -150,16 +176,49 @@ class WorkerRegistryTest
 
     /* Two minutes at least: an asset sampled every 10s is not stalled after 31s, its source may be timing out. */
     @Test
-    void reported_givesAnAssetNeverSampledTwoMinutesFromTheWorkersStart()
+    void reported_givesAnAssetNeverSampledTwoMinutes_howeverLongTheWorkerRan()
     {
-        WorkerInfo.Sampling never = new WorkerInfo.Sampling("prod", "new", "k8s", 10, null, null);
-        this.registry.reported("east", this.sampling(START.minusSeconds(110), never));
+        WorkerInfo info = this.sampling(START.minus(Duration.ofDays(3)), new WorkerInfo.Sampling("prod", "new", "k8s", 10, null, null));
+        this.registry.reported("east", info);
         assertEquals(WorkerHealth.HEALTHY, this.registry.list(type -> true).getFirst().health());
 
-        this.registry.reported("east", this.sampling(START.minusSeconds(121), never));
+        this.clock.advance(Duration.ofSeconds(120));
+        this.registry.reported("east", info);
+        assertEquals(WorkerHealth.HEALTHY, this.registry.list(type -> true).getFirst().health());
+
+        this.clock.advance(Duration.ofSeconds(1));
+        this.registry.reported("east", info);
         WorkerStatus status = this.registry.list(type -> true).getFirst();
         assertEquals(WorkerHealth.FAILING, status.health());
         assertTrue(status.info().sampling().getFirst().stalled());
+    }
+
+    @Test
+    void reported_doesNotStallAnAssetSampledOnTime_whenTheWorkersClockIsBehind()
+    {
+        for (int minute = 0; minute < 5; minute++)
+        {
+            Instant sampledAt = this.clock.instant().minus(Duration.ofMinutes(3));
+            this.registry.declared("east", List.of(), 0, Map.of());
+            this.registry.reported("east", this.sampling(new WorkerInfo.Sampling("prod", "fresh", "k8s", 10, sampledAt, 1)));
+            assertEquals(WorkerHealth.HEALTHY, this.registry.list(type -> true).getFirst().health());
+            this.clock.advance(Duration.ofMinutes(1));
+        }
+    }
+
+    /* The worker may tell the last sample the asset had before it was deleted. */
+    @Test
+    void reported_givesAnAssetCreatedAgainTheTimeToBeSampled()
+    {
+        WorkerInfo.Sampling asset = new WorkerInfo.Sampling("prod", "again", "k8s", 10, START, 1);
+        this.registry.reported("east", this.sampling(asset));
+        this.clock.advance(Duration.ofHours(1));
+        this.registry.declared("east", List.of(), 0, Map.of());
+        this.registry.reported("east", this.sampling());
+        this.clock.advance(Duration.ofMinutes(1));
+        this.registry.reported("east", this.sampling(asset));
+
+        assertEquals(WorkerHealth.HEALTHY, this.registry.list(type -> true).getFirst().health());
     }
 
     /* Judged when it told: a silent worker is silent, not failing to sample on top. */
@@ -248,6 +307,25 @@ class WorkerRegistryTest
         this.clock.advance(Duration.ofSeconds(10));
         assertEquals(10.0, this.gauge("wombat.worker.push.age", "east").value());
         assertEquals(1, this.meters.find("wombat.worker.push.age").gauges().size());
+    }
+
+    @Test
+    void checkHealth_forgetsAWorkerSilentForSevenDays_withItsGauges()
+    {
+        this.registry.declared("renamed", List.of(), 0, Map.of());
+        this.clock.advance(Duration.ofDays(7));
+        this.registry.declared("east", List.of(), 0, Map.of());
+        this.registry.checkHealth();
+        assertEquals(List.of("east", "renamed"), this.registry.list(type -> true).stream().map(WorkerStatus::id).toList());
+
+        this.clock.advance(Duration.ofSeconds(1));
+        this.registry.checkHealth();
+        assertEquals(List.of("east"), this.registry.list(type -> true).stream().map(WorkerStatus::id).toList());
+        assertEquals(1, this.meters.find("wombat.worker.declaration.age").gauges().size());
+        assertEquals(1, this.meters.find("wombat.worker.push.age").gauges().size());
+
+        this.registry.declared("renamed", List.of(), 0, Map.of());
+        assertEquals(0.0, this.gauge("wombat.worker.declaration.age", "renamed").value());
     }
 
     private WorkerInfo sampling(WorkerInfo.Sampling... assets)

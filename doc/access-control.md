@@ -89,6 +89,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `ui.simulations.manage` | ✓   |      |                 |
 | `ui.encyclopaedia.read` | ✓   | ✓   | ✓              |
 | `ui.workspaces.manage` | ✓    |      |                 |
+| `ui.workers.read`      | ✓    |      |                 |
 | `api.impact.read`      | ✓    | ✓   | ✓              |
 | `api.simulation.read`  | ✓    | ✓   | ✓              |
 | `api.simulation.write` | ✓    |      |                 |
@@ -102,6 +103,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `api.term.read`        | ✓    | ✓   | ✓              |
 | `api.workspace.read`   | ✓    | ✓   | ✓              |
 | `api.workspace.manage` | ✓    |      |                 |
+| `api.worker.read`      | ✓    |      |                 |
 | `api.apikey.manage`    | ✓    | ✓   | ✓              |
 | `api.apikey.admin`     | ✓    |      | ✓              |
 | `api.user.manage`      | ✓    |      |                 |
@@ -216,6 +218,7 @@ The UI is a single-page app, but its page paths are still checked on the server 
 | `/encyclopaedia`, `/encyclopaedia/*` | `ui.encyclopaedia.read`                            |
 | `/workspaces`, `/workspaces/*`       | `ui.workspaces.manage`                             |
 | `/users`                             | `ui.users.read`                                    |
+| `/workers`                           | `ui.workers.read`                                  |
 | `/api-keys`                          | `ui.apikeys.manage`                                |
 | `/w/<workspace>/…`                   | the permission of the same page, in that workspace |
 | `/w/<workspace>/settings`            | `api.workspace.manage` in that workspace           |

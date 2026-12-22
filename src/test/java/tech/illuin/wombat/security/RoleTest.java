@@ -29,6 +29,7 @@ class RoleTest
         assertFalse(Role.USER.permissions().contains(Permission.API_SIMULATION_WRITE));
         assertFalse(Role.USER.permissions().contains(Permission.UI_SIMULATIONS_MANAGE));
         assertTrue(Permission.API_SIMULATION_WRITE.grantableToApiKeys());
+        assertTrue(Permission.API_WORKER_READ.grantableToApiKeys());
     }
 
     @Test

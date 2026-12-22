@@ -17,7 +17,7 @@ export const HEALTH_TONES: Record<WorkerHealth, 'good' | 'warn' | 'bad'> = {
 
 export const HEALTH_HINTS: Record<WorkerHealth, string> = {
   HEALTHY: 'It declared its environments in the last 3 minutes.',
-  FAILING: 'Its last declaration was rejected, or it fails to sample some of its assets: its logs tell why.',
+  FAILING: 'Its declarations do not get through, or it fails to sample some of its assets: its logs tell why.',
   LATE: 'No call for over 3 minutes, though it declares its environments every minute.',
   SILENT: 'No call for over 15 minutes: it is likely down, or cannot reach the aggregator.',
 }

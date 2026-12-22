@@ -139,7 +139,7 @@ export const routes: RouteRecordRaw[] = [
         path: '/workers',
         name: 'workers',
         component: WorkersView,
-        meta: {permission: 'ui.modules.read'},
+        meta: {permission: 'ui.workers.read'},
         /* Only an aggregator hears from workers */
         beforeEnter: async () => (await loadAppInfo()).mode === 'aggregator' || {name: 'home'},
     },

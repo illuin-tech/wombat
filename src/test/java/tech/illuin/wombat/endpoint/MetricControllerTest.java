@@ -3,22 +3,30 @@ package tech.illuin.wombat.endpoint;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import io.quarkus.test.junit.mockito.InjectSpy;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.engine.impact.llm.LLMModelMetricRepository;
 import tech.illuin.wombat.persistence.model.LLMMetricEntity;
 
+import java.util.Collection;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 @QuarkusTest
 @TestProfile(AggregatorProfile.class)
@@ -27,8 +35,11 @@ class MetricControllerTest
     /* The start of the worker's window, nowhere near the aggregator's clock. */
     private static final long WORKER_INSTANT_MS = 1_700_000_100_000L;
 
-    @Inject
+    @InjectSpy
     LLMModelMetricRepository llm;
+
+    @Inject
+    TransactionSynchronizationRegistry transactions;
 
     @BeforeEach
     void setUp()
@@ -88,6 +99,40 @@ class MetricControllerTest
 
         assertEquals(0, this.llm.countByAssetId("east.a"));
         assertEquals(1, this.llm.countByAssetId("east.pushed-llm"));
+    }
+
+    /* E.g. the database is lost: the worker is told so, and its push is not listed as saved. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void push_isNotRecorded_whenItsCommitFails()
+    {
+        doAnswer(call -> {
+            call.callRealMethod();
+            this.transactions.registerInterposedSynchronization(new Synchronization()
+            {
+                @Override
+                public void beforeCompletion()
+                {
+                    throw new IllegalStateException("Connection lost");
+                }
+
+                @Override
+                public void afterCompletion(int status) {}
+            });
+            return null;
+        }).when(this.llm).save(any(Collection.class));
+
+        given().contentType(ContentType.JSON).body("""
+            [{"asset": {"id": "lost", "environmentId": "remote", "name": "Lost LLM", "type": "tech.illuin.wombat-module.llm-static"}, "window": {"start": "2023-11-14T22:15:00Z", "end": "2023-11-14T22:20:00Z"}, "data": {"family": "LLM", "serviceId": "chat", "provider": "mistralai", "model": "mistral-large-latest", "location": "FRA", "tokens": {"OUTPUT": 10}, "requests": 1}}]
+            """)
+            .when().post("/api/workers/uncommitted/metrics")
+            .then().statusCode(500);
+
+        assertEquals(0, this.llm.countByAssetId("uncommitted.lost"));
+        given()
+            .when().get("/api/workers")
+            .then().statusCode(200)
+            .body("payload.id", not(hasItem("uncommitted")));
     }
 
     @Test

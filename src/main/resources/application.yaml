@@ -24,6 +24,7 @@ quarkus:
             - /modules/*
             - /encyclopaedia
             - /encyclopaedia/*
+            - /workers
             - /workspaces
             - /workspaces/*
             - /w/*

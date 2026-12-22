@@ -4,14 +4,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
@@ -19,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
-@TestProfile(SecretControllerDisabledAuthenticationTest.Profile.class)
+@TestProfile(DatabaseSecretProfile.class)
 class SecretControllerDisabledAuthenticationTest
 {
     @Inject SecretStore store;
@@ -50,20 +47,6 @@ class SecretControllerDisabledAuthenticationTest
         }
         finally {
             QuarkusTransaction.requiringNew().run(() -> this.store.deleteSecret(key));
-        }
-    }
-
-    public static class Profile implements QuarkusTestProfile
-    {
-        @Override
-        public Map<String, String> getConfigOverrides()
-        {
-            String kek = Base64.getEncoder().encodeToString("01234567890123456789012345678901".getBytes(StandardCharsets.UTF_8));
-            return Map.of(
-                "wombat.secret.write-mode", "DATABASE",
-                "wombat.secret.database.active-kek-id", "test",
-                "wombat.secret.database.kek.test", kek
-            );
         }
     }
 }

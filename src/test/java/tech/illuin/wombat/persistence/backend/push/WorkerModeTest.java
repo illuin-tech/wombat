@@ -3,18 +3,17 @@ package tech.illuin.wombat.persistence.backend.push;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.agroal.DataSource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.endpoint.WorkerProfile;
 import tech.illuin.wombat.persistence.backend.PersistenceEngine;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -26,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
-@TestProfile(WorkerModeTest.WorkerProfile.class)
+@TestProfile(WorkerProfile.class)
 class WorkerModeTest
 {
     @Inject
@@ -75,20 +74,6 @@ class WorkerModeTest
         }
         catch (SQLException e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    public static class WorkerProfile implements QuarkusTestProfile
-    {
-        @Override
-        public Map<String, String> getConfigOverrides()
-        {
-            return Map.of(
-                "wombat.mode", "worker",
-                "wombat.worker.id", "test-worker",
-                "wombat.worker.aggregator.url", "http://localhost:0",
-                "wombat.worker.aggregator.api-key", "unused"
-            );
         }
     }
 }

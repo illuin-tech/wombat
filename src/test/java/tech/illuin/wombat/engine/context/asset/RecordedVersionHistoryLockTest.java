@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.context.asset;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -23,12 +22,10 @@ import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
+import tech.illuin.wombat.persistence.SQLiteFileProfile;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -41,7 +38,7 @@ import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
 
 /* On a database file: in memory, the tests share one connection, which nothing else can lock */
 @QuarkusTest
-@TestProfile(RecordedVersionHistoryLockTest.FileDatabase.class)
+@TestProfile(SQLiteFileProfile.class)
 class RecordedVersionHistoryLockTest
 {
     @Inject RecordedVersionHistory history;
@@ -93,20 +90,6 @@ class RecordedVersionHistoryLockTest
         }
         catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    public static class FileDatabase implements QuarkusTestProfile
-    {
-        @Override
-        public Map<String, String> getConfigOverrides()
-        {
-            try {
-                return Map.of("persistence.backend.sqlite.jdbc-url", "jdbc:sqlite:" + Files.createTempDirectory("wombat-lock").resolve("lock.db"));
-            }
-            catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
         }
     }
 }

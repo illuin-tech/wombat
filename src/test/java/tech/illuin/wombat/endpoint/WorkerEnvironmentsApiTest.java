@@ -108,7 +108,7 @@ class WorkerEnvironmentsApiTest
         assertEquals(Set.of("test-cluster", "test-llm", "test-api-cluster"), this.sampledAssetIds("test"));
     }
 
-    /* Only the environments and assets API is opened: the worker still serves no other. */
+    /* Only the environments, assets and workspaces API is opened: the worker still serves no other. */
     @Test
     @Order(4)
     void otherApis_areStillNotServed()
@@ -142,6 +142,45 @@ class WorkerEnvironmentsApiTest
         this.history.submit(asset, new ResolvedProfile(profile, RecordedOrigin.of(KubernetesProfileOrigin.NODES), List.of()), Instant.now());
 
         assertEquals(List.of("inferred-cluster"), this.declared().get("profiles").valueStream().map(sample -> sample.get("asset").get("id").asString()).toList());
+    }
+
+    /*
+     * What manages the environments puts them in workspaces it names, e.g. one per customer, and moves them as they
+     * change: the declaration tells the workspace of each environment, and the name of those it uses.
+     */
+    @Test
+    @Order(6)
+    void environments_areDeclaredInTheirWorkspace_withItsName()
+    {
+        given().contentType(ContentType.JSON).body("""
+            {"id": "team-a", "name": "acme", "description": "Team A's environments"}""").when().post("/api/workspaces").then().statusCode(201);
+        given().contentType(ContentType.JSON).body("""
+            {"id": "ns-c", "name": "ns-c"}""").queryParam("workspace", "team-a").when().post("/api/environments").then().statusCode(201);
+        given().contentType(ContentType.JSON).queryParam("workspace", "team-a").body("""
+            {
+              "id": "ns-c-cluster",
+              "environmentId": "ns-c",
+              "name": "ns-c",
+              "type": "tech.illuin.wombat-module.kubernetes-api",
+              "properties": {
+                "settings": {"auth": {"type": "kubeconfig", "key": "test-kubeconfig"}, "namespaces": ["ns-c"]},
+                "profile": {"provider": "aws", "instanceType": "c5.large", "location": "FRA", "lifespan": 43800}
+              }
+            }""").when().post("/api/assets").then().statusCode(201);
+
+        JsonNode declared = this.declared();
+        assertEquals("team-a", declared.get("environments").get("ns-c").get("workspace").asString());
+        assertEquals("acme", declared.get("workspaces").get("team-a").get("name").asString());
+        assertEquals("Team A's environments", declared.get("workspaces").get("team-a").get("description").asString());
+
+        given().contentType(ContentType.JSON).body("""
+            {"to": null, "environments": ["ns-c"]}""").queryParam("workspace", "team-a").when().post("/api/workspaces/move").then().statusCode(200);
+
+        declared = this.declared();
+        /* The default workspace: written as null or left out */
+        JsonNode workspace = declared.get("environments").get("ns-c").get("workspace");
+        assertTrue(workspace == null || workspace.isNull());
+        assertTrue(declared.get("workspaces").isEmpty());
     }
 
     /** What the worker sends the aggregator when its declaration runs, as scheduled every minute. */

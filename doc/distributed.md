@@ -43,7 +43,7 @@ The mode also determines what an instance serves:
 A few things to note:
 * the endpoints of a disabled feature are not registered at all: they answer `404` and are left out of the OpenAPI document (`/api/openapi`)
 * `api-write` only covers what workers push, so only an aggregator serves it. Endpoints for managing an instance (users, API keys, secrets) fall under `admin`, so a standalone instance can still be administered
-* if a worker's environments are also [managed through its API](#environments-managed-through-the-api), it serves `/api/environments` and `/api/assets`, and nothing else
+* if a worker's environments are also [managed through its API](#environments-managed-through-the-api), it serves `/api/environments`, `/api/assets` and `/api/workspaces`, and nothing else
 * `/q/*` is always served. By default a worker serves nothing else, so it needs no authentication
 
 Features are resolved once at startup, you will find them in the logs.
@@ -166,6 +166,11 @@ Then, its assets with `POST /api/assets`:
 ```
 
 The worker samples a new asset from its next heartbeat, takes updates and deletions into account within a minute, and declares everything to the aggregator within a minute.
+
+To put them in a workspace, e.g. one per customer, create it with `POST /api/workspaces` (`{"id": "team-a", "name": "acme", "description": "..."}`), then pass `?workspace=team-a` to the environments and assets endpoints, as on any instance.
+Move an environment to another workspace with `POST /api/workspaces/move?workspace=<from>` (`{"to": "<workspace>", "environments": ["payments"]}`, `"to": null` for the default workspace), and list the workspaces with `GET /api/workspaces`.
+
+The worker declares each environment in its workspace, along with the name and description of the workspaces it uses. The aggregator creates a missing workspace and moves the environment there. A workspace still named after its id takes the name the worker gives, and one without a description takes its description. A name or description set on the aggregator (e.g. by an admin) is kept: the worker's only fill the blanks.
 
 A few things to note:
 * what comes from the file is read-only through the API (`409`), but you can create assets in one of the file's environments

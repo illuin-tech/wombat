@@ -101,6 +101,35 @@ public class WorkspaceService
     }
 
     /**
+     * Fills in what a declaration tells of a workspace it created: its name, while it is still named after its id, and
+     * its description, while it has none. What was set otherwise, e.g. by an admin, is left as is.
+     *
+     * @return whether it changed, {@code false} for an unknown workspace
+     */
+    @Transactional
+    public boolean adopt(String id, String name, String description)
+    {
+        Optional<WorkspaceEntity> existing = this.repository.findByIdOptional(id);
+        if (existing.isEmpty())
+            return false;
+        WorkspaceEntity entity = existing.get();
+        boolean changed = false;
+        if (entity.name.equals(entity.id) && name != null && !name.isBlank() && !name.equals(entity.name))
+        {
+            entity.name = name;
+            changed = true;
+        }
+        if ((entity.description == null || entity.description.isBlank()) && description != null && !description.isBlank())
+        {
+            entity.description = description;
+            changed = true;
+        }
+        if (changed)
+            logger.info("Named workspace {} {}, as declared", id, entity.name);
+        return changed;
+    }
+
+    /**
      * @param id {@code null} for the default workspace, which always exists
      * @throws UnknownWorkspaceException when it does not exist
      */

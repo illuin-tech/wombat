@@ -26,12 +26,16 @@ import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.engine.context.environment.EnvironmentService;
+import tech.illuin.wombat.engine.monitor.DeclaredWorkspace;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.SampledAssets;
 import tech.illuin.wombat.engine.module.registry.ModuleMetadata;
 import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.engine.worker.WorkerInfo;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
+import tech.illuin.wombat.engine.workspace.model.WorkspaceInfo;
+import tech.illuin.wombat.persistence.backend.api.repository.Slice;
 import tech.illuin.wombat.persistence.backend.api.Action;
 import tech.illuin.wombat.persistence.backend.api.PersistenceBackend;
 import tech.illuin.wombat.persistence.backend.api.ProcessSupplier;
@@ -48,8 +52,12 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Backend of the {@link NodeMode#WORKER} mode: sampled metrics are pushed to an aggregator instead of the local
@@ -73,7 +81,8 @@ public class PushBackendConfig
         Instance<EnvironmentService> environmentService,
         Instance<VersionHistory> history,
         Instance<ModuleRegistry> modules,
-        Instance<SampledAssets> sampled
+        Instance<SampledAssets> sampled,
+        Instance<WorkspaceService> workspaces
     ) {
         if (wombat.mode() != NodeMode.worker)
             return PersistenceBackend.disabled(BACKEND_PUSH);
@@ -87,7 +96,14 @@ public class PushBackendConfig
         Supplier<Action> declaration = () -> new EnvironmentDeclaration(
             createClient(WombatEnvironmentClient.class, aggregator, assetMapper.get()),
             worker,
-            () -> new WorkerDeclaration(declaration(context.get(), environmentService.get()).environments(), samples(context.get(), history.get(), assetMapper.get()))
+            () -> {
+                MonitoredEnvironments environments = declaration(context.get(), environmentService.get());
+                return new WorkerDeclaration(
+                    environments.environments(),
+                    samples(context.get(), history.get(), assetMapper.get()),
+                    workspaces(environments, workspaces.get())
+                );
+            }
         );
         Supplier<Action> report = () -> new WorkerInfoReport(
             createClient(WombatWorkerClient.class, aggregator, (JsonMapper) mapper.get()), worker, () -> info(wombat, modules.get(), context.get(), sampled.get())
@@ -117,6 +133,24 @@ public class PushBackendConfig
         for (Environment environment : context.provide().environments())
             environments.put(environment.id(), new MonitoredEnvironment(environment.id(), workspaces.get(environment.id()), environment.assets()));
         return new MonitoredEnvironments(environments);
+    }
+
+    /**
+     * The name and description of the workspaces the environments are in: those created by what manages them through
+     * the worker's API name them, while those named in the file are named after their id.
+     */
+    static Map<String, DeclaredWorkspace> workspaces(MonitoredEnvironments environments, WorkspaceService workspaces)
+    {
+        Set<String> used = environments.environments().values().stream()
+            .map(MonitoredEnvironment::workspace)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        if (used.isEmpty())
+            return Map.of();
+        Map<String, DeclaredWorkspace> declared = new TreeMap<>();
+        for (WorkspaceInfo workspace : workspaces.list(used, null, Slice.ALL).rows())
+            declared.put(workspace.id(), new DeclaredWorkspace(workspace.name(), workspace.description()));
+        return declared;
     }
 
     /**

@@ -89,6 +89,20 @@ public class VaultKvV2ClientAdapter implements VaultKvV2Client
     }
 
     @Override
+    public boolean writeSecretIfVersion(String path, String value, int expectedVersion)
+    {
+        try {
+            await(this.secrets.updateSecret(path, new VaultSecretsKV2UpdateSecretOptions().setCas(expectedVersion), Map.of("value", value)));
+            return true;
+        }
+        catch (VaultClientException exception) {
+            if (isVersionMismatch(exception))
+                return false;
+            throw exception;
+        }
+    }
+
+    @Override
     public void deleteSecretVersion(String path, int version)
     {
         await(this.secrets.deleteSecretVersions(path, List.of(version)));
@@ -99,23 +113,35 @@ public class VaultKvV2ClientAdapter implements VaultKvV2Client
         if (!Integer.valueOf(404).equals(exception.getStatus()))
             return false;
 
-        List<String> errors = exception.getErrors();
-        if (errors == null)
-        {
-            String body = exception.getBody();
-            if (body == null)
-                return false;
-            try {
-                VaultErrorResponse response = JsonMapping.mapper.readValue(body, VaultErrorResponse.class);
-                errors = response == null ? null : response.errors();
-            }
-            catch (JacksonException exceptionWhileParsing) {
-                return false;
-            }
-        }
-
+        List<String> errors = errors(exception);
         return errors != null && (errors.isEmpty()
             || errors.stream().allMatch(error -> error != null && error.trim().startsWith("no value found at ")));
+    }
+
+    private static boolean isVersionMismatch(VaultClientException exception)
+    {
+        if (!Integer.valueOf(400).equals(exception.getStatus()))
+            return false;
+
+        List<String> errors = errors(exception);
+        return errors != null && errors.stream()
+            .anyMatch(error -> error != null && error.contains("check-and-set parameter did not match the current version"));
+    }
+
+    /** {@code null} when the response doesn't tell */
+    private static List<String> errors(VaultClientException exception)
+    {
+        if (exception.getErrors() != null)
+            return exception.getErrors();
+        if (exception.getBody() == null)
+            return null;
+        try {
+            VaultErrorResponse response = JsonMapping.mapper.readValue(exception.getBody(), VaultErrorResponse.class);
+            return response == null ? null : response.errors();
+        }
+        catch (JacksonException exceptionWhileParsing) {
+            return null;
+        }
     }
 
     private static <T> T await(CompletionStage<T> request)

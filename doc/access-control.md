@@ -90,6 +90,7 @@ Endpoints check permissions, and each role grants a fixed set of them:
 | `ui.encyclopaedia.read` | ✓   | ✓   | ✓              |
 | `ui.workspaces.manage` | ✓    |      |                 |
 | `ui.workers.read`      | ✓    |      |                 |
+| `ui.secrets.manage`    | ✓    |      |                 |
 | `api.impact.read`      | ✓    | ✓   | ✓              |
 | `api.simulation.read`  | ✓    | ✓   | ✓              |
 | `api.simulation.write` | ✓    |      |                 |
@@ -198,7 +199,7 @@ Here is what callers get when they are denied:
 Some paths stay public:
 * `/q/health` and `/q/metrics`
 * `/logout` and the `/signed-out` page
-* `/api/app`, which reports an anonymous user when there is no session, without the version nor the mode of the instance
+* `/api/app`, which reports an anonymous user when there is no session, without the version, the mode nor the secret write mode of the instance
 * the frontend bundle (`/assets/*`, `/icons/*`, `/favicon.png`)
 
 Everything else is protected by the `quarkus.http.auth.permission` entries of [`application-oidc.yaml`](../src/main/resources/application-oidc.yaml).
@@ -219,6 +220,7 @@ The UI is a single-page app, but its page paths are still checked on the server 
 | `/workspaces`, `/workspaces/*`       | `ui.workspaces.manage`                             |
 | `/users`                             | `ui.users.read`                                    |
 | `/workers`                           | `ui.workers.read`                                  |
+| `/secrets`                           | `ui.secrets.manage`                                |
 | `/api-keys`                          | `ui.apikeys.manage`                                |
 | `/w/<workspace>/…`                   | the permission of the same page, in that workspace |
 | `/w/<workspace>/settings`            | `api.workspace.manage` in that workspace           |

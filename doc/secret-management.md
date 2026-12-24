@@ -72,17 +72,20 @@ Cached values stay in memory in plaintext, for up to the TTL. Set it to `0` if y
 
 ## Secret administration
 
-With a writable resolver, you can manage its secrets through the API:
+With a writable resolver, admins can manage its secrets from the **Secrets** page (`/secrets`, in the **Settings** menu), or through the API:
 
 | Method and path               | Operation                                                                                         |
 |-------------------------------|---------------------------------------------------------------------------------------------------|
 | `GET /api/secrets`            | Lists the keys, with their creation and update timestamps. Values are not returned                |
+| `POST /api/secrets`           | Creates a value with `{"key":"...","value":"..."}`. A key that already exists returns a `409`, and keeps its value. Keys must match `^[A-Za-z0-9_-]+$`, as asset forms only accept those |
 | `PUT /api/secrets`            | Creates or replaces a value with `{"key":"...","value":"..."}`. Keys and values must not be blank |
 | `DELETE /api/secrets?key=...` | Deletes a key. A blank key is rejected, and a key that is not found returns a `404`               |
 
 This only affects the writable resolver: read-only sources (the environment, directory, keystore, or Vault in read-only mode) can't be managed that way.
 
-These endpoints are there in `database` and `vault` modes, whether or not authentication is on, and you will find them in the OpenAPI document. They are left out when writes are disabled.
+The page removes the line breaks at the end of a value, as a token pasted with one would make an invalid HTTP header. The API stores values as they are.
+
+The page and these endpoints are there in `database` and `vault` modes, whether or not authentication is on, and you will find the endpoints in the OpenAPI document. They are left out when writes are disabled.
 
 > 🚨 Without authentication, anyone who can reach Wombat can manage its secrets, so keep it enabled on reachable deployments.
 > Also use TLS for clients, and protect the connection between Wombat and a TLS-terminating proxy if you have one.

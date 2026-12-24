@@ -8,7 +8,6 @@ import jakarta.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.secret.SecretResolver;
-import tech.illuin.wombat.core.secret.SecretWriter;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -37,12 +36,12 @@ public class SecretConfig
     }
 
     @Produces @Singleton
-    public SecretWriter provideSecretWriter(@WritableBackend @All List<SecretResolverCandidate> resolvers, SecretResolver resolver)
+    public SecretManager provideSecretWriter(@WritableBackend @All List<SecretResolverCandidate> resolvers, SecretResolver resolver)
     {
-        SecretWriter writer = resolvers.stream()
+        SecretManager writer = resolvers.stream()
             .filter(SecretResolverCandidate::isElected)
-            .filter(c -> c.resolver() instanceof SecretWriter)
-            .map(c -> (SecretWriter) c.resolver())
+            .filter(c -> c.resolver() instanceof SecretManager)
+            .map(c -> (SecretManager) c.resolver())
             .findFirst()
             .orElseThrow(() -> new IllegalStateException("No secret writer is selected"));
 

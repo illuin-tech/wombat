@@ -2,7 +2,6 @@ package tech.illuin.wombat.engine.secret;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.secret.SecretMetadata;
-import tech.illuin.wombat.core.secret.SecretWriter;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -23,6 +22,7 @@ class SecretControllerWriterSelectionTest
 
         SecretWriteRequest request = new SecretWriteRequest("token", "private-value");
         assertFalse(request.toString().contains("private-value"));
+        assertFalse(new SecretCreateRequest("token", "private-value").toString().contains("private-value"));
         controller.put(request);
 
         assertEquals("private-value", writer.values.get("token"));
@@ -31,7 +31,7 @@ class SecretControllerWriterSelectionTest
         assertTrue(writer.values.isEmpty());
     }
 
-    private static class InMemorySecretWriter implements SecretWriter
+    private static class InMemorySecretWriter implements SecretManager
     {
         private final Map<String, String> values = new HashMap<>();
 
@@ -40,6 +40,13 @@ class SecretControllerWriterSelectionTest
         {
             Instant now = Instant.now();
             return this.values.keySet().stream().map(key -> new SecretMetadata(key, now, now)).toList();
+        }
+
+        @Override
+        public void createSecret(String key, String value)
+        {
+            if (this.values.putIfAbsent(key, value) != null)
+                throw new SecretConflictException(key);
         }
 
         @Override

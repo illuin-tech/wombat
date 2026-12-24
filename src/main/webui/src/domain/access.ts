@@ -11,6 +11,7 @@ export type Permission =
   | 'ui.encyclopaedia.read'
   | 'ui.workspaces.manage'
   | 'ui.workers.read'
+  | 'ui.secrets.manage'
   | 'api.impact.read'
   | 'api.simulation.read'
   | 'api.simulation.write'

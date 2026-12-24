@@ -122,6 +122,11 @@ class SecretControllerTest
                 .when().put("/api/secrets").then().statusCode(400);
             given().when().delete("/api/secrets").then().statusCode(400);
 
+            String conflictResponse = given().contentType(ContentType.JSON).body(Map.of("key", key, "value", replacement))
+                .when().post("/api/secrets").then().statusCode(409).extract().asString();
+            assertFalse(conflictResponse.contains(replacement));
+            assertEquals(value, this.resolver.require(key));
+
             String updateResponse = given().contentType(ContentType.JSON).body(Map.of("key", key, "value", replacement))
                 .when().put("/api/secrets").then().statusCode(200).extract().asString();
             assertFalse(updateResponse.contains(replacement));
@@ -131,6 +136,17 @@ class SecretControllerTest
             given().queryParam("key", key).when().delete("/api/secrets").then().statusCode(200);
             given().queryParam("key", key).when().delete("/api/secrets").then().statusCode(404);
             assertTrue(this.resolver.find(key).isEmpty());
+
+            String createResponse = given().contentType(ContentType.JSON).body(request)
+                .when().post("/api/secrets").then().statusCode(201).extract().asString();
+            assertFalse(createResponse.contains(value));
+            assertEquals(value, this.resolver.require(key));
+            for (Map<String, String> invalid : List.of(Map.of("key", "team/service", "value", value), Map.of("key", " ", "value", value), Map.of("key", "other", "value", " ")))
+            {
+                String refused = given().contentType(ContentType.JSON).body(invalid)
+                    .when().post("/api/secrets").then().statusCode(400).extract().asString();
+                assertFalse(refused.contains(value));
+            }
         }
         finally {
             root.removeHandler(handler);
@@ -205,6 +221,9 @@ class SecretControllerTest
         JsonNode secrets = openApi.path("paths").path("/api/secrets");
         assertTrue(secrets.path("get").isObject());
         assertTrue(secrets.path("put").isObject());
+        assertTrue(secrets.path("post").isObject());
+        assertTrue(openApi.path("components").path("schemas").path("SecretCreateRequest")
+            .path("properties").path("value").path("writeOnly").asBoolean());
         assertTrue(secrets.path("delete").isObject());
         assertTrue(openApi.path("paths").path("/api/secrets/database/rewrap").path("post").isObject());
         assertTrue(openApi.path("components").path("schemas").path("SecretWriteRequest")
@@ -246,6 +265,8 @@ class SecretControllerTest
         request(token).when().get("/api/secrets").then().statusCode(status);
         request(token).contentType(ContentType.JSON).body("{\"key\":\"key\",\"value\":\"value\"}")
             .when().put("/api/secrets").then().statusCode(status);
+        request(token).contentType(ContentType.JSON).body("{\"key\":\"key\",\"value\":\"value\"}")
+            .when().post("/api/secrets").then().statusCode(status);
         request(token).queryParam("key", "key").when().delete("/api/secrets").then().statusCode(status);
         request(token).when().post("/api/secrets/database/rewrap").then().statusCode(status);
     }

@@ -20,6 +20,7 @@ class AppControllerTest
             .then()
             .statusCode(200)
             .body("payload.mode", is("standalone"))
+            .body("payload.secretWriteMode", is("disabled"))
             .body("payload.auth.enabled", is(false))
             .body("payload.user.authenticated", is(false))
             .body("payload.user.picture", nullValue())

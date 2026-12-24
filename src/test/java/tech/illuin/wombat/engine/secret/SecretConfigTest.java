@@ -229,6 +229,12 @@ class SecretConfigTest
             }
 
             @Override
+            public void createSecret(String key, String value)
+            {
+                values.put(key, value);
+            }
+
+            @Override
             public void putSecret(String key, String value)
             {
                 values.put(key, value);

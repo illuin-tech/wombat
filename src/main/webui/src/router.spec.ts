@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from '@/router'
+import type { SecretWriteMode } from '@/domain/app'
+
+const session = vi.hoisted(() => ({ loadAppInfo: vi.fn() }))
+
+vi.mock('@/services/auth/session', async () => {
+  const { ref } = await import('vue')
+  return { useAppInfo: () => ({ appInfo: ref(null) }), loadAppInfo: session.loadAppInfo }
+})
 
 describe('routes', () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
@@ -15,4 +23,14 @@ describe('routes', () => {
     expect(router.resolve('/modules')).toMatchObject({ name: 'modules' })
     expect(router.resolve('/workers')).toMatchObject({ name: 'workers' })
   })
+
+  it.each<[SecretWriteMode, string]>([['database', 'secrets'], ['vault', 'secrets'], ['disabled', 'home']])(
+    'lead to the secrets page only with a writable store: %s', async (secretWriteMode, name) => {
+      session.loadAppInfo.mockResolvedValue({ secretWriteMode })
+      const own = createRouter({ history: createMemoryHistory(), routes })
+
+      await own.push('/secrets')
+
+      expect(own.currentRoute.value.name).toBe(name)
+    })
 })

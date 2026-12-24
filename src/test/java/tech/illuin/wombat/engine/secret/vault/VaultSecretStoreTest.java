@@ -9,6 +9,7 @@ import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.engine.secret.SecretConflictException;
 import tech.illuin.wombat.engine.secret.SecretProperties;
 import tech.illuin.wombat.engine.secret.vault.client.VaultInvalidKeyException;
 import tech.illuin.wombat.engine.secret.vault.client.VaultKvV2Client;
@@ -68,8 +69,36 @@ class VaultSecretStoreTest
     }
 
     @Test
+    void createsAfterTheLastDeletedVersionOrAsTheFirstOne()
+    {
+        when(this.vault.readSecretMetadata("wombat/new")).thenReturn(Optional.empty());
+        when(this.vault.readSecretMetadata("wombat/deleted")).thenReturn(metadata(2, Map.of("2", deletedVersion())));
+        when(this.vault.writeSecretIfVersion(anyString(), anyString(), anyInt())).thenReturn(true);
+
+        this.store.createSecret("new", "secret-value");
+        this.store.createSecret("deleted", "secret-value");
+
+        verify(this.vault).writeSecretIfVersion("wombat/new", "secret-value", 0);
+        verify(this.vault).writeSecretIfVersion("wombat/deleted", "secret-value", 2);
+    }
+
+    @Test
+    void doesNotCreateOverAnActiveVersionNorOneWrittenMeanwhile()
+    {
+        when(this.vault.readSecretMetadata("wombat/taken")).thenReturn(metadata(1, Map.of("1", activeVersion())));
+        when(this.vault.readSecretMetadata("wombat/raced")).thenReturn(Optional.empty());
+        when(this.vault.writeSecretIfVersion("wombat/raced", "secret-value", 0)).thenReturn(false);
+
+        assertThrows(SecretConflictException.class, () -> this.store.createSecret("taken", "secret-value"));
+        assertThrows(SecretConflictException.class, () -> this.store.createSecret("raced", "secret-value"));
+        verify(this.vault, never()).writeSecretIfVersion("wombat/taken", "secret-value", 1);
+    }
+
+    @Test
     void rejectsInvalidKeysAndBlankValuesBeforeMakingVaultRequests()
     {
+        assertThrows(VaultInvalidKeyException.class, () -> this.store.createSecret("../outside", "secret-value"));
+        assertThrows(IllegalArgumentException.class, () -> this.store.createSecret("key", " "));
         assertThrows(VaultInvalidKeyException.class, () -> this.store.putSecret("../outside", "secret-value"));
         assertThrows(VaultInvalidKeyException.class, () -> this.store.find("a?b"));
         assertThrows(IllegalArgumentException.class, () -> this.store.putSecret("valid/key", " "));

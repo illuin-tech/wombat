@@ -41,10 +41,19 @@ describe('settings menu links', () => {
 
   it('shows the workers link on an aggregator only, to those who may read them', () => {
     const user = { permissions: ['ui.modules.read', 'ui.workers.read'] }
-    expect(settingsLinks(user, 'aggregator').map(link => link.label)).toEqual(['Modules', 'Workers'])
-    expect(settingsLinks(user, 'standalone').map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks(user, { mode: 'aggregator' }).map(link => link.label)).toEqual(['Modules', 'Workers'])
+    expect(settingsLinks(user, { mode: 'standalone' }).map(link => link.label)).toEqual(['Modules'])
     expect(settingsLinks(user).map(link => link.label)).toEqual(['Modules'])
-    expect(settingsLinks({ permissions: ['ui.modules.read'] }, 'aggregator').map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks({ permissions: ['ui.modules.read'] }, { mode: 'aggregator' }).map(link => link.label)).toEqual(['Modules'])
+  })
+
+  it('shows the secrets link with a writable store only, to those who manage them', () => {
+    const user = { permissions: ['ui.modules.read', 'ui.secrets.manage'] }
+    expect(settingsLinks(user, { secretWriteMode: 'database' }).map(link => link.label)).toEqual(['Modules', 'Secrets'])
+    expect(settingsLinks(user, { secretWriteMode: 'vault' }).map(link => link.label)).toEqual(['Modules', 'Secrets'])
+    expect(settingsLinks(user, { secretWriteMode: 'disabled' }).map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks(user, { secretWriteMode: null }).map(link => link.label)).toEqual(['Modules'])
+    expect(settingsLinks({ permissions: ['ui.modules.read'] }, { secretWriteMode: 'database' }).map(link => link.label)).toEqual(['Modules'])
   })
 })
 

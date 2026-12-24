@@ -16,5 +16,12 @@ public interface VaultKvV2Client
 
     void writeSecret(String path, String value);
 
+    /**
+     * Writes only while the current version is still {@code expectedVersion}, zero for a path without any.
+     *
+     * @return whether it was written
+     */
+    boolean writeSecretIfVersion(String path, String value, int expectedVersion);
+
     void deleteSecretVersion(String path, int version);
 }

@@ -1,7 +1,6 @@
 package tech.illuin.wombat.engine.secret;
 
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.secret.SecretWriter;
 
 import java.util.List;
 
@@ -21,7 +20,7 @@ class InvalidatingSecretWriterTest
     @Test
     void putInvalidatesTheKey()
     {
-        SecretWriter delegate = mock(SecretWriter.class);
+        SecretManager delegate = mock(SecretManager.class);
         CachedSecretResolver cache = mock(CachedSecretResolver.class);
 
         new InvalidatingSecretWriter(delegate, cache).putSecret("token", "value");
@@ -31,9 +30,25 @@ class InvalidatingSecretWriterTest
     }
 
     @Test
+    void createInvalidatesTheKeyEvenWhenItIsTaken()
+    {
+        SecretManager delegate = mock(SecretManager.class);
+        CachedSecretResolver cache = mock(CachedSecretResolver.class);
+        doThrow(new SecretConflictException("taken")).when(delegate).createSecret("taken", "value");
+        InvalidatingSecretWriter writer = new InvalidatingSecretWriter(delegate, cache);
+
+        writer.createSecret("token", "value");
+        assertThrows(SecretConflictException.class, () -> writer.createSecret("taken", "value"));
+
+        verify(delegate).createSecret("token", "value");
+        verify(cache).invalidate("token");
+        verify(cache).invalidate("taken");
+    }
+
+    @Test
     void deleteInvalidatesTheKeyWhateverItReturns()
     {
-        SecretWriter delegate = mock(SecretWriter.class);
+        SecretManager delegate = mock(SecretManager.class);
         CachedSecretResolver cache = mock(CachedSecretResolver.class);
         when(delegate.deleteSecret("present")).thenReturn(true);
         InvalidatingSecretWriter writer = new InvalidatingSecretWriter(delegate, cache);
@@ -47,7 +62,7 @@ class InvalidatingSecretWriterTest
     @Test
     void failedWriteStillInvalidatesTheKey()
     {
-        SecretWriter delegate = mock(SecretWriter.class);
+        SecretManager delegate = mock(SecretManager.class);
         CachedSecretResolver cache = mock(CachedSecretResolver.class);
         doThrow(new IllegalStateException("timed out")).when(delegate).putSecret("token", "value");
         InvalidatingSecretWriter writer = new InvalidatingSecretWriter(delegate, cache);
@@ -59,7 +74,7 @@ class InvalidatingSecretWriterTest
     @Test
     void listingPassesThroughWithoutInvalidating()
     {
-        SecretWriter delegate = mock(SecretWriter.class);
+        SecretManager delegate = mock(SecretManager.class);
         CachedSecretResolver cache = mock(CachedSecretResolver.class);
         when(delegate.listSecrets()).thenReturn(List.of());
 

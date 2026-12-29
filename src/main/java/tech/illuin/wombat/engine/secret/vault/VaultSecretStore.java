@@ -5,6 +5,7 @@ import io.quarkus.vault.client.api.secrets.kv2.VaultSecretsKV2ReadSecretMetadata
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import tech.illuin.wombat.core.secret.SecretMetadata;
+import tech.illuin.wombat.engine.secret.SecretConflictException;
 import tech.illuin.wombat.engine.secret.SecretStore;
 import tech.illuin.wombat.engine.secret.vault.VaultSecretResolver.ActiveVersion;
 import tech.illuin.wombat.engine.secret.vault.client.VaultKvV2Client;
@@ -44,12 +45,27 @@ public class VaultSecretStore implements SecretStore
         return this.resolver.require(key);
     }
 
+    /* A soft-deleted key keeps its versions, which the new one follows */
+    @Override
+    public void createSecret(String key, String value)
+    {
+        String path = VaultPath.keyPath(this.pathPrefix, key);
+        validateValue(value);
+
+        Optional<VaultSecretsKV2ReadSecretMetadataResultData> metadata = this.vault.readSecretMetadata(path);
+        if (metadata.flatMap(VaultSecretResolver::activeCurrentVersion).isPresent())
+            throw new SecretConflictException(key);
+
+        int currentVersion = metadata.map(VaultSecretsKV2ReadSecretMetadataResultData::getCurrentVersion).orElse(0);
+        if (!this.vault.writeSecretIfVersion(path, value, currentVersion))
+            throw new SecretConflictException(key);
+    }
+
     @Override
     public void putSecret(String key, String value)
     {
         String path = VaultPath.keyPath(this.pathPrefix, key);
-        if (value == null || value.isBlank())
-            throw new IllegalArgumentException("Secret value must not be null or blank");
+        validateValue(value);
 
         this.vault.writeSecret(path, value);
     }
@@ -118,6 +134,12 @@ public class VaultSecretStore implements SecretStore
             metadata.getCreatedTime().toInstant(),
             version.getCreatedTime().toInstant()
         ));
+    }
+
+    private static void validateValue(String value)
+    {
+        if (value == null || value.isBlank())
+            throw new IllegalArgumentException("Secret value must not be null or blank");
     }
 
     private static IllegalStateException malformedListResponse()

@@ -1,5 +1,5 @@
 import type { Permission } from '@/domain/access'
-import type { NodeMode } from '@/domain/app'
+import type { AppInfo } from '@/domain/app'
 import { currentWorkspace } from '@/services/tools/workspace'
 export type { Permission } from '@/domain/access'
 
@@ -34,24 +34,38 @@ export function canHere(user: PermissionHolder | null | undefined, permission: P
   return canIn(user, permission, currentWorkspace.value)
 }
 
+/** What the instance is set up to do, which some pages depend on. */
+export type AppSetup = Partial<Pick<AppInfo, 'mode' | 'secretWriteMode'>>
+
+/** Only an aggregator hears from workers. */
+export function hearsFromWorkers(app: AppSetup | null | undefined): boolean {
+  return app?.mode === 'aggregator'
+}
+
+/** Secrets are only managed in a writable store. */
+export function hasWritableSecrets(app: AppSetup | null | undefined): boolean {
+  return !!app?.secretWriteMode && app.secretWriteMode !== 'disabled'
+}
+
 export interface MenuLink {
-  label: 'Users' | 'API keys' | 'Modules' | 'Workers' | 'Workspaces'
+  label: 'Users' | 'API keys' | 'Modules' | 'Workers' | 'Secrets' | 'Workspaces'
   to: string
   permission: Permission
-  icon: 'key' | 'users' | 'modules' | 'workers' | 'workspaces'
-  /** Only shown by an instance in this mode. */
-  mode?: NodeMode
+  icon: 'key' | 'users' | 'modules' | 'workers' | 'secrets' | 'workspaces'
+  /** Only shown by the instances it holds for, by every one when absent. */
+  shown?: (app: AppSetup | null | undefined) => boolean
 }
 
 const SETTINGS_LINKS: MenuLink[] = [
   { label: 'Modules', to: '/modules', permission: 'ui.modules.read', icon: 'modules' },
-  { label: 'Workers', to: '/workers', permission: 'ui.workers.read', icon: 'workers', mode: 'aggregator' },
+  { label: 'Workers', to: '/workers', permission: 'ui.workers.read', icon: 'workers', shown: hearsFromWorkers },
+  { label: 'Secrets', to: '/secrets', permission: 'ui.secrets.manage', icon: 'secrets', shown: hasWritableSecrets },
   { label: 'API keys', to: '/api-keys', permission: 'ui.apikeys.manage', icon: 'key' },
   { label: 'Users', to: '/users', permission: 'ui.users.read', icon: 'users' },
   { label: 'Workspaces', to: '/workspaces', permission: 'ui.workspaces.manage', icon: 'workspaces' },
 ]
 
-/** The links of the header Settings menu the user may follow, on an instance in this mode. */
-export function settingsLinks(user: PermissionHolder | null | undefined, mode?: NodeMode | null): MenuLink[] {
-  return SETTINGS_LINKS.filter(link => can(user, link.permission) && (!link.mode || link.mode === mode))
+/** The links of the header Settings menu the user may follow, on this instance. */
+export function settingsLinks(user: PermissionHolder | null | undefined, app?: AppSetup | null): MenuLink[] {
+  return SETTINGS_LINKS.filter(link => can(user, link.permission) && (!link.shown || link.shown(app)))
 }

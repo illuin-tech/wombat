@@ -70,6 +70,7 @@ function appInfo(authEnabled = true): AppInfo {
   return {
     version: '1.0.0',
     mode: 'standalone',
+    secretWriteMode: 'disabled',
     auth: { enabled: authEnabled },
     user: { authenticated: authEnabled, name: 'Alice', roles: [], permissions: ['api.user.manage'] },
     ui: { maxDateRange: { millis: 86400000, label: '1 day' } },

@@ -1,7 +1,6 @@
 package tech.illuin.wombat.engine.secret;
 
 import tech.illuin.wombat.core.secret.SecretMetadata;
-import tech.illuin.wombat.core.secret.SecretWriter;
 
 import java.util.List;
 import java.util.Objects;
@@ -10,18 +9,18 @@ import java.util.Objects;
  * Invalidates a key in the {@link CachedSecretResolver} once it is written or deleted, so a change made through the API
  * applies at once on this instance instead of after the cache's TTL.
  */
-public final class InvalidatingSecretWriter implements SecretWriter
+public final class InvalidatingSecretWriter implements SecretManager
 {
-    private final SecretWriter delegate;
+    private final SecretManager delegate;
     private final CachedSecretResolver cache;
 
-    public InvalidatingSecretWriter(SecretWriter delegate, CachedSecretResolver cache)
+    public InvalidatingSecretWriter(SecretManager delegate, CachedSecretResolver cache)
     {
         this.delegate = Objects.requireNonNull(delegate, "delegate cannot be null");
         this.cache = Objects.requireNonNull(cache, "cache cannot be null");
     }
 
-    public SecretWriter delegate()
+    public SecretManager delegate()
     {
         return this.delegate;
     }
@@ -33,6 +32,17 @@ public final class InvalidatingSecretWriter implements SecretWriter
     }
 
     /* Invalidated even on failure: a write can land in the backend and still time out on our side */
+    @Override
+    public void createSecret(String key, String value)
+    {
+        try {
+            this.delegate.createSecret(key, value);
+        }
+        finally {
+            this.cache.invalidate(key);
+        }
+    }
+
     @Override
     public void putSecret(String key, String value)
     {

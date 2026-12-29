@@ -1,5 +1,5 @@
 import {createRouter, createWebHistory, type RouteRecordRaw} from 'vue-router'
-import type {Permission} from '@/services/auth/permissions'
+import {hasWritableSecrets, hearsFromWorkers, type Permission} from '@/services/auth/permissions'
 import {permissionGuard} from '@/services/auth/guard'
 import {loadAppInfo} from '@/services/auth/session'
 import {currentWorkspace, namedWorkspaceRoute, workspaceOf, type WorkspacePage} from '@/services/tools/workspace'
@@ -20,6 +20,7 @@ import NewSimulationView from '@/pages/simulations/NewSimulationPage.vue'
 import SimulationView from '@/pages/simulations/SimulationPage.vue'
 import ModuleView from '@/pages/modules/ModulePage.vue'
 import WorkersView from '@/pages/workers/WorkersPage.vue'
+import SecretsView from '@/pages/secrets/SecretsPage.vue'
 import EncyclopaediaView from '@/pages/encyclopaedia/EncyclopaediaPage.vue'
 import TermTypeView from '@/pages/encyclopaedia/TermTypePage.vue'
 import ReconciliationView from '@/pages/encyclopaedia/ReconciliationPage.vue'
@@ -140,8 +141,14 @@ export const routes: RouteRecordRaw[] = [
         name: 'workers',
         component: WorkersView,
         meta: {permission: 'ui.workers.read'},
-        /* Only an aggregator hears from workers */
-        beforeEnter: async () => (await loadAppInfo()).mode === 'aggregator' || {name: 'home'},
+        beforeEnter: async () => hearsFromWorkers(await loadAppInfo()) || {name: 'home'},
+    },
+    {
+        path: '/secrets',
+        name: 'secrets',
+        component: SecretsView,
+        meta: {permission: 'ui.secrets.manage'},
+        beforeEnter: async () => hasWritableSecrets(await loadAppInfo()) || {name: 'home'},
     },
     {
         path: '/workspaces',

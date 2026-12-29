@@ -25,6 +25,7 @@ quarkus:
             - /encyclopaedia
             - /encyclopaedia/*
             - /workers
+            - /secrets
             - /workspaces
             - /workspaces/*
             - /w/*

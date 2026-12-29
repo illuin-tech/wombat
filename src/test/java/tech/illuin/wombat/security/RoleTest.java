@@ -20,6 +20,9 @@ class RoleTest
         assertFalse(Role.USER.permissions().contains(Permission.API_SECRET_MANAGE));
         assertFalse(Role.API_KEY_MANAGER.permissions().contains(Permission.API_SECRET_MANAGE));
         assertFalse(Permission.API_SECRET_MANAGE.grantableToApiKeys());
+        assertFalse(Role.USER.permissions().contains(Permission.UI_SECRETS_MANAGE));
+        assertFalse(Role.API_KEY_MANAGER.permissions().contains(Permission.UI_SECRETS_MANAGE));
+        assertFalse(Permission.UI_SECRETS_MANAGE.grantableToApiKeys());
         assertFalse(Role.USER.permissions().contains(Permission.API_SECRET_READ));
         assertFalse(Role.USER.permissions().contains(Permission.UI_ENVIRONMENTS_MANAGE));
         assertFalse(Permission.API_SECRET_READ.grantableToApiKeys());

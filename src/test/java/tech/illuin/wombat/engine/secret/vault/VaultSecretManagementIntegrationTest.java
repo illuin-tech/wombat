@@ -26,6 +26,8 @@ import tech.illuin.wombat.core.secret.SecretWriter;
 import tech.illuin.wombat.engine.secret.CachedSecretResolver;
 import tech.illuin.wombat.engine.secret.InvalidatingSecretWriter;
 import tech.illuin.wombat.engine.secret.SecretConfig;
+import tech.illuin.wombat.engine.secret.SecretConflictException;
+import tech.illuin.wombat.engine.secret.SecretManager;
 import tech.illuin.wombat.engine.secret.SecretProperties;
 import tech.illuin.wombat.engine.secret.WritableBackend;
 import tech.illuin.wombat.engine.secret.vault.client.VaultKvV2Client;
@@ -58,6 +60,7 @@ class VaultSecretManagementIntegrationTest
 {
     @Inject SecretResolver resolver;
     @Inject SecretWriter writer;
+    @Inject SecretManager manager;
     @Inject VaultClient client;
     @Inject VaultKvV2ClientAdapter vault;
     @Inject VaultSecretStore store;
@@ -204,6 +207,29 @@ class VaultSecretManagementIntegrationTest
     }
 
     @Test
+    void createsOnlyWhatIsNotThereYet()
+    {
+        String key = "create-" + UUID.randomUUID();
+        String path = VaultTestResource.PATH_PREFIX + "/" + key;
+        try
+        {
+            this.manager.createSecret(key, "original");
+            assertThrows(SecretConflictException.class, () -> this.manager.createSecret(key, "other"));
+            /* As Vault answers when another writer got there first */
+            assertFalse(this.vault.writeSecretIfVersion(path, "other", 0));
+            assertEquals("original", this.resolver.require(key));
+
+            this.manager.deleteSecret(key);
+            this.manager.createSecret(key, "again");
+            assertEquals("again", this.resolver.require(key));
+        }
+        finally
+        {
+            this.manager.deleteSecret(key);
+        }
+    }
+
+    @Test
     void versionSpecificDeleteDoesNotDeleteAConcurrentNewerWrite()
     {
         String key = "race-" + UUID.randomUUID();
@@ -236,6 +262,12 @@ class VaultSecretManagementIntegrationTest
             public void writeSecret(String requestedPath, String value)
             {
                 vault.writeSecret(requestedPath, value);
+            }
+
+            @Override
+            public boolean writeSecretIfVersion(String requestedPath, String value, int expectedVersion)
+            {
+                return vault.writeSecretIfVersion(requestedPath, value, expectedVersion);
             }
 
             @Override

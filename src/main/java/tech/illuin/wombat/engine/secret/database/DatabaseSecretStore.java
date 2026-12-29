@@ -5,6 +5,7 @@ import jakarta.enterprise.inject.Typed;
 import jakarta.transaction.Transactional;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretMetadata;
+import tech.illuin.wombat.engine.secret.SecretConflictException;
 import tech.illuin.wombat.engine.secret.SecretStore;
 import tech.illuin.wombat.engine.secret.database.crypto.SecretCryptography;
 import tech.illuin.wombat.engine.secret.database.persistence.SecretEntity;
@@ -40,12 +41,26 @@ public class DatabaseSecretStore implements SecretStore
         return find(key).orElseThrow(() -> new MissingSecretException(key));
     }
 
+    /* Of two simultaneous creations, the primary key fails the second one rather than letting it overwrite the first */
+    @Override @Transactional
+    public void createSecret(String key, String value)
+    {
+        validateKey(key);
+        validateValue(value);
+        if (this.secrets.findById(key) != null)
+            throw new SecretConflictException(key);
+
+        SecretEntity secret = new SecretEntity();
+        secret.key = key;
+        apply(this.cryptography.encrypt(key, value), secret);
+        this.secrets.persist(secret);
+    }
+
     @Override @Transactional
     public void putSecret(String key, String value)
     {
         validateKey(key);
-        if (value == null || value.isBlank())
-            throw new IllegalArgumentException("Secret value must not be null or blank");
+        validateValue(value);
 
         SecretCryptography.EncryptedSecret encrypted = this.cryptography.encrypt(key, value);
         SecretEntity secret = this.secrets.findById(key);
@@ -100,5 +115,11 @@ public class DatabaseSecretStore implements SecretStore
     {
         if (key == null || key.isBlank())
             throw new IllegalArgumentException("Secret key must not be null or blank");
+    }
+
+    private static void validateValue(String value)
+    {
+        if (value == null || value.isBlank())
+            throw new IllegalArgumentException("Secret value must not be null or blank");
     }
 }

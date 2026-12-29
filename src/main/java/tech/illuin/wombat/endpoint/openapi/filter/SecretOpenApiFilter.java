@@ -20,6 +20,7 @@ public class SecretOpenApiFilter implements OASFilter
         {
             if (openAPI.getPaths() != null)
                 openAPI.getPaths().removePathItem("/api/secrets");
+            removeSchema(openAPI, "SecretCreateRequest");
             removeSchema(openAPI, "SecretWriteRequest");
             removeSchema(openAPI, "SecretMetadata");
         }

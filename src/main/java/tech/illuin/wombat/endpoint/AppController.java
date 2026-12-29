@@ -14,6 +14,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import tech.illuin.wombat.commons.WombatProperties;
 import tech.illuin.wombat.endpoint.response.Response;
 import tech.illuin.wombat.endpoint.response.Status;
+import tech.illuin.wombat.engine.secret.SecretProperties;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.security.AuthProperties;
 
@@ -27,6 +28,7 @@ public class AppController
     private final AuthProperties authProperties;
     private final UIProperties uiProperties;
     private final WombatProperties wombatProperties;
+    private final SecretProperties secretProperties;
     private final String version;
 
     public AppController(
@@ -34,12 +36,14 @@ public class AppController
         AuthProperties authProperties,
         UIProperties uiProperties,
         WombatProperties wombatProperties,
+        SecretProperties secretProperties,
         @ConfigProperty(name = "quarkus.application.version", defaultValue = "unknown") String version
     ) {
         this.identity = identity;
         this.authProperties = authProperties;
         this.uiProperties = uiProperties;
         this.wombatProperties = wombatProperties;
+        this.secretProperties = secretProperties;
         this.version = version;
     }
 
@@ -64,6 +68,7 @@ public class AppController
         AppInfo info = new AppInfo(
             anonymous ? null : this.version,
             anonymous ? null : this.wombatProperties.mode(),
+            anonymous ? null : this.secretProperties.writeMode(),
             new AppInfo.Auth(this.authProperties.enabled()),
             CurrentUser.from(this.identity, this.authProperties),
             new AppInfo.Ui(new AppInfo.MaxDateRange(

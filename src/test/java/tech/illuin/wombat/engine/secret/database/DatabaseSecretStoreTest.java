@@ -74,12 +74,28 @@ class DatabaseSecretStoreTest
     }
 
     @Test
+    void createsOnlyWhatIsNotThereYet()
+    {
+        this.secrets.createSecret(this.key, "original");
+        assertEquals("original", this.secrets.require(this.key));
+
+        assertThrows(SecretConflictException.class, () -> this.secrets.createSecret(this.key, "other"));
+        assertEquals("original", this.secrets.require(this.key));
+
+        this.secrets.deleteSecret(this.key);
+        this.secrets.createSecret(this.key, "again");
+        assertEquals("again", this.secrets.require(this.key));
+    }
+
+    @Test
     void rejectsNullOrBlankKeysAndValues()
     {
         assertThrows(IllegalArgumentException.class, () -> this.secrets.find(null));
         assertThrows(IllegalArgumentException.class, () -> this.secrets.find("  "));
         assertThrows(IllegalArgumentException.class, () -> this.secrets.putSecret(null, "value"));
         assertThrows(IllegalArgumentException.class, () -> this.secrets.putSecret("key", " "));
+        assertThrows(IllegalArgumentException.class, () -> this.secrets.createSecret(" ", "value"));
+        assertThrows(IllegalArgumentException.class, () -> this.secrets.createSecret("key", " "));
         assertThrows(IllegalArgumentException.class, () -> this.secrets.deleteSecret(""));
     }
 

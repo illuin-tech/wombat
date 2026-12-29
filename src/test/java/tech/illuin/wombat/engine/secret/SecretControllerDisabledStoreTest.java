@@ -27,6 +27,7 @@ class SecretControllerDisabledStoreTest
     {
         given().when().get("/api/secrets").then().statusCode(404);
         given().contentType(ContentType.JSON).body("{\"key\":\"key\",\"value\":\"value\"}").when().put("/api/secrets").then().statusCode(404);
+        given().contentType(ContentType.JSON).body("{\"key\":\"key\",\"value\":\"value\"}").when().post("/api/secrets").then().statusCode(404);
         given().queryParam("key", "key").when().delete("/api/secrets").then().statusCode(404);
         given().when().post("/api/secrets/database/rewrap").then().statusCode(404);
 
@@ -35,6 +36,7 @@ class SecretControllerDisabledStoreTest
         assertFalse(openApi.path("paths").has("/api/secrets"));
         assertFalse(openApi.path("paths").has("/api/secrets/database/rewrap"));
         assertFalse(openApi.path("components").path("schemas").has("SecretWriteRequest"));
+        assertFalse(openApi.path("components").path("schemas").has("SecretCreateRequest"));
         assertFalse(openApi.path("components").path("schemas").has("SecretRewrap"));
     }
 

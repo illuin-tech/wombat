@@ -89,7 +89,8 @@ public class AuthenticationEnabledTest
             .body("payload.user.roles.size()", is(0))
             .body("payload.user.permissions.size()", is(0))
             .body("payload.version", nullValue())
-            .body("payload.mode", nullValue());
+            .body("payload.mode", nullValue())
+            .body("payload.secretWriteMode", nullValue());
     }
 
     @Test

@@ -186,8 +186,8 @@ If you don't set anything, the module applies its own defaults. Those of the mod
 
 | Module                                | Settings                                                                                                 |
 |---------------------------------------|----------------------------------------------------------------------------------------------------------|
-| `tech.illuin.wombat-module.boavizta`  | `uri` (default `https://api.boavizta.org/v1/`), `proxy-url`: [boavizta](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/boavizta.md)   |
-| `tech.illuin.wombat-module.ecologits` | `uri` (default `https://api.ecologits.ai/`), `proxy-url`: [ecologits](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/ecologits.md) |
+| `tech.illuin.wombat-module.boavizta`  | `uri` (default `https://api.boavizta.org/v1/`), `proxy-url`, `default-location` (default `XXX`, the world average; e.g. `EEE` for Europe): [boavizta](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/boavizta.md)   |
+| `tech.illuin.wombat-module.ecologits` | `uri` (default `https://api.ecologits.ai/`), `proxy-url`, `default-location` (default `XXX`, the world average; e.g. `EEE` for Europe): [ecologits](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/ecologits.md) |
 | `tech.illuin.wombat-module.models-dev` | `uri` (default `https://models.dev/`), `proxy-url`: [models-dev](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/models-dev.md) |
 | `tech.illuin.wombat-module.openmodels` | `uri` (default `https://api.openmodels.run/`), `proxy-url`: [openmodels](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/openmodels.md) |
 | `tech.illuin.wombat-module.huggingface` | `uri` (default `https://huggingface.co/`), `proxy-url`, `authors` (default the main open-weight labs): [huggingface](https://github.com/illuin-tech/wombat-core/blob/master/doc/module/huggingface.md) |

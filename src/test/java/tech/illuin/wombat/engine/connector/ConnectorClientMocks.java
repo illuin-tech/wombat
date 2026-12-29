@@ -7,6 +7,7 @@ import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
 import org.mockito.Mockito;
 import tech.illuin.wombat.commons.WombatProperties;
+import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -94,7 +95,7 @@ public class ConnectorClientMocks
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(this.client, services.terms(), asset.type()));
+            return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(this.client, services.terms(), Country.WORLD));
         }
     }
 
@@ -110,7 +111,7 @@ public class ConnectorClientMocks
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> new EcologitsEvaluationResolver(this.client, services.terms(), asset.type()));
+            return Optional.of((services, asset) -> new EcologitsEvaluationResolver(this.client, services.terms(), Country.WORLD));
         }
     }
 }

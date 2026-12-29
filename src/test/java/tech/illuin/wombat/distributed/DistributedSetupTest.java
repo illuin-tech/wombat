@@ -44,6 +44,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.persistence.micrometer.MicrometerMetricPersister;
 import tech.illuin.wombat.engine.impact.kubernetes.KubernetesMetricRepository;
 import tech.illuin.wombat.engine.impact.llm.LLMModelMetricRepository;
+import tech.illuin.wombat.engine.monitor.DeclaredWorkspace;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
@@ -319,6 +320,32 @@ class DistributedSetupTest
         assertNull(this.workspaces.findById("other-ws"));
     }
 
+    /*
+     * The worker names the workspaces it puts its environments in: the aggregator takes the name of one still named after
+     * its id, and the description of one without, but keeps what was set on it otherwise.
+     */
+    @Test
+    void workers_nameTheWorkspacesTheyCreate_unlessNamedOnTheAggregator()
+    {
+        MonitoredEnvironments customer = new MonitoredEnvironments(Map.of(
+            "customer-ns", new MonitoredEnvironment("customer-ns", "team-a", List.of(cluster("customer-ns", "customer-cluster")))
+        ));
+        this.east.declare(customer, Map.of(
+            "team-a", new DeclaredWorkspace("acme", "Team A's environments"),
+            "team-z", new DeclaredWorkspace("not declared", null)
+        ));
+
+        assertEquals("acme", this.workspaces.findById("team-a").name);
+        assertEquals("Team A's environments", this.workspaces.findById("team-a").description);
+        assertNull(this.workspaces.findById("team-z"));
+
+        QuarkusTransaction.requiringNew().run(() -> this.workspaces.findById("team-a").name = "Acme Corp");
+        this.east.declare(customer, Map.of("team-a", new DeclaredWorkspace("globex", "Team A, again")));
+
+        assertEquals("Acme Corp", this.workspaces.findById("team-a").name);
+        assertEquals("Team A's environments", this.workspaces.findById("team-a").description);
+    }
+
     @Test
     void worker_cannotDeclareWithAnUppercaseId()
     {
@@ -475,7 +502,12 @@ class DistributedSetupTest
 
         void declare(MonitoredEnvironments environments)
         {
-            this.declarations.declare(this.id, new WorkerDeclaration(environments.environments(), List.of()));
+            this.declare(environments, Map.of());
+        }
+
+        void declare(MonitoredEnvironments environments, Map<String, DeclaredWorkspace> workspaces)
+        {
+            this.declarations.declare(this.id, new WorkerDeclaration(environments.environments(), List.of(), workspaces));
         }
 
         /** @return the start of the window closed, on this worker's clock */

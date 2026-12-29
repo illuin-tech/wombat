@@ -31,6 +31,7 @@ import tech.illuin.wombat.engine.context.asset.InferredProfileSample;
 import tech.illuin.wombat.engine.context.asset.InvalidAssetException;
 import tech.illuin.wombat.engine.context.asset.RecordedVersionHistory;
 import tech.illuin.wombat.engine.context.environment.EnvironmentConflictException;
+import tech.illuin.wombat.engine.monitor.DeclaredWorkspace;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironment;
 import tech.illuin.wombat.engine.monitor.MonitoredEnvironments;
 import tech.illuin.wombat.engine.monitor.WorkerDeclaration;
@@ -39,6 +40,7 @@ import tech.illuin.wombat.engine.module.registry.ModuleRegistry;
 import tech.illuin.wombat.engine.worker.WorkerInfo;
 import tech.illuin.wombat.engine.worker.WorkerRegistry;
 import tech.illuin.wombat.engine.worker.WorkerStatus;
+import tech.illuin.wombat.engine.workspace.WorkspaceService;
 import tech.illuin.wombat.feature.Feature;
 import tech.illuin.wombat.persistence.backend.push.PushBackendConfig;
 import tech.illuin.wombat.security.Permission;
@@ -47,6 +49,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -67,6 +70,7 @@ public class WorkerController
     private final RecordedVersionHistory history;
     private final WorkerRegistry registry;
     private final ModuleRegistry modules;
+    private final WorkspaceService workspaces;
 
     private static final Logger logger = LoggerFactory.getLogger(WorkerController.class);
 
@@ -76,7 +80,8 @@ public class WorkerController
         JsonMapper assetMapper,
         RecordedVersionHistory history,
         WorkerRegistry registry,
-        ModuleRegistry modules
+        ModuleRegistry modules,
+        WorkspaceService workspaces
     ) {
         this.reconciler = reconciler;
         this.validator = validator;
@@ -84,6 +89,7 @@ public class WorkerController
         this.history = history;
         this.registry = registry;
         this.modules = modules;
+        this.workspaces = workspaces;
     }
 
     /**
@@ -163,7 +169,10 @@ public class WorkerController
         }
     }
 
-    /** Then submits the profiles the worker resolved, once its assets are declared. */
+    /**
+     * Then submits the profiles the worker resolved, once its assets are declared, and names the workspaces of its
+     * environments as it tells, see {@link WorkspaceService#adopt}.
+     */
     private EnvironmentReconciler.Result reconcile(String worker, WorkerDeclaration declaration)
     {
         MonitoredEnvironments environments = declaration.monitored();
@@ -174,11 +183,22 @@ public class WorkerController
             EnvironmentReconciler.Result result = this.reconciler.reconcile(worker, this.qualify(worker, environments));
             for (InferredProfileSample sample : declaration.profiles())
                 this.submit(worker, environments, sample);
+            this.adoptWorkspaces(environments, declaration.workspaces());
             return result;
         }
         catch (EnvironmentConflictException | AssetConflictException e) {
             throw new ClientErrorException(e.getMessage(), jakarta.ws.rs.core.Response.Status.CONFLICT);
         }
+    }
+
+    /* Only those of its environments: the others are not the worker's to name */
+    private void adoptWorkspaces(MonitoredEnvironments environments, Map<String, DeclaredWorkspace> declared)
+    {
+        environments.environments().values().stream()
+            .map(MonitoredEnvironment::workspace)
+            .filter(Objects::nonNull)
+            .distinct()
+            .forEach(id -> Optional.ofNullable(declared.get(id)).ifPresent(workspace -> this.workspaces.adopt(id, workspace.name(), workspace.description())));
     }
 
     private static List<WorkerStatus.DeclaredEnvironment> declared(MonitoredEnvironments environments)

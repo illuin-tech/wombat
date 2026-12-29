@@ -44,10 +44,11 @@ import java.util.Objects;
 /**
  * The workspaces, which govern environments and simulations: the other endpoints take one as their {@code workspace}
  * filter. The default workspace, holding everything without a workspace, has no entry here. A caller sees the workspaces
- * they are a member of, and admins every one.
+ * they are a member of, and admins every one. Also served by a worker whose environments are managed through its API, so
+ * that what manages them puts them in workspaces, see {@link Feature.Keys#API_ENVIRONMENTS}.
  */
 @Path("api/workspaces")
-@EndpointDisabled(name = Feature.Keys.API_READ, stringValue = "false")
+@EndpointDisabled(name = Feature.Keys.API_ENVIRONMENTS, stringValue = "false")
 @PermissionsAllowed(Permission.Names.API_WORKSPACE_READ)
 public class WorkspaceController
 {
